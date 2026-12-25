@@ -10,12 +10,7 @@ internal static class QuestViewer
     private static void Report(string message)=>global::Android.Util.Log.Info("GaussianSplatViewer",message);
     public static void Run(string assetDir,string demoDir,string modelDir,string? requested,int max,Func<bool> stopping,bool trainPreview=false,float previewRadius=3f,bool previewPanel=false) {
         if(stopping())return;
-        if(trainPreview) {
-            if((max!=25000&&max!=50000)||requested!=$"{max}-screen-area.splat")throw new ArgumentException("Train preview requires the matching 25000 or 50000 screen-area model.");
-            if(!float.IsFinite(previewRadius)||previewRadius<1||previewRadius>3)throw new ArgumentOutOfRangeException(nameof(previewRadius));
-            var path=Path.Combine(modelDir,requested!);
-            if(!File.Exists(path)||!File.Exists(Path.ChangeExtension(path,".cameras.json")))throw new FileNotFoundException("Train preview requires both SPLAT and camera sidecar: "+path);
-        }
+        if(trainPreview) { QuestTrainPreview.Run(assetDir,modelDir,requested,max,stopping,previewRadius,previewPanel); return; }
         if(!SK.Initialize(new SKSettings { appName="GaussianSplat Viewer",assetsFolder=assetDir,mode=AppMode.XR,
             origin=OriginMode.Local,noFlatscreenFallback=true,renderMultisample=1,renderScaling=1f }))
             throw new InvalidOperationException("OpenXR initialization failed");
@@ -23,24 +18,24 @@ internal static class QuestViewer
         Task<Loaded>? loading=null;
         try {
             var shader=Shader.FromFile("gaussian.hlsl.sks")??throw new InvalidOperationException("Gaussian shader not found");
-            Renderer.EnableSky=false;Renderer.ClearColor=trainPreview?new Color(0,0,0,1):new Color(.12f,.14f,.17f,1);
+            Renderer.EnableSky=false;Renderer.ClearColor=new Color(.12f,.14f,.17f,1);
             string[] files=Array.Empty<string>();int page=0,cap=max,loadedCap=0;
             string? active=null;GltfScene? scene=null;GltfPlayer? player=null;
             string status="Starting";int clip=0;bool playing=true,placed=false;
-            float radius=trainPreview?previewRadius:2.5f,cutoff=1f/255f,variance=0,maxSigma=0,minOpacity=0,splatScale=1,objectScale=1,pitch=0,yaw=0,roll=0,distance=1.4f;
-            var guard=trainPreview?new ProjectionGuard(OversizeMode.Reject,.2f):new ProjectionGuard();
+            float radius=2.5f,cutoff=1f/255f,variance=0,maxSigma=0,minOpacity=0,splatScale=1,objectScale=1,pitch=0,yaw=0,roll=0,distance=1.4f;
+            var guard=new ProjectionGuard();
             float fps=0;int frames=0;var clock=Stopwatch.StartNew();double last=0,animStart=0;
             var pose=new Pose(new Vec3(0,0,-1.4f),Quat.Identity);
             var panel=new Pose(new Vec3(.4f,0,-.8f),Quat.Identity);
             var modelsPanel=panel;var movePanel=panel;var rotationPanel=panel;var qualityPanel=panel;var projectionPanel=panel;
-            bool showModels=!trainPreview,showMove=false,showRotation=false,showQuality=false,showProjection=false;
+            bool showModels=true,showMove=false,showRotation=false,showQuality=false,showProjection=false;
             // Quest panel priority v1.
-            bool panelPriority=!trainPreview||previewPanel,showModel=true;
+            bool panelPriority=true,showModel=true;
             GaussianSampling sampling=GaussianSampling.Uniform,loadedSampling=GaussianSampling.Uniform;
             Vec3 fitCenter=default;float fitSpan=0;int trainView=0; (Vec3 P,Vec3 F,Vec3 U)[] referenceViews=Array.Empty<(Vec3,Vec3,Vec3)>();
             var grab=new ModelGrab();bool directGrab=true;
             // Scene mode v2: separate world transform; keep the normalized model.
-            bool sceneMode=trainPreview;
+            bool sceneMode=false;
             float sceneExtent=8f,sceneDistance=4f,sceneDown=1f,sceneStep=.5f;
             Pose savedObjectPose=pose;
             float savedPitch=0,savedYaw=0,savedRoll=0;
@@ -122,8 +117,6 @@ internal static class QuestViewer
             }
             Refresh();
             string first=files.FirstOrDefault(p=>requested!=null&&Path.GetFileName(p)==requested)??Path.Combine(demoDir,"torus-face-on.glb");
-            if(trainPreview&&Path.GetFileName(first)!=requested)throw new InvalidOperationException("Requested preview model not found.");
-            if(trainPreview)Report($"Train preview: {requested}, max={max}, radius={radius:F2}, reject fraction=.2, view=0, 1 m/source unit, panels={previewPanel}");
             StartLoad(first);
             Report($"Model directory: {modelDir}; requested MSAA=1; eye size={SK.System.displayWidth}x{SK.System.displayHeight}");
             while(!stopping()&&SK.Step(()=>{
@@ -143,16 +136,7 @@ internal static class QuestViewer
                         }
                         active=data.Path;fitCenter=data.FitCenter;fitSpan=data.FitSpan;trainView=0;referenceViews=data.Views??Array.Empty<(Vec3,Vec3,Vec3)>();
                         clip=0;animStart=now;playing=true;Projection();
-                        if(trainPreview) {
-                            if(!HasReferenceViews())throw new InvalidDataException("Train preview needs valid reference camera and model extent.");
-                            if(data.Model.Splats.Length!=max)throw new InvalidDataException($"Expected {max} selected Gaussians, got {data.Model.Splats.Length}.");
-                            // Fit coordinates are (source-center)*.8/span. Undo fit scale
-                            // in Draw and align source camera zero to the tracked head.
-                            sceneExtent=fitSpan;
-                            ApplyReferenceView();
-                            var info=SK.System;
-                            Report($"Train preview ready: N={data.Model.Splats.Length}, eye={info.displayWidth}x{info.displayHeight}, sigma={guard.ResolveSigma(maxSigma,Math.Max(1,info.displayWidth),Math.Max(1,info.displayHeight)):F1}px, head={Input.Head.position}, model pose={pose.position}");
-                        } else if(sceneMode&&HasReferenceViews())ApplyReferenceView();
+                        if(sceneMode&&HasReferenceViews())ApplyReferenceView();
                         status=$"{Path.GetFileName(active)} {data.Model.Splats.Length:N0}/{data.Model.SourceCount:N0}";Report(status);
                     }catch(Exception ex){status="Load failed: "+ex.GetType().Name;Report(ex.ToString());render=null;scene=null;player=null;}
                     finally{loading=null;}
@@ -164,18 +148,6 @@ internal static class QuestViewer
                 }
                 var beforeTransform=(objectScale,pitch,yaw,roll);
                 var old=(radius,cutoff,variance,maxSigma,minOpacity,splatScale,guard);
-                // Hide normal UI for a clean preview; show a small diagnostic panel on request or failure.
-                if(trainPreview) {
-                    if(previewPanel||render==null) {
-                        UI.WindowBegin("Train preview",ref panel,new Vec2(.28f,0));
-                        UI.Label(status);UI.Label($"FPS {fps:F1} | N={(render?.Count??0):N0}");
-                        UI.Label($"Radius {radius:F1} | Reject 20%");
-                        if(render!=null&&UI.Button("Reference 0")){trainView=0;sceneExtent=fitSpan;ApplyReferenceView();}
-                        if(render!=null&&UI.Button("Radius 3 / 2.5 / 2"))radius=radius>2.75f?2.5f:radius>2.25f?2f:3f;
-                        if(UI.Button("Exit"))SK.Quit();
-                        UI.WindowEnd();
-                    }
-                } else {
                 UI.WindowBegin("GaussianSplat",ref panel,new Vec2(.32f,0));
                 UI.Label(status);UI.Label($"FPS {fps:F1} | N={(render?.Count??0):N0}");
                 UI.Label($"Sort {(render?.LastSortMilliseconds??0):F2} ms | upload {(render?.LastUploadMilliseconds??0):F2} ms");
@@ -329,7 +301,6 @@ internal static class QuestViewer
                     if(UI.Button($"Eye guard: {guard.NearSigma:F1} sigma"))guard=guard with {NearSigma=guard.NearSigma>0?0:1f};
                     UI.WindowEnd();
                 }
-                } // normal interactive panels
                 // Let the UI claim pinches first; slider edits invalidate the gesture baseline.
                 if(beforeTransform!=(objectScale,pitch,yaw,roll))grab.Reset();
                 if(showModel&&!sceneMode&&directGrab&&render!=null&&!stopping())grab.Step(ref pose,ref objectScale,Quat.FromAngles(pitch,yaw,roll));
