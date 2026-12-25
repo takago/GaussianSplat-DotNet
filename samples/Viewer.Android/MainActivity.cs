@@ -3,7 +3,6 @@ using Android.Content;
 using Android.Content.PM;
 using Android.OS;
 using Android.Widget;
-using StereoKit;
 
 namespace GaussianSplat.Quest;
 
@@ -13,33 +12,31 @@ namespace GaussianSplat.Quest;
 [IntentFilter(new[]{Intent.ActionMain},Categories=new[]{Intent.CategoryLauncher,"com.oculus.intent.category.VR"})]
 public sealed class MainActivity : Activity
 {
-    Thread? renderThread;
-    int stopping;
+    AndroidXrProcess? xr;
     protected override void OnCreate(Bundle? state) {
         base.OnCreate(state);
+        AndroidXrProcess.Trace(this,"OnCreate");
         string root=FilesDir!.AbsolutePath;
         string assetDir=Path.Combine(root,"assets"), demoDir=Path.Combine(root,"demos");
         string modelDir=Path.Combine(GetExternalFilesDir(null)?.AbsolutePath??root,"models");
         string? requested=Intent?.GetStringExtra("model");
         int max=Math.Clamp(Intent?.GetIntExtra("max_gaussians",50000)??50000,1000,300000);
-        SK.AndroidActivity=this;
-        renderThread=new Thread(()=>{
-            try {
-                Directory.CreateDirectory(assetDir); Directory.CreateDirectory(demoDir); Directory.CreateDirectory(modelDir);
-                void Copy(string name,string dir) {
-                    string dest=Path.Combine(dir,name), temp=dest+".tmp";
+        xr=AndroidXrProcess.Start(this,shouldStop=>{
+            Directory.CreateDirectory(assetDir); Directory.CreateDirectory(demoDir); Directory.CreateDirectory(modelDir);
+            void Copy(string name,string dir) {
+                string dest=Path.Combine(dir,name), temp=dest+".tmp";
+                try {
                     using(var src=Assets!.Open(name)) using(var dst=File.Create(temp)) src.CopyTo(dst);
                     File.Move(temp,dest,true);
-                }
-                Copy("gaussian.hlsl.sks",assetDir);
-                foreach(var name in new[]{"torus-face-on.glb","torus-pitch.glb","robot-animated.glb"}) Copy(name,demoDir);
-                QuestViewer.Run(assetDir,demoDir,modelDir,requested,max,()=>Volatile.Read(ref stopping)!=0);
-            } catch(Exception ex) {
-                global::Android.Util.Log.Error("GaussianSplatViewer",ex.ToString());
-                RunOnUiThread(()=>Toast.MakeText(this,"GaussianSplat: see adb logcat",ToastLength.Long)?.Show());
-            } finally { RunOnUiThread(()=>{if(!IsFinishing)Finish();}); }
-        }) { Name="GaussianSplat XR" };
-        renderThread.Start();
+                } finally { if(File.Exists(temp))File.Delete(temp); }
+            }
+            Copy("gaussian.hlsl.sks",assetDir);
+            foreach(var name in new[]{"torus-face-on.glb","torus-pitch.glb","robot-animated.glb"}) Copy(name,demoDir);
+            if(!shouldStop())QuestViewer.Run(assetDir,demoDir,modelDir,requested,max,shouldStop);
+        },()=>Toast.MakeText(this,"GaussianSplat: see adb logcat",ToastLength.Long)?.Show());
     }
-    protected override void OnDestroy() { Interlocked.Exchange(ref stopping,1); base.OnDestroy(); }
+    protected override void OnResume(){base.OnResume();AndroidXrProcess.Trace(this,"OnResume");}
+    // A system menu or headset removal may pause XR temporarily. Do not recycle on pause.
+    protected override void OnPause(){AndroidXrProcess.Trace(this,"OnPause");base.OnPause();}
+    protected override void OnDestroy(){AndroidXrProcess.Trace(this,"OnDestroy");xr?.RequestStop();base.OnDestroy();}
 }

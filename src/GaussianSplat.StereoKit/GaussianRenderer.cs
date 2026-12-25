@@ -77,6 +77,12 @@ public sealed class GaussianRenderer
         SortAndUpload(Vector3.UnitZ); // valid mesh before first Draw
         sorted=false; dirty=true;
     }
+    // Optional viewer-only overlay ordering. StereoKit 0.3.11 sorts by
+    // alpha_mode*1000 + queue_offset: Blend=3, None=1. Queue 900 is
+    // before normal opaque UI (1000) and the later text/UI materials.
+    // Retain alpha blending and DepthWrite=false. Do not use this for
+    // normal geometry occlusion in a mixed 3D application.
+    public void SetPanelPriority(bool enabled) { material.QueueOffset=enabled?-2100:0; }
     // Frame-thread only. The mesh's fixed +/-3 sigma coordinates are rescaled in HLSL.
     public void SetQuality(float radius=3f,float alphaCutoff=1f/255f,bool tightBounds=false) {
         if(!float.IsFinite(radius)||radius<1||radius>3||!float.IsFinite(alphaCutoff)||alphaCutoff<=0||alphaCutoff>.25f)

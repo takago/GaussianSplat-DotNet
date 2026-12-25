@@ -72,3 +72,24 @@ weighted.Position=0;Check(GaussianLoader.ReadSplat(weighted,2000,GaussianSamplin
 var fitFixture=new GaussianModel(Enumerable.Range(0,101).Select(i=>Gaussian.Create(new Vector3(i==100?10000:i,0,0),new Vector3(.1f),Quaternion.Identity,Vector4.One)).ToArray());
 var fitRobust=fitFixture.Fit(1,false,.02f);
 Check(fitRobust.Splats.Length==101&&fitRobust.Splats[100].Center.X>10&&fitRobust.Splats[97].Center.X-fitRobust.Splats[2].Center.X>.98f,"robust fit retains outliers but scales central object");
+
+// Quest grab math: pivot preservation, bimanual similarity, degenerate and opposite directions.
+var grabBase=new GaussianSplat.Quest.GrabMath.Transform(new Vector3(1,0,0),Quaternion.Identity,1);
+var grabQuarter=Quaternion.CreateFromAxisAngle(Vector3.UnitZ,MathF.PI/2);
+var grabOne=GaussianSplat.Quest.GrabMath.One(grabBase,Vector3.Zero,Quaternion.Identity,new Vector3(2,0,0),grabQuarter);
+Check(Vector3.Distance(grabOne.Position,new Vector3(2,1,0))<1e-5f&&Near(grabOne.Scale,1),"grab one-hand pivot");
+var grabTwo=GaussianSplat.Quest.GrabMath.Two(grabBase,-Vector3.UnitX,Vector3.UnitX,new Vector3(0,-2,0),new Vector3(0,2,0));
+Check(Vector3.Distance(grabTwo.Position,new Vector3(0,2,0))<1e-5f&&Near(grabTwo.Scale,2),"grab two-hand rotate and scale");
+var grabOpp=GaussianSplat.Quest.GrabMath.FromTo(Vector3.UnitX,-Vector3.UnitX);
+Check(Vector3.Distance(Vector3.Transform(Vector3.UnitX,grabOpp),-Vector3.UnitX)<1e-5f,"grab opposite axis");
+var grabSame=GaussianSplat.Quest.GrabMath.Two(grabBase,-Vector3.UnitX,Vector3.UnitX,-Vector3.UnitX,Vector3.UnitX);
+Check(Vector3.Distance(grabSame.Position,grabBase.Position)<1e-5f&&Near(grabSame.Scale,grabBase.Scale),"grab rebase identity");
+Check(GaussianSplat.Quest.GrabMath.Two(grabBase,-Vector3.UnitX,Vector3.UnitX,Vector3.Zero,Vector3.Zero)==grabBase,"grab degenerate distance");
+Check(Near(GaussianSplat.Quest.GrabMath.Two(grabBase,-Vector3.UnitX,Vector3.UnitX,-Vector3.UnitX*10,Vector3.UnitX*10).Scale,3),"grab clamp scale");
+
+// Bring within reach: preserve approximate angular size without changing quality settings.
+Check(Near(GaussianSplat.Quest.GrabMath.ScaleForReach(1,1.4f,.6f),.6f/1.4f),"reach proportional shrink");
+Check(Near(GaussianSplat.Quest.GrabMath.ScaleForReach(.6f/1.4f,.6f,.6f),.6f/1.4f),"reach repeated button stable");
+Check(Near(GaussianSplat.Quest.GrabMath.ScaleForReach(.4f,4,.6f),.2f),"reach minimum scale");
+Check(Near(GaussianSplat.Quest.GrabMath.ScaleForReach(.7f,.3f,.6f),.7f),"reach does not enlarge");
+Check(Near(GaussianSplat.Quest.GrabMath.ScaleForReach(1,float.NaN,.6f),1),"reach invalid distance");

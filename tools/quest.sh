@@ -10,7 +10,7 @@ ADB=${ADB:-$ANDROID_HOME/platform-tools/adb}
 if [[ ! -x "$ADB" ]]; then ADB=adb; fi
 pkg=jp.takago.gaussiansplat.viewer
 remote=/sdcard/Android/data/$pkg/files/models
-apk="$root/dist/GaussianSplat-Viewer-quest1-arm64.apk"
+apk="$root/dist/GaussianSplat-Viewer-v0.1.0-arm64.apk"
 project=samples/Viewer.Android/Viewer.Android.csproj
 case "${1:-}" in
  build)
@@ -47,7 +47,7 @@ case "${1:-}" in
    "$ADB" push "$model" "$remote/"
    echo 'Select Refresh model list inside the viewer.'
    ;;
- log) "$ADB" logcat -s GaussianSplatViewer StereoKit SK AndroidRuntime DEBUG ;;
+ log) "$ADB" logcat -s GaussianSplat-XR GaussianSplatViewer StereoKit SK AndroidRuntime DEBUG ;;
  stop) "$ADB" shell am force-stop "$pkg" ;;
  *) echo 'quest.sh build|install|start|push MODEL|log|stop'; exit 2;;
 esac
