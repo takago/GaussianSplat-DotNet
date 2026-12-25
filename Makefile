@@ -64,3 +64,21 @@ release-check: dynamic-test library-build
 .PHONY: library-build
 library-build:
 	@d=$${DOTNET:-dotnet}; if ! command -v "$$d" >/dev/null; then d="$$HOME/.dotnet/dotnet"; fi; "$$d" build -c Release samples/LibraryHost/LibraryHost.csproj
+
+# GaussianArt is opt-in; existing build/run/Quest paths remain unchanged.
+.PHONY: gaussianart-build gaussianart-test gaussianart-generate gaussianart-demo
+ART_OUTPUT ?= samples/GaussianArt/output/magic-circle.glb
+ART_SPACING ?= 0.012
+ART_MAX ?= 20000
+ART_FLAGS ?=
+gaussianart-build:
+	@d=$${DOTNET:-dotnet}; if ! command -v "$$d" >/dev/null; then d="$$HOME/.dotnet/dotnet"; fi; "$$d" build -c Release samples/GaussianArt/GaussianArt.csproj
+
+gaussianart-test:
+	@d=$${DOTNET:-dotnet}; if ! command -v "$$d" >/dev/null; then d="$$HOME/.dotnet/dotnet"; fi; "$$d" run -c Release --project tests/GaussianArtSmoke/GaussianArtSmoke.csproj
+
+gaussianart-generate: gaussianart-build
+	@d=$${DOTNET:-dotnet}; if ! command -v "$$d" >/dev/null; then d="$$HOME/.dotnet/dotnet"; fi; "$$d" run -c Release --no-build --project samples/GaussianArt/GaussianArt.csproj -- generate "$(ART_OUTPUT)" --spacing "$(ART_SPACING)" --max "$(ART_MAX)" $(ART_FLAGS)
+
+gaussianart-demo: build gaussianart-generate
+	./run.sh "$(ART_OUTPUT)" --max "$(ART_MAX)" --size 1.2 --radius 3 --controls
