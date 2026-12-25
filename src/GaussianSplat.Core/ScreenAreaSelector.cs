@@ -1,0 +1,79 @@
+using System.Numerics;
+
+namespace GaussianSplat.Core;
+
+public sealed record ViewSelectionResult(int[] SourceIds, int EligibleCount);
+
+/// <summary>Static, single-view Screen Area selection in original model coordinates.
+/// IDs index the input span. No occlusion, normalization, GPU calls or mutable shared state.</summary>
+public static class ScreenAreaSelector
+{
+    public static ViewSelectionResult Select(ReadOnlySpan<Gaussian> splats, ReferenceCamera camera,
+        int count, double radius = 3, double maxSigmaFraction = .2,
+        CancellationToken cancellationToken = default)
+    {
+        if (count < 1) throw new ArgumentOutOfRangeException(nameof(count));
+        if (!double.IsFinite(radius) || radius < 1 || radius > 3)
+            throw new ArgumentOutOfRangeException(nameof(radius));
+        if (!double.IsFinite(maxSigmaFraction) || maxSigmaFraction <= 0 || maxSigmaFraction > 1)
+            throw new ArgumentOutOfRangeException(nameof(maxSigmaFraction));
+        if (camera.Width < 1 || camera.Height < 1 || !float.IsFinite(camera.Fx) ||
+            !float.IsFinite(camera.Fy) || camera.Fx <= 0 || camera.Fy <= 0)
+            throw new ArgumentException("Invalid camera intrinsics.", nameof(camera));
+        // ReferenceCamera.Load validates and normalizes the OpenCV rotation columns.
+        // Min-heap: the worst retained candidate is the lowest score, then largest ID.
+        var heap = new PriorityQueue<int, (double Score, int NegativeId)>();
+        int capacity = Math.Min(count, splats.Length), eligible = 0;
+        double limit = maxSigmaFraction * Math.Min(camera.Width, camera.Height);
+        for (int i = 0; i < splats.Length; i++)
+        {
+            if ((i & 4095) == 0) cancellationToken.ThrowIfCancellationRequested();
+            double score = Score(splats[i], camera, radius, limit * limit);
+            if (!(score > 0) || !double.IsFinite(score)) continue;
+            eligible++;
+            var priority = (score, -i);
+            if (heap.Count < capacity) heap.Enqueue(i, priority);
+            else if (heap.TryPeek(out _, out var worst) && priority.CompareTo(worst) > 0)
+                heap.DequeueEnqueue(i, priority);
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        var ids = new int[heap.Count];
+        for (int i = 0; i < ids.Length; i++) ids[i] = heap.Dequeue();
+        Array.Sort(ids); // preserve original record order, not score order
+        return new(ids, eligible);
+    }
+
+    private static double Dot(Vector3 a, Vector3 b) =>
+        (double)a.X * b.X + (double)a.Y * b.Y + (double)a.Z * b.Z;
+
+    private static double Score(in Gaussian g, ReferenceCamera c, double radius, double cap)
+    {
+        if (!(g.Rgba.W >= 1f / 255)) return 0;
+        // Subtract in double precision rather than rounding the relative position to float.
+        double x = (double)g.Center.X - c.Position.X, y = (double)g.Center.Y - c.Position.Y,
+               z = (double)g.Center.Z - c.Position.Z;
+        double depth = x * c.Forward.X + y * c.Forward.Y + z * c.Forward.Z;
+        if (!(depth >= .2 && depth <= 200)) return 0;
+        double rx = (x * c.Right.X + y * c.Right.Y + z * c.Right.Z) / depth;
+        double ry = (x * c.Down.X + y * c.Down.Y + z * c.Down.Z) / depth;
+        double fx = c.Fx / depth, fy = c.Fy / depth;
+        double xx = 0, yy = 0, xy = 0;
+        void Axis(Vector3 axis)
+        {
+            double az = Dot(axis, c.Forward);
+            double u = (Dot(axis, c.Right) - rx * az) * fx;
+            double v = (Dot(axis, c.Down) - ry * az) * fy;
+            xx += u * u; yy += v * v; xy += u * v;
+        }
+        Axis(g.AxisX); Axis(g.AxisY); Axis(g.AxisZ);
+        double diff = xx - yy;
+        double largest = .5 * (xx + yy + Math.Sqrt(diff * diff + 4 * xy * xy));
+        if (!double.IsFinite(largest) || largest > cap) return 0;
+        double cx = c.Fx * rx + c.Width * .5, cy = c.Fy * ry + c.Height * .5;
+        double ex = radius * Math.Sqrt(xx), ey = radius * Math.Sqrt(yy);
+        double ix = Math.Max(0, Math.Min(c.Width, cx + ex) - Math.Max(0, cx - ex));
+        double iy = Math.Max(0, Math.Min(c.Height, cy + ey) - Math.Max(0, cy - ey));
+        double overlap = ix / Math.Max(2 * ex, 1e-20) * (iy / Math.Max(2 * ey, 1e-20));
+        return g.Rgba.W * Math.Sqrt(Math.Max(0, xx * yy - xy * xy)) * overlap;
+    }
+}

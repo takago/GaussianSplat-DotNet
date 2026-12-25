@@ -151,3 +151,34 @@ bool RejectGuard(ProjectionGuard guard,float px) {try{guard.ResolveSigma(px,640,
 Check(RejectGuard(relativeGuard,128)&&RejectGuard(new ProjectionGuard(CenterMargin:.5f),0)&&RejectGuard(new ProjectionGuard(NearSigma:4),0)&&RejectGuard(new ProjectionGuard(SigmaFraction:float.NaN),0),"invalid projection guards rejected");
 // The reference CPU culler ignores optional shader reductions on purpose; it must not introduce false negatives.
 Check(ReferenceVisibility.MayBeVisible(At(1.3f,2,.2f),visibilityVp,visibilityQuality with {Guard=relativeGuard},640,480),"CPU culler remains conservative with guards");
+
+// Screen Area uses stable input IDs, the perspective Jacobian and screen overlap.
+var selectionCamera = new ReferenceCamera("smoke", 640, 480, 500, 500,
+    Vector3.Zero, Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ);
+Gaussian SelectionSplat(float x,float z,float sigma,float alpha=1) =>
+    Gaussian.Create(new(x,0,z),new(sigma),Quaternion.Identity,new(1,1,1,alpha));
+Gaussian[] selectionFixture = [SelectionSplat(0,2,.1f),SelectionSplat(0,2,.1f),
+    SelectionSplat(0,4,.1f),SelectionSplat(0,-1,.1f),SelectionSplat(0,2,10),
+    SelectionSplat(30,2,.1f),SelectionSplat(0,2,.1f,0)];
+var selectionAll = ScreenAreaSelector.Select(selectionFixture,selectionCamera,20);
+Check(selectionAll.EligibleCount==3&&selectionAll.SourceIds.SequenceEqual(new[]{0,1,2}),"Screen Area visibility and guards");
+Check(ScreenAreaSelector.Select(selectionFixture,selectionCamera,1).SourceIds.SequenceEqual(new[]{0}),"Screen Area stable tie");
+Check(ScreenAreaSelector.Select(selectionFixture.AsSpan(3),selectionCamera,5).SourceIds.Length==0,"Screen Area empty view");
+using var selectionCancellation = new CancellationTokenSource();
+selectionCancellation.Cancel();
+bool selectionCancelled=false;
+try { ScreenAreaSelector.Select(selectionFixture,selectionCamera,2,cancellationToken:selectionCancellation.Token); }
+catch(OperationCanceledException) { selectionCancelled=true; }
+Check(selectionCancelled,"Screen Area cancellation");
+string selectionFile=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N")+".splat");
+try {
+    File.WriteAllBytes(selectionFile,importanceFixture.ToArray());
+    var selectionSource=SplatSelectionSource.Load(selectionFile);
+    int[] selectionIds=[0,2];
+    using var selectionExport=new MemoryStream();
+    selectionSource.WriteSubset(selectionExport,selectionIds);
+    byte[] sourceBytes=importanceFixture.ToArray();
+    Check(selectionExport.ToArray().SequenceEqual(sourceBytes.Take(32).Concat(sourceBytes.Skip(64).Take(32))),"Screen Area lossless SPLAT export");
+    var selectionModel=selectionSource.CreateModel(selectionIds);
+    Check(selectionModel.SourceCount==4&&selectionModel.Splats.Length==2&&selectionModel.Splats[1].Center.X==2,"Screen Area stable source IDs");
+} finally { File.Delete(selectionFile); }

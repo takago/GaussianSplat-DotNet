@@ -47,6 +47,8 @@ The scripts use camera 0 and the newest matching subset by default; set `TRAIN_P
 
 This is **offline, single-view selection**, not live LOD. Large viewpoint changes can expose missing geometry. For evaluation, omit `--select-only` to capture reference images; see [experiment guide](docs/VIEW-SELECTION-EXPERIMENT.md) for verified reference reuse and resume.
 
+Development branch v0.1.4-dev1: see [C# Screen Area experiment](docs/V014-DEV1.md) for offline export and parity tests. The published v0.1.3 renderer and APK are unchanged.
+
 ## Library and renderer
 
 - `src/GaussianSplat.Core`: PLY/SPLAT, limited uncompressed Gaussian GLB/glTF (SH0), normalization, camera JSON, sampling and CPU depth sort.

@@ -24,3 +24,8 @@ quest-log:
 	./tools/quest.sh log
 quest-stop:
 	./tools/quest.sh stop
+
+.PHONY: view-select-test
+view-select-test:
+	python3 tools/check-view-selection.py
+	python3 tools/compare-view-selection.py
