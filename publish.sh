@@ -15,7 +15,7 @@ From the v0.1.5 candidate repository root:
   bash publish.sh publish --device-verified   # source only
 prepare: run release checks and build APK; record HEAD and APK hash, no push.
 publish: after manual device regression and documentation/license review,
-         push HEAD to main and tag atomically, then create GitHub pre-release.
+         push HEAD to main and tag atomically, then create GitHub release.
          Never force push or overwrite an existing release.
 HELP
 }
@@ -113,7 +113,7 @@ if ! git push --atomic origin "${head}:refs/heads/main" "refs/tags/$tag:refs/tag
   fail 'Atomic push failed or status unknown; local tag retained. Inspect remote before retry.'
 fi
 assets=(); if [[ $with_apk == true ]]; then assets+=("$apk"); fi
-if ! gh release create "$tag" "${assets[@]}" --repo "$repo" --verify-tag --prerelease --title "$tag" --notes-file RELEASE_NOTES.md; then
+if ! gh release create "$tag" "${assets[@]}" --repo "$repo" --verify-tag --title "$tag" --notes-file RELEASE_NOTES.md; then
   fail 'Main/tag were pushed, but release creation failed or status unknown. Inspect gh release view and create manually if absent; do not rerun push blindly.'
 fi
 printf 'Published: https://github.com/%s/releases/tag/%s\nLocal development branch retained.\n' "$repo" "$tag"

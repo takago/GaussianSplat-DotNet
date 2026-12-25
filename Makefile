@@ -59,7 +59,7 @@ dynamic-test:
 	python3 tools/check-dynamic-launch.py
 	python3 tools/check-dynamic-math.py
 
-release-check: dynamic-test
+release-check: dynamic-test library-build
 
 .PHONY: library-build
 library-build:

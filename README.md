@@ -2,7 +2,7 @@
 
 Pure C# model processing and CPU sorting, HLSL Gaussian rendering, and StereoKit 0.3.11 viewers for Linux and Meta Quest. No custom native runtime or dependency on MotionAI, VoiceEngine or Unity.
 
-**v0.1.5 — general dynamic viewer candidate.** Opt-in view-dependent Gaussian selection for SPLAT/PLY without a camera sidecar. Shared Linux/Quest engine, single-camera Screen Area selection, transform/navigation and quality settings. Original static and train-reference paths remain available. Actual performance and selection coverage require device testing; see [release checklist](docs/V015-RELEASE-CHECK.md).
+**v0.1.5 — general dynamic viewer and embeddable renderer.** Opt-in view-dependent Gaussian selection for SPLAT/PLY without a camera sidecar. Shared Linux/Quest engine, single-camera Screen Area selection, transform/navigation and quality settings. Original static and train-reference paths remain available. Actual performance and selection coverage require device testing; see [release checklist](docs/V015-RELEASE-CHECK.md).
 
 ## Quick start — Linux
 
@@ -10,7 +10,7 @@ Install .NET 10 SDK, make, bash, Python 3, NumPy (`sudo apt install python3-nump
 
 ```sh
 make build
-./run.sh /path/to/model.splat --max 50000 --sampling importance --controls
+./run.sh /path/to/model.splat --dynamic --max 50000 --radius 2
 # Built-in fixtures:
 ./test.sh static
 ./test.sh robot
@@ -26,7 +26,7 @@ With .NET 10 Android workload, Android SDK/JDK, ADB and Quest developer mode:
 make quest-apk
 make quest-install
 make quest-push MODEL=/path/to/model.splat
-make quest-start
+make quest-dynamic
 ```
 
 Refresh the model list in the viewer after transfer. APK: `dist/GaussianSplat-Viewer-v0.1.5-arm64.apk` (development-signed ARM64). App ID: `jp.takago.gaussiansplat.viewer`. Keep the same signing key to update without uninstalling. See [QUEST.md](QUEST.md).
@@ -57,13 +57,30 @@ Choose **Object** or **Scene** and confirm **Load selected model** even when a m
 
 Camera discovery prefers model-named `.cameras.json`, `.transforms.json` or `.transforms_train.json`. Generic JSON and COLMAP text pairs require checking their association, particularly in shared folders. OpenGL transforms and undistorted centered COLMAP PINHOLE data are converted to the existing OpenCV `ReferenceCamera` representation and cached by content. World frames must already match; unknown normalization, missing image size, distortion and off-center projections are not guessed. See [camera and UI notes](docs/V015-RC2.md).
 
-Models > Online samples: Open trial candidates (CC0 Chili Salmon Bowl, Quest quality not yet verified), Research source guides (Train, Room; direct download disabled until rights are confirmed). Refresh online catalogue retrieves `catalog/samples.json` from this repository after publication; the bundled or last valid list remains available offline. Approved entries download directly from their source with progress, cancellation, SHA-256 checking and matching camera files for Scene entries. Downloaded files are isolated from ADB-transferred files and can be deleted/retrieved again. No external scan is bundled. See [catalogue notes](docs/V015-RC3.md).
+### Model and camera files
+
+Standard 3DGS PLY and SPLAT store Gaussian attributes, **not the captured camera poses, a gravity vector or a guaranteed metric scale**. An Object usually needs only the model; a Scene benefits greatly from its matching camera file. For example:
+
+```text
+models/
+  plush.splat
+  train.splat
+  train.cameras.json
+  room.ply
+  room.cameras.json
+```
+
+Use the same source world coordinates for the model and cameras. Home settings are saved separately under the viewer settings directory, not in the PLY/SPLAT. The viewer is local-only; no external scan is bundled and there is no in-app download feature.
+
+- **[Train and Room walkthrough](docs/SAMPLE_MODELS.md)** — source links, license cautions, PC downloads, ADB transfer, and Linux/Quest commands.
+- [Camera formats and automatic conversion](docs/CAMERA_FORMATS.md) — matching names, coordinate conventions and limitations.
+- [Japanese quick start / 日本語](README.ja.md).
 
 See [development/API notes](docs/V015-DEVELOPMENT.md) and [release checks](docs/V015-RELEASE-CHECK.md). Dynamic rendering is limited to 2,097,152 input records and 300,000 GPU budget. GLB animation remains in the ordinary viewer.
 
 ## Live view-dependent train preview (Quest 2)
 
-Obtain the original compatible `train.splat` separately from [antimatter15/splat](https://github.com/antimatter15/splat). The supplied camera JSON must match the model; external scans are not bundled. Build and install the APK first.
+Obtain the compatible `train.splat` separately as described in [sample models](docs/SAMPLE_MODELS.md). The supplied camera JSON must match the model; external scans are not bundled. Build and install the APK first.
 
 ```sh
 ./tools/quest.sh push ~/Downloads/train.splat
@@ -109,6 +126,6 @@ GPU sorting, compressed SPZ/SOG/ASOG, general hierarchical LOD, higher SH and ge
 
 ## 日本語の概要
 
-Linux・Meta Quest向けの3D Gaussian Splattingライブラリ／ビューワ．Pure C#の視点依存選択により，Quest 2で約103万Gaussianの列車シーンから最大5万個を動的に選択して描画する実験機能を追加．`make quest-live` が推奨実験プリセット．通常ビューワとは独立しており，72 FPSの持続動作や一般的なLODを保証するものではない．[Quest操作手順](QUEST.md)．
+Linux・Meta Quest向けの3D Gaussian Splatting描画ライブラリ／ビューワ．モデルをObject（手元の物体）またはScene（空間）として読み込み，視点依存選択，水平補正，Home保存を利用できます．[日本語の導入手順](README.ja.md)・[Quest操作手順](QUEST.md)・[train／roomの取得・表示方法](docs/SAMPLE_MODELS.md)を参照してください．
 
 MIT license. [Third-party notices](docs/THIRD-PARTY-NOTICES.md). [KHR_gaussian_splatting](https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Khronos/KHR_gaussian_splatting) · [StereoKit](https://github.com/StereoKit/StereoKit).

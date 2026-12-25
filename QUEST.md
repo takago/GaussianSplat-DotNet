@@ -1,11 +1,12 @@
-# Quest viewer — v0.1.5（開発候補版）
+# Quest viewer — v0.1.5
 
-## 汎用動的ビューワ（新規）
+## 汎用動的ビューワ
 
 ```sh
 make quest-apk
 make quest-install
 make quest-push MODEL=~/Downloads/train.splat
+make quest-push MODEL=samples/ViewCheck/train.cameras.json
 make quest-dynamic MODEL=train.splat
 # モデル選択画面から開始
 make quest-dynamic
@@ -14,7 +15,7 @@ make quest-dynamic MODEL=train.splat COUNT=50000 RADIUS=2 SCALE=0.75
 make quest-log
 ```
 
-任意の対応SPLAT・3DGS PLYに使用可能．選択はv0.1.4のScreen Areaに統一．カメラJSONがあれば撮影時の内部パラメータと移動先に使用し，なければ頭部姿勢・近似90度垂直FOV・描画寸法から内部パラメータを作る．`CAMERA` 指定は廃止．左右眼の通常描画は維持．近似FOVでの画質・性能は未検証．ModelsでモデルとObject/Sceneを選び，Load selected modelで読み込む．Navigation / transformまたはObject controlで移動・回転・拡縮（Objectモードでは片手・両手grabが既定で有効），Qualityで品質調整・保存・読込．GPU容量を超える予算は起動時のCOUNTで指定する．解像度の変更も再起動時に反映．通常のQuest起動・終了処理とv0.1.4比較用 `quest-live` は維持．rc2の変更後の性能は未測定．[実機チェック](docs/V015-RELEASE-CHECK.md)を参照．
+任意の対応SPLAT・3DGS PLYに使用可能．選択はv0.1.4のScreen Areaに統一．カメラJSONがあれば撮影時の内部パラメータと移動先に使用し，なければ頭部姿勢・近似90度垂直FOV・描画寸法から内部パラメータを作る．`CAMERA` 指定は廃止．左右眼の通常描画は維持．近似FOVでの画質・性能は未検証．ModelsでモデルとObject/Sceneを選び，Load selected modelで読み込む．Navigation / transformまたはObject controlで移動・回転・拡縮（Objectモードでは片手・両手grabが既定で有効），Qualityで品質調整・保存・読込．GPU容量を超える予算は起動時のCOUNTで指定する．解像度の変更も再起動時に反映．通常のQuest起動・終了処理とv0.1.4比較用 `quest-live` は維持．v0.1.5の定量性能は未測定．[実機チェック](docs/V015-RELEASE-CHECK.md)を参照．
 
 
 Android ARM64 / OpenXR，StereoKit 0.3.11．.NET 10 Android workload，Android SDK，JDK，ADBが必要．既定のSDK/JDKは `~/Android/Sdk` と `~/Android/jdk`．必要に応じて `ANDROID_HOME`，`JAVA_HOME`，`DOTNET` を設定する．
@@ -28,14 +29,31 @@ make quest-dynamic MODEL=train.splat
 
 モデルと同名の `.cameras.json` があればSceneを初期候補とし，Load selected modelで最初の撮影視点へ配置する（Sceneモード，1 m/source unit）．保存済みHomeがあれば優先する．`Return to camera` で現在の参照視点へ戻る．Navigation / transform の `Previous view` / `Next view` / `First view` で撮影位置を選択できる．参照カメラ付きSceneでは現在の頭部姿勢と参照カメラの焦点距離を用いて選択する．初期配置・撮影視点への復帰では全撮影カメラの平均上方向をXRの+Yに合わせ，頭のピッチ・ロールは無視する．これは重力の推定であり，実際の地面が水平になる保証はない．必要に応じてNavigation / transformのPitch / Rollで1度単位の微調整を行う．JSONは必須ではなく，モデル座標に対応する場合だけ利用する．Linuxではモデルと同じディレクトリに配置する．`--flip-y` のモデルでは参照配置を行わない．
 
-### rc2の操作
+### 基本操作
 
 - Object：正面約45 cm・目線下約25 cm・最大辺約30 cmを目安に配置．Hand grabはON．Bring to handで初期配置に戻る．
 - Scene：撮影位置で水平補正．Overviewで一時的に縮小表示し，Return from overviewで元の配置へ戻る．
 - Save Home / Go Home：モデル・モード別に配置・角度・スケールを保存・復元．再起動時も頭部の水平向きを基準に復元．
 - Quality：Intervalの新規既定値は0.2秒．保存済み設定は上書きしない．Advancedで詳細設定．Monitorで性能とカメラ診断．
-- Models > Online samples：Open（CC0の試験候補Chili Salmon Bowl，画質未検証）とResearch（Train・Roomの配布元案内，直接取得は権利確認まで無効）を切り替える．許諾確認済みの項目は元配布先からSHA-256検証付きで取得する．Refresh online catalogueで公開後のGitHubカタログを更新できる．ダウンロード済みモデルの読み込み・削除に対応し，ADB転送済みファイルは削除しない．
-- カメラ自動探索・変換の詳細と制約は [rc2資料](docs/V015-RC2.md) を参照．汎用ファイル名はモデルとの対応を確認してから読み込む．
+- カメラ自動探索・変換の詳細と制約は [カメラ形式ガイド](docs/CAMERA_FORMATS.md) を参照．汎用ファイル名はモデルとの対応を確認してから読み込む．
+
+### train・roomを表示する
+
+[サンプルモデルガイド](docs/SAMPLE_MODELS.md) の取得手順を確認する．モデルと撮影カメラ情報の利用条件は本ライブラリのMITライセンスとは独立している．
+
+```sh
+make quest-push MODEL="$HOME/Downloads/train.splat"
+make quest-push MODEL=samples/ViewCheck/train.cameras.json
+make quest-dynamic MODEL=train.splat COUNT=50000 RADIUS=2 SCALE=0.75
+# room（7,000 iteration版のPLYと対応するカメラJSON）
+make quest-push MODEL="$HOME/Downloads/room.ply"
+make quest-push MODEL="$HOME/Downloads/room.cameras.json"
+make quest-dynamic MODEL=room.ply COUNT=50000 RADIUS=2 SCALE=0.75
+```
+
+ヘッドセットでSceneを選択し，Camera欄で正しいJSONを確認してLoad selected modelを押す．初回の撮影視点を試す際はRestore HomeをOFFにする．QualityでIntervalを0.20 sに設定する．既存設定があれば新規既定値より優先される．
+
+通常のPLY/SPLATには撮影カメラ姿勢・重力・実寸スケールは含まれない．同名のカメラJSONは別途転送する．その他のJSONやCOLMAPテキストの転送方法は[カメラ形式ガイド](docs/CAMERA_FORMATS.md)を参照．ビューワのアプリ内ダウンロード機能は廃止した．以前取得済みのファイルは削除しない．
 
 ## 通常ビューワ
 
@@ -52,7 +70,7 @@ Models，Move，Rotation，Quality，Projectionは独立したパネル．Recent
 
 ## 動的Gaussian選択（train専用実験モード）
 
-[README](README.md) の外部モデル取得手順に従い，元の `train.splat` と対応するカメラ情報を転送する．
+[サンプルモデルガイド](docs/SAMPLE_MODELS.md) の外部モデル取得手順に従い，元の `train.splat` と対応するカメラ情報を転送する．
 
 ```sh
 ./tools/quest.sh push ~/Downloads/train.splat

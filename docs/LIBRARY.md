@@ -31,6 +31,29 @@ if (info.displayWidth > 0 && info.displayHeight > 0) {
 
 For fixed rendering use `GaussianModel.Load(...).Fit(...)` and `GaussianRenderer` instead. Dynamic rendering accepts SPLAT and original 3DGS PLY; GLB support is the existing ordinary renderer path.
 
+## Scene placement with capture cameras / Sceneの初期配置
+
+A standard SPLAT/PLY does not include its capture-camera metadata. Supply the matching sidecar from the same world frame (see [camera formats](CAMERA_FORMATS.md) and [Train/Room](SAMPLE_MODELS.md)). For a host that wants to start at the first capture camera, load its metadata before creating the engine:
+
+```csharp
+var source = DynamicGaussianSource.Load("room.ply");
+var refs = CameraImporter.Load("room.cameras.json");
+var up = LiveViewTransform.EstimateUp(refs);
+// After SK.Initialize, on the frame thread:
+using var engine = new DynamicGaussianRenderer(source, shader,
+    new DynamicQuality(Budget: 50000), selectionReference: refs[0]);
+var camera = new DynamicCamera();
+// Once a valid tracked head pose is available, compute initial placement:
+var head = Input.Head;
+var placement = LiveViewTransform.AlignNormalizedLevel(refs[0],
+    source.Normalization, up, head.position, head.orientation);
+var modelToWorld = Matrix.TRS(placement.Position, placement.Rotation, placement.Scale);
+// Keep modelToWorld fixed unless the host explicitly navigates or repositions it.
+// On each frame: engine.Update(modelToWorld, camera.Capture(...)); engine.Draw();
+```
+
+Here `shader` is the compiled shader loaded after SK initialization as above. This is a host integration snippet, not a standalone program. Estimated level is not measured gravity; units are not guaranteed metric. Use `CameraImporter.Discover` to obtain candidates and select only a known matching sidecar. Object rendering does not require camera metadata. LibraryHost demonstrates the simpler object path. No viewer-specific network code is needed.
+
 ## Minimal host sample
 
 ```sh

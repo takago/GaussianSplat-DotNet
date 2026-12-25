@@ -111,7 +111,8 @@ case "${1:-}" in
  push)
    model=${2:-${MODEL:-}}
    [[ -f "$model" ]] || { echo 'Use make quest-push MODEL=/path/to/model.splat' >&2; exit 1; }
-   case "${model,,}" in *.splat|*.ply|*.glb|*.cameras.json) ;; *) echo 'Use .splat, .ply, self-contained .glb or model.cameras.json' >&2; exit 1;; esac
+   name=${model##*/}
+   case "${name,,}" in *.splat|*.ply|*.glb|*.cameras.json|cameras.json|*.transforms.json|*.transforms_train.json|transforms.json|transforms_train.json|cameras.txt|images.txt) ;; *) echo 'Use .splat, .ply, self-contained .glb or a supported camera sidecar (JSON / COLMAP text)' >&2; exit 1;; esac
    "$ADB" shell mkdir -p "$remote"
    "$ADB" push "$model" "$remote/"
    echo 'Select Refresh model list inside the viewer.'

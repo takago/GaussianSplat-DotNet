@@ -92,4 +92,4 @@ See [v0.1.4 release checklist](docs/V014-RELEASE-CHECK.md). `make release-check`
 
 ## v0.1.5 general dynamic viewer
 
-`make dynamic-test` checks the new adb launch flags and independent perspective Jacobian math (Python only). `make test` adds dynamic projection, asymmetric stereo union, transform, empty selection, settings round-trip and cancellation CoreSmoke cases. See [release checks](docs/V015-RELEASE-CHECK.md) for Linux and Quest testing and the head/stereo comparison. No new on-device numbers are claimed by these checks.
+`make dynamic-test` checks dynamic launch flags, supported camera-sidecar transfer via mock ADB, and independent scale/intrinsics/level-placement math (Python only). `make test` adds Screen Area, transform, empty-selection, settings, cancellation, camera importer, Home and local-model discovery CoreSmoke cases. `make release-check` also builds LibraryHost. See [release checks](docs/V015-RELEASE-CHECK.md) for final Linux and Quest testing; no new on-device numbers are claimed by these checks.
