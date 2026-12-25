@@ -33,3 +33,7 @@ view-select-test:
 .PHONY: view-select-bench
 view-select-bench:
 	@d=$${DOTNET:-dotnet}; if ! command -v "$$d" >/dev/null; then d="$$HOME/.dotnet/dotnet"; fi; "$$d" run -c Release --project tools/ViewSelectBench/ViewSelectBench.csproj -- "$(MODEL)" samples/ViewCheck/train.cameras.json 50000 3
+
+.PHONY: dev6-launch-test
+dev6-launch-test:
+	python3 tools/check-dev6-launch.py

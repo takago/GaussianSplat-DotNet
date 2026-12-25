@@ -10,7 +10,7 @@ ADB=${ADB:-$ANDROID_HOME/platform-tools/adb}
 if [[ ! -x "$ADB" ]]; then ADB=adb; fi
 pkg=jp.takago.gaussiansplat.viewer
 remote=/sdcard/Android/data/$pkg/files/models
-apk="$root/dist/GaussianSplat-Viewer-v0.1.4-dev5-arm64.apk"
+apk="$root/dist/GaussianSplat-Viewer-v0.1.4-dev6-arm64.apk"
 project=samples/Viewer.Android/Viewer.Android.csproj
 case "${1:-}" in
  build)
@@ -49,14 +49,38 @@ case "${1:-}" in
    "$ADB" shell am start -W -n "$pkg/.MainActivity" --es model "$count-screen-area.splat" \
      --ei max_gaussians "$count" --ez train_preview true --ef preview_radius "$radius" --ez preview_panel "$panel"
    ;;
+ perf-start)
+   # Comparable launch profiles. No in-headset panel by default: avoid UI overhead.
+   profile=${2:-baseline}; panel=${3:-false}
+   case "$panel" in true|false) ;; *) exit 2;; esac
+   count=50000; radius=2; scale=1; draw=true; freeze=false; tight=false; fast=false; update=false; period=0.2
+   case "$profile" in
+     baseline) ;;
+     empty) draw=false ;;
+     frozen) freeze=true ;;
+     scale75) scale=0.75 ;;
+     scale60) scale=0.60 ;;
+     radius175) radius=1.75 ;;
+     static) fast=true ;;
+     tight) tight=true ;;
+     combined) scale=0.75; tight=true; fast=true ;;
+     live) update=true; scale=0.75; tight=true; fast=true; period=0.5 ;;
+     *) echo 'Profiles: baseline empty frozen scale75 scale60 radius175 static tight combined live' >&2; exit 2;;
+   esac
+   exec bash "$root/tools/quest.sh" live-start "$count" "$radius" "$panel" false true "$update" "$scale" "$draw" "$freeze" "$tight" "$fast" "$period"
+   ;;
  live-start)
    count=${2:-50000}; radius=${3:-2}; panel=${4:-false}; grid=${5:-false}; stable=${6:-true}; update=${7:-true}
+   scale=${8:-1}; draw=${9:-true}; freeze=${10:-false}; tight=${11:-false}; fast=${12:-false}; period=${13:-0.2}
    case "$count" in 25000|50000) ;; *) exit 2;; esac
-   case "$radius" in 2|2.0|2.5|3|3.0) ;; *) exit 2;; esac
-   for flag in "$panel" "$grid" "$stable" "$update"; do case "$flag" in true|false) ;; *) exit 2;; esac; done
+   case "$radius" in 1|1.0|1.25|1.5|1.50|1.75|2|2.0|2.25|2.5|2.50|2.75|3|3.0) ;; *) echo "Live radius must be 1..3 in quarter steps." >&2; exit 2;; esac
+   case "$scale" in 0.5|0.50|0.6|0.60|0.65|0.7|0.70|0.75|0.8|0.80|0.85|0.9|0.90|1|1.0|1.00) ;; *) echo "Invalid render scale (.5..1)." >&2; exit 2;; esac
+   case "$period" in 0.2|0.20|0.5|0.50|1|1.0|2|2.0|3|3.0) ;; *) echo "Invalid selection interval." >&2; exit 2;; esac
+   for flag in "$panel" "$grid" "$stable" "$update" "$draw" "$freeze" "$tight" "$fast"; do case "$flag" in true|false) ;; *) exit 2;; esac; done
    "$ADB" shell am force-stop "$pkg"
    "$ADB" shell am start -W -n "$pkg/.MainActivity" --es model train.splat --ei max_gaussians "$count" \
-     --ez live_preview true --ef preview_radius "$radius" --ez preview_panel "$panel" --ez live_grid "$grid" --ez live_stable "$stable" --ez live_update "$update"
+     --ez live_preview true --ef preview_radius "$radius" --ez preview_panel "$panel" --ez live_grid "$grid" --ez live_stable "$stable" --ez live_update "$update" \
+     --ef live_scale "$scale" --ez live_draw "$draw" --ez live_freeze_sort "$freeze" --ez live_tight "$tight" --ez live_fast "$fast" --ef live_period "$period"
    ;;
  push)
    model=${2:-${MODEL:-}}
@@ -68,5 +92,5 @@ case "${1:-}" in
    ;;
  log) "$ADB" logcat -s GaussianSplat-XR GaussianSplatViewer StereoKit SK AndroidRuntime DEBUG ;;
  stop) "$ADB" shell am force-stop "$pkg" ;;
- *) echo 'quest.sh build|install|start|preview-start COUNT RADIUS PANEL|live-start COUNT RADIUS PANEL GRID STABLE UPDATE|push MODEL|log|stop'; exit 2;;
+ *) echo 'quest.sh build|install|start|preview-start COUNT RADIUS PANEL|perf-start PROFILE [PANEL]|live-start COUNT RADIUS PANEL GRID STABLE UPDATE [SCALE DRAW FREEZE_SORT TIGHT FAST PERIOD]|push MODEL|log|stop'; exit 2;;
 esac

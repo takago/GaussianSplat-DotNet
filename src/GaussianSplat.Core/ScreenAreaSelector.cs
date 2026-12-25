@@ -24,7 +24,13 @@ public static class ScreenAreaSelector
         if (!double.IsFinite(retention) || retention < 0 || retention > 1 ||
             !double.IsFinite(margin) || margin < 0 || margin > .5) throw new ArgumentOutOfRangeException(nameof(retention));
         if (index != null && index.Count != splats.Length) throw new ArgumentException("Index/source mismatch.");
-        var previous = retention > 0 && previousIds != null ? new HashSet<int>(previousIds) : null;
+        // A dense bitset avoids hashing every eligible Gaussian on the ARM worker.
+        // Unsorted, duplicate or out-of-range previous IDs retain HashSet semantics.
+        int sourceCount = splats.Length;
+        uint[]? previous = retention > 0 && previousIds != null ? new uint[(sourceCount + 31) / 32] : null;
+        if (previous != null)
+            foreach (int id in previousIds!)
+                if ((uint)id < (uint)sourceCount) previous[id >> 5] |= 1u << (id & 31);
         // ReferenceCamera.Load validates and normalizes the OpenCV rotation columns.
         // Min-heap: the worst retained candidate is the lowest score, then largest ID.
         var heap = new PriorityQueue<int, (double Score, int NegativeId)>(Math.Min(count, splats.Length));
@@ -35,7 +41,7 @@ public static class ScreenAreaSelector
             double score = Score(g, camera, radius, limit * limit, margin);
             if (!(score > 0) || !double.IsFinite(score)) return;
             eligible++;
-            if (previous?.Contains(i) == true) score *= 1 + retention;
+            if (previous != null && (previous[i >> 5] & (1u << (i & 31))) != 0) score *= 1 + retention;
             var priority = (score, -i);
             if (heap.Count < capacity) heap.Enqueue(i, priority);
             else if (heap.TryPeek(out _, out var worst) && priority.CompareTo(worst) > 0)
@@ -61,7 +67,10 @@ public static class ScreenAreaSelector
         }
         cancellationToken.ThrowIfCancellationRequested();
         var ids = new int[heap.Count];
-        for (int i = 0; i < ids.Length; i++) ids[i] = heap.Dequeue();
+        // Export is sorted by original record ID, so the heap need not be drained
+        // in score order (which would cost another O(K log K)).
+        int at = 0;
+        foreach (var item in heap.UnorderedItems) ids[at++] = item.Element;
         Array.Sort(ids); // preserve original record order, not score order
         return new(ids, eligible);
     }

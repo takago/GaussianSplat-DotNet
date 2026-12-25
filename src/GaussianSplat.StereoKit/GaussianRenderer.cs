@@ -89,6 +89,13 @@ public sealed class GaussianRenderer
     // Retain alpha blending and DepthWrite=false. Do not use this for
     // normal geometry occlusion in a mixed 3D application.
     public void SetPanelPriority(bool enabled) { material.QueueOffset=enabled?-2100:0; }
+    // Experimental static-only shader path. Animated glTF always keeps the palette.
+    public void SetStaticShaderPath(bool enabled) {
+        if(enabled&&distanceSort)throw new InvalidOperationException("Static shader path cannot be used with animated scenes.");
+        material.SetFloat("splat_static_path",enabled?1f:0f);
+        if(!(MathF.Abs(material.GetFloat("splat_static_path")-(enabled?1f:0f))<=1e-6f))
+            throw new InvalidOperationException("Static shader parameter missing. Rebuild the shader and APK.");
+    }
     // Frame-thread only. The mesh's fixed +/-3 sigma coordinates are rescaled in HLSL.
     public void SetQuality(float radius=3f,float alphaCutoff=1f/255f,bool tightBounds=false) {
         if(!float.IsFinite(radius)||radius<1||radius>3||!float.IsFinite(alphaCutoff)||alphaCutoff<=0||alphaCutoff>.25f)
@@ -177,8 +184,16 @@ public sealed class GaussianRenderer
         LastSortMilliseconds=work.GetAwaiter().GetResult(); CompletedSorts++;
         if(upload) Upload();
     }
-    public void Draw(Matrix transform)
+    public void Draw(Matrix transform) => Draw(transform,false);
+    // Diagnostic only: freeze the last valid index order. A new model still needs
+    // an initial sort; never draw stale indices after a model/count change.
+    public void Draw(Matrix transform,bool freezeSort)
     {
+        if(freezeSort && !dirty && sorted) {
+            if(pending?.IsCompleted==true)FinishPending(true);
+            mesh.Draw(material,transform);
+            return;
+        }
         var head=Input.Head.Forward;
         var origin=transform.Transform(new Vec3(0,0,0));
         var x=transform.Transform(new Vec3(1,0,0))-origin;

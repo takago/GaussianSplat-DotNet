@@ -44,3 +44,10 @@ The opt-in `tools/quest.sh live-start` mode requires full `train.splat` and
 `train.cameras.json`. See [the test matrix](docs/V014-DEV5.md) for exact commands,
 flags, performance logs and limitations. Ordinary launches and `preview-start`
 continue to use their existing modes.
+
+## Experimental performance diagnostics (v0.1.4-dev6)
+
+`./tools/quest.sh perf-start baseline` starts a fixed 50k reference test.
+See [DEV6 test guide](docs/V014-DEV6.md) for resolution, draw/sort, shader and
+live selection comparisons. `perf-start live true` enables the in-headset panel.
+Verify the `DEV6` startup banner and swapchain size before comparing FPS.

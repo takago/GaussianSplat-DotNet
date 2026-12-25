@@ -28,6 +28,12 @@ public sealed class MainActivity : Activity
         bool liveGrid=Intent?.GetBooleanExtra("live_grid",false)??false;
         bool liveStable=Intent?.GetBooleanExtra("live_stable",true)??true;
         bool liveUpdate=Intent?.GetBooleanExtra("live_update",true)??true;
+        float liveScale=Intent?.GetFloatExtra("live_scale",1f)??1f;
+        bool liveDraw=Intent?.GetBooleanExtra("live_draw",true)??true;
+        bool liveFreezeSort=Intent?.GetBooleanExtra("live_freeze_sort",false)??false;
+        bool liveTight=Intent?.GetBooleanExtra("live_tight",false)??false;
+        bool liveFast=Intent?.GetBooleanExtra("live_fast",false)??false;
+        float livePeriod=Intent?.GetFloatExtra("live_period",.2f)??.2f;
         xr=AndroidXrProcess.Start(this,shouldStop=>{
             Directory.CreateDirectory(assetDir); Directory.CreateDirectory(demoDir); Directory.CreateDirectory(modelDir);
             void Copy(string name,string dir) {
@@ -40,7 +46,7 @@ public sealed class MainActivity : Activity
             Copy("gaussian.hlsl.sks",assetDir);
             foreach(var name in new[]{"torus-face-on.glb","torus-pitch.glb","robot-animated.glb"}) Copy(name,demoDir);
             if(shouldStop())return;
-            if(livePreview)QuestLivePreview.Run(assetDir,modelDir,requested,max,shouldStop,previewRadius,previewPanel,liveGrid,liveStable,liveUpdate);
+            if(livePreview)QuestLivePreview.Run(assetDir,modelDir,requested,max,shouldStop,previewRadius,previewPanel,liveGrid,liveStable,liveUpdate,liveScale,liveDraw,liveFreezeSort,liveTight,liveFast,livePeriod);
             else QuestViewer.Run(assetDir,demoDir,modelDir,requested,max,shouldStop,trainPreview,previewRadius,previewPanel);
         },()=>Toast.MakeText(this,"GaussianSplat: see adb logcat",ToastLength.Long)?.Show());
     }

@@ -163,6 +163,13 @@ Gaussian[] selectionFixture = [SelectionSplat(0,2,.1f),SelectionSplat(0,2,.1f),
 var selectionAll = ScreenAreaSelector.Select(selectionFixture,selectionCamera,20);
 Check(selectionAll.EligibleCount==3&&selectionAll.SourceIds.SequenceEqual(new[]{0,1,2}),"Screen Area visibility and guards");
 Check(ScreenAreaSelector.Select(selectionFixture,selectionCamera,1).SourceIds.SequenceEqual(new[]{0}),"Screen Area stable tie");
+// Retention must prefer the previous member even when IDs are unordered, repeated
+// or invalid. Exercise a second bitset word as well as the stable tie.
+var retentionFixture=Enumerable.Repeat(selectionFixture[0],70).ToArray();
+var retained=ScreenAreaSelector.Select(retentionFixture,selectionCamera,2,previousIds:[65,-1,33,65,999],retention:.15);
+Check(retained.EligibleCount==70&&retained.SourceIds.SequenceEqual(new[]{33,65}),"Screen Area retention bitset and unordered heap export");
+var retainedGrid=ScreenAreaSelector.Select(retentionFixture,selectionCamera,2,index:new ScreenAreaIndex(retentionFixture,4),previousIds:[65,33],retention:.15);
+Check(retainedGrid.SourceIds.SequenceEqual(retained.SourceIds),"Screen Area retention bitset grid parity");
 Check(ScreenAreaSelector.Select(selectionFixture.AsSpan(3),selectionCamera,5).SourceIds.Length==0,"Screen Area empty view");
 using var selectionCancellation = new CancellationTokenSource();
 selectionCancellation.Cancel();

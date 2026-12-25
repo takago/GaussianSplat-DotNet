@@ -75,3 +75,10 @@ MIT license. [Third-party notices](docs/THIRD-PARTY-NOTICES.md). [KHR_gaussian_s
 See [dev5 experimental test guide](docs/V014-DEV5.md) for multi-view quality,
 full-scan/grid parity benchmarks and opt-in Quest live selection. The normal viewer
 and fixed preview remain available. No new measured performance claims.
+
+### Experimental v0.1.4-dev6 (development only)
+
+[Quest performance experiments](docs/V014-DEV6.md): startup render scaling,
+fixed/empty/frozen-sort profiles, optional static shader and tight bounds,
+interactive live budget and radius controls, and richer diagnostic logging.
+Full scan remains the default; no measured dev6 speedup is claimed yet.

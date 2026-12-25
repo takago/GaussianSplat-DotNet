@@ -5,6 +5,7 @@
 //--splat_radius = 3.0
 //--splat_alpha_cutoff = 0.00392156862745
 //--splat_tight_bounds = 0.0
+//--splat_static_path = 0.0
 //--splat_texel = 0.0009765625
 //--splat_pixel_x = 0.0015625
 //--splat_pixel_y = 0.0025
@@ -28,6 +29,7 @@ float splat_scale;
 float splat_radius;
 float splat_alpha_cutoff;
 float splat_tight_bounds;
+float splat_static_path;
 Texture2D splat_data : register(t0);
 SamplerState splat_data_s : register(s0);
 Texture2D node_palette : register(t1);
@@ -56,13 +58,18 @@ VertexOut vs(VertexIn input, uint instance : SV_InstanceID) {
     VertexOut o;
     o.view_id = instance % sk_view_count;
     uint id = instance / sk_view_count;
-    float row=input.address.z;
-    float4 r0=node_palette.SampleLevel(node_palette_s,float2(.125,row),0);
-    float4 r1=node_palette.SampleLevel(node_palette_s,float2(.375,row),0);
-    float4 r2=node_palette.SampleLevel(node_palette_s,float2(.625,row),0);
-    float4 r3=node_palette.SampleLevel(node_palette_s,float2(.875,row),0);
-    float4x4 nodeMatrix=float4x4(r0,r1,r2,r3);
-    float4x4 world = mul(nodeMatrix,sk_inst[id].world);
+    // Static SPLAT/PLY models use an identity node palette. The experimental
+    // uniform avoids four texture reads and a matrix multiply per vertex.
+    float4x4 world = sk_inst[id].world;
+    if (splat_static_path < 0.5) {
+        float row=input.address.z;
+        float4 r0=node_palette.SampleLevel(node_palette_s,float2(.125,row),0);
+        float4 r1=node_palette.SampleLevel(node_palette_s,float2(.375,row),0);
+        float4 r2=node_palette.SampleLevel(node_palette_s,float2(.625,row),0);
+        float4 r3=node_palette.SampleLevel(node_palette_s,float2(.875,row),0);
+        float4x4 nodeMatrix=float4x4(r0,r1,r2,r3);
+        world = mul(nodeMatrix,world);
+    }
     float4x4 vp = sk_viewproj[o.view_id];
     float2 addr=input.address.xy;
     float2 stepUV=float2(splat_texel,0);
