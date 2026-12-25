@@ -260,15 +260,19 @@ var referenceStart = new ReferenceCamera("start",640,480,500,500,new Vector3(5,-
 var referenceFit = new ModelNormalization(new Vector3(2,3,-4),120,.8f,false);
 var referenceHead = new Vector3(.4f,1.6f,-.3f);
 var referenceHeadRotation = Quaternion.CreateFromYawPitchRoll(.4f,-.2f,.1f);
-var referencePlacement = LiveViewTransform.AlignNormalized(referenceStart,referenceFit,referenceHead,referenceHeadRotation);
+var estimatedUp=LiveViewTransform.EstimateUp(new[]{referenceStart});
+var referencePlacement = LiveViewTransform.AlignNormalizedLevel(referenceStart,referenceFit,estimatedUp,referenceHead,referenceHeadRotation);
 Vector3 StartPoint(Vector3 p) => Vector3.Transform(referenceFit.Point(p)*referencePlacement.Scale,referencePlacement.Rotation)+referencePlacement.Position;
 Check(Vector3.Distance(StartPoint(referenceStart.Position),referenceHead)<1e-5f,"reference start maps camera position to head");
-Check(Vector3.Distance(StartPoint(referenceStart.Position+referenceStart.Forward),referenceHead+Vector3.Transform(-Vector3.UnitZ,referenceHeadRotation))<1e-5f,"reference start maps forward at original scale");
-Check(Vector3.Distance(StartPoint(referenceStart.Position+referenceStart.Up),referenceHead+Vector3.Transform(Vector3.UnitY,referenceHeadRotation))<1e-5f,"reference start maps up");
-Check(Vector3.Distance(StartPoint(referenceStart.Position+referenceStart.Right),referenceHead+Vector3.Transform(Vector3.UnitX,referenceHeadRotation))<1e-5f,"reference start maps right");
+Check(Vector3.Distance(StartPoint(referenceStart.Position+referenceStart.Forward),referenceHead+Vector3.Normalize(new Vector3(Vector3.Transform(-Vector3.UnitZ,referenceHeadRotation).X,0,Vector3.Transform(-Vector3.UnitZ,referenceHeadRotation).Z)))<1e-5f,"reference start maps forward at original scale");
+Check(Vector3.Distance(StartPoint(referenceStart.Position+referenceStart.Up),referenceHead+Vector3.UnitY)<1e-5f,"reference start maps up");
+var levelAgain=LiveViewTransform.AlignNormalizedLevel(referenceStart,referenceFit,estimatedUp,referenceHead,Quaternion.CreateFromYawPitchRoll(.4f,.5f,1.2f));
+Check(Math.Abs(Quaternion.Dot(levelAgain.Rotation,referencePlacement.Rotation))>1-1e-5f&&Vector3.Distance(levelAgain.Position,referencePlacement.Position)<1e-5f,"head tilt does not change level placement");
+var verticalStart=LiveViewTransform.AlignNormalizedLevel(referenceStart,referenceFit,estimatedUp,referenceHead,Quaternion.CreateFromYawPitchRoll(.4f,MathF.PI/2,0));
+Check(Vector3.Distance(Vector3.Transform(estimatedUp,verticalStart.Rotation),Vector3.UnitY)<1e-5f,"vertical head direction preserves level");
 
 // RC1 fix4: legacy selection in raw source coordinates, normalized render placement,
-// and an eye-pivot roll that leaves the eye position fixed in source coordinates.
+// with an upright head to compare the exact original camera selection.
 {
     var raw=new GaussianModel(new[]{
         Gaussian.Create(new Vector3(5,-2,9),new Vector3(.02f),Quaternion.Identity,Vector4.One),
@@ -276,9 +280,10 @@ Check(Vector3.Distance(StartPoint(referenceStart.Position+referenceStart.Right),
         Gaussian.Create(new Vector3(5,-2,10),new Vector3(.03f),Quaternion.Identity,Vector4.One),
         Gaussian.Create(new Vector3(5,-2,7),new Vector3(.01f),Quaternion.Identity,Vector4.One)});
     var src=DynamicGaussianSource.FromModel(raw,.8f);
-    var placement=LiveViewTransform.AlignNormalized(referenceStart,src.Normalization,referenceHead,referenceHeadRotation);
+    var uprightHead=Quaternion.CreateFromYawPitchRoll(.4f,0,0);
+    var placement=LiveViewTransform.AlignNormalizedLevel(referenceStart,src.Normalization,estimatedUp,referenceHead,uprightHead);
     var world=Matrix4x4.CreateScale(placement.Scale)*Matrix4x4.CreateFromQuaternion(placement.Rotation)*Matrix4x4.CreateTranslation(placement.Position);
-    var eyeWorld=Matrix4x4.CreateFromQuaternion(referenceHeadRotation)*Matrix4x4.CreateTranslation(referenceHead);
+    var eyeWorld=Matrix4x4.CreateFromQuaternion(uprightHead)*Matrix4x4.CreateTranslation(referenceHead);
     Matrix4x4.Invert(eyeWorld,out var eyeView);
     var eye=new SelectionView(eyeView,90,1000,1000);
     var camera=src.CameraFor(world,eye,referenceStart);
@@ -286,9 +291,5 @@ Check(Vector3.Distance(StartPoint(referenceStart.Position+referenceStart.Right),
     var quality=new DynamicQuality(Budget:3,CostPenalty:1);
     var expected=ScreenAreaSelector.Select(raw.Splats,referenceStart,3,2,.2,costPenalty:1);
     Check(expected.SourceIds.SequenceEqual(src.Select(camera,quality).SourceIds)&&!expected.SourceIds.Contains(1),"reference selector matches legacy depth and ranking");
-    var newPose=LiveViewTransform.RollAroundEye(placement.Position,placement.Rotation,referenceHead,Vector3.Transform(-Vector3.UnitZ,referenceHeadRotation),90);
-    var rolled=Matrix4x4.CreateScale(placement.Scale)*Matrix4x4.CreateFromQuaternion(newPose.Rotation)*Matrix4x4.CreateTranslation(newPose.Position);
-    var rolledCamera=src.CameraFor(rolled,eye,referenceStart);
-    Check(Vector3.Distance(rolledCamera.Camera.Position,camera.Camera.Position)<1e-4f&&Vector3.Distance(rolledCamera.Camera.Forward,camera.Camera.Forward)<1e-4f&&Math.Abs(Vector3.Dot(rolledCamera.Camera.Right,camera.Camera.Right))<1e-4f,"scene roll preserves eye position and forward");
     Check(camera.Near==.2&&camera.Far==200&&camera.MoveThreshold==.1f,"legacy clip and motion threshold preserved");
 }

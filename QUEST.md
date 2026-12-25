@@ -26,7 +26,7 @@ make quest-push MODEL=samples/ViewCheck/train.cameras.json
 make quest-dynamic MODEL=train.splat
 ```
 
-モデルと同名の `.cameras.json` があれば，読み込み後に最初の撮影視点へ自動配置する（Sceneモード，1 m/source unit）．`Return to camera` で現在の参照視点へ戻る．Move / rotate の `Previous view` / `Next view` / `First view` で撮影位置を選択できる．既定のreference方式では現在の頭部姿勢と参照カメラの焦点距離を用いて選択する．Move / rotate の `View roll -90` / `View roll +90` は頭部位置を支点にSceneを回転し，位置を失わずに傾きを補正する．JSONは必須ではなく，モデル座標に対応する場合だけ利用する．Linuxではモデルと同じディレクトリに配置する．`--flip-y` のモデルでは参照配置を行わない．
+モデルと同名の `.cameras.json` があれば，読み込み後に最初の撮影視点へ自動配置する（Sceneモード，1 m/source unit）．`Return to camera` で現在の参照視点へ戻る．Move / rotate の `Previous view` / `Next view` / `First view` で撮影位置を選択できる．既定のreference方式では現在の頭部姿勢と参照カメラの焦点距離を用いて選択する．初期配置・撮影視点への復帰では全撮影カメラの平均上方向をXRの+Yに合わせ，頭のピッチ・ロールは無視する．これは重力の推定であり，実際の地面が水平になる保証はない．必要に応じてMove / rotateのPitch / Rollで1度単位の微調整を行う．JSONは必須ではなく，モデル座標に対応する場合だけ利用する．Linuxではモデルと同じディレクトリに配置する．`--flip-y` のモデルでは参照配置を行わない．
 
 ## 通常ビューワ
 

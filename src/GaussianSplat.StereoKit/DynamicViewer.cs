@@ -26,6 +26,7 @@ public sealed class DynamicViewer : IDisposable
     private string? pendingPath,activePath;
     private int capacity,steps,page,referenceIndex;
     private ReferenceCamera[] references=[];
+    private System.Numerics.Vector3 sourceUp=System.Numerics.Vector3.UnitY;
     private ModelNormalization normalization;
     private string[] files=[];
     private Pose pose,mainPanel,movePanel,qualityPanel,modelsPanel;
@@ -54,14 +55,14 @@ public sealed class DynamicViewer : IDisposable
         string sidecar=Path.ChangeExtension(path,".cameras.json");
         if(!File.Exists(sidecar))return;
         if(fit.FlipY){report("Reference cameras ignored: --flip-y mirrors the model");return;}
-        try { references=ReferenceCamera.Load(sidecar);report($"Reference cameras: {references.Length} ({sidecar})"); }
+        try { references=ReferenceCamera.Load(sidecar);sourceUp=LiveViewTransform.EstimateUp(references);report($"Reference cameras: {references.Length} ({sidecar}), estimated up={sourceUp}"); }
         catch(Exception e){report("Reference cameras ignored: "+e.Message);}
     }
     private bool ApplyReference() {
         if(references.Length==0||engine==null)return false;
         try {
             var head=Input.Head;
-            var t=LiveViewTransform.AlignNormalized(references[referenceIndex],normalization,head.position,head.orientation);
+            var t=LiveViewTransform.AlignNormalizedLevel(references[referenceIndex],normalization,sourceUp,head.position,head.orientation);
             sceneMode=true;grab.Reset();pitch=yaw=roll=0;scale=t.Scale;pose=new Pose(t.Position,t.Rotation);
             engine.RefreshSelection();
             report($"Reference camera {referenceIndex+1}/{references.Length}: {references[referenceIndex].Name}, scale={scale:G6}");
@@ -86,11 +87,6 @@ public sealed class DynamicViewer : IDisposable
             grab.SetBounds(source.Minimum,source.Maximum);if(!ApplyReference())Place();status=$"{Path.GetFileName(activePath)} | {source.Count:N0}/{source.SourceCount:N0}";report(status);draw=true;
         }catch(Exception e){status="Load error: "+e.Message;report(status);}
         finally{loading=null;loadCancel?.Dispose();loadCancel=null;}
-    }
-    private void RollScene(float degrees) {
-        var head=Input.Head;
-        var corrected=LiveViewTransform.RollAroundEye(pose.position,pose.orientation*Quat.FromAngles(pitch,yaw,roll),head.position,head.Forward,degrees);
-        pose=new Pose(corrected.Position,corrected.Rotation);pitch=yaw=roll=0;grab.Reset();engine?.RefreshSelection();
     }
     private string CameraMode=>referenceSelection?"Screen Area (v0.1.4 intrinsics)":"Screen Area (configured intrinsics)";
     public void Step() {
@@ -142,13 +138,10 @@ public sealed class DynamicViewer : IDisposable
             }else{
                 UI.Label($"Scale {scale:F2}");UI.HSlider("Scale",ref scale,.2f,sceneMode?50f:5f,.1f);
             }
-            if(sceneMode){
-                if(UI.Button("View roll -90"))RollScene(-90);
-                UI.SameLine();if(UI.Button("View roll +90"))RollScene(90);
-            }
-            UI.Label($"Pitch {pitch:F0}");UI.HSlider("Pitch",ref pitch,-180,180,5);
+            if(sceneMode&&references.Length>0)UI.Label("Level: camera mean up (estimated)");
+            UI.Label($"Pitch {pitch:F0}");UI.HSlider("Pitch",ref pitch,-180,180,sceneMode?1:5);
             UI.Label($"Yaw {yaw:F0}");UI.HSlider("Yaw",ref yaw,-180,180,5);
-            UI.Label($"Roll {roll:F0}");UI.HSlider("Roll",ref roll,-180,180,5);
+            UI.Label($"Roll {roll:F0}");UI.HSlider("Roll",ref roll,-180,180,sceneMode?1:5);
             UI.Label($"Move step {step:F1} m");UI.HSlider("Step",ref step,.1f,2f,.1f);
             var f=Forward();var r=new Vec3(-f.z,0,f.x);float sign=sceneMode?-1:1;
             if(UI.Button("Forward"))pose.position+=f*step*sign;

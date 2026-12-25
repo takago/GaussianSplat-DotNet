@@ -16,7 +16,7 @@ make quest-log
 
 - [ ] CoreSmoke and C#/Python legacy selection parity; Python math/profile/fixture checks.
 - [ ] Linux dynamic with no camera JSON, arbitrary SPLAT and PLY, resize window, change FOV via CLI, change model and transform, show no geometry when all out of view, recover on return. Save/load settings, fixed mode, malformed/oversized input, exit during loading/selection.
-- [ ] Quest: with a matching sidecar confirm `Screen Area (v0.1.4 intrinsics)` and reference alignment/roll; without a sidecar confirm `Screen Area (configured intrinsics)`, object and scene navigation, scale-dependent clipping and coverage. Check fast head rotation, model switching, panels, settings, exit/relaunch/system pause.
+- [ ] Quest: with a matching sidecar confirm `Screen Area (v0.1.4 intrinsics)` and reference level alignment; without a sidecar confirm `Screen Area (configured intrinsics)`, object and scene navigation, scale-dependent clipping and coverage. Check fast head rotation, model switching, panels, settings, exit/relaunch/system pause.
 - [ ] Compare v0.1.4 train `make quest-live` on the same device/settings to `quest-dynamic` with sidecar. Record mean/P95/P99, select/prepare/commit/sort ms, retention, request age, selected count, thermal and memory trend over 10–30 minutes. Do not claim performance parity without measured evidence.
 - [ ] Ordinary Linux and Quest static SPLAT/PLY, GLB static/animated, old fixed and live train previews, and Quest XR relaunch. Review v0.1.4 checklist too.
 - [ ] Review docs and evidence, license/signing/distribution, commit fixes. No bundled external scans.
@@ -33,3 +33,5 @@ bash publish.sh publish --with-apk --device-verified
 `prepare` executes automated regressions/builds, records HEAD and APK hash; no push. The attestation is manual, not an automated device test. Existing remote release protection, SSH/Git settings, ancestry checks and atomic push are retained. Do not publish if builds or real device regressions fail.
 
 - [ ] RC1 fix5: verify removed CAMERA modes are rejected and both calibrated and uncalibrated models use Screen Area.
+
+- [ ] RC1 fix6: launch/recenter with head tilted, then stand upright; check estimated scene up remains fixed, camera position and heading are retained, and previous/next camera transitions do not tilt the scene. Test manual Pitch/Roll and near-vertical gaze.

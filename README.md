@@ -2,7 +2,7 @@
 
 Pure C# model processing and CPU sorting, HLSL Gaussian rendering, and StereoKit 0.3.11 viewers for Linux and Meta Quest. No custom native runtime or dependency on MotionAI, VoiceEngine or Unity.
 
-**v0.1.5 — general dynamic viewer candidate.** Opt-in view-dependent Gaussian selection for SPLAT/PLY without a camera sidecar. Shared Linux/Quest engine, asymmetric stereo selection, transform/navigation and quality settings. Original static and train-reference paths remain available. Actual performance and XR projection fidelity require device testing; see [release checklist](docs/V015-RELEASE-CHECK.md).
+**v0.1.5 — general dynamic viewer candidate.** Opt-in view-dependent Gaussian selection for SPLAT/PLY without a camera sidecar. Shared Linux/Quest engine, single-camera Screen Area selection, transform/navigation and quality settings. Original static and train-reference paths remain available. Actual performance and selection coverage require device testing; see [release checklist](docs/V015-RELEASE-CHECK.md).
 
 ## Quick start — Linux
 
@@ -51,7 +51,7 @@ make quest-dynamic
 
 Quality defaults: 50k budget, 2 sigma, 500 ms request interval, cost penalty 1, 15% margin/retention, tight bounds and static shader; XR render scale 75%. This is an initial configuration, not a verified performance claim for the new engine. The quality panel saves/loads JSON. XR resolution and larger allocation budgets apply on restart/reload. Linux settings default to `$HOME/.local/share/GaussianSplat-DotNet/dynamic.json` (XDG local data directory), or pass `--settings FILE`. Quest settings are app-private and persist across normal updates. `--max`, `--radius`, `--cost`, `--interval` override saved Linux settings. Quest launch overrides: `COUNT`, `RADIUS`, `SCALE`.
 
-All dynamic models use the v0.1.4 Screen Area selector. Matching camera JSON supplies intrinsics and scene viewpoints; otherwise a symmetric head camera supplies intrinsics (desktop configured FOV, XR approximate 90 degrees). This is selection only: StereoKit still renders both XR eyes normally.
+All dynamic models use the v0.1.4 Screen Area selector. Matching camera JSON supplies intrinsics and scene viewpoints, with level placement using the estimated mean camera up and horizontal head heading (not a measured ground plane); otherwise a symmetric head camera supplies intrinsics (desktop configured FOV, XR approximate 90 degrees). This is selection only: StereoKit still renders both XR eyes normally.
 
 Object mode fits the entire eligible model to a fixed extent. Scene mode scales and translates the fitted model in the opposite direction to simulated navigation. Move/rotate and quality panels are separate. Quest Object mode also reuses one-/two-hand grab. The Models panel can open another SPLAT/PLY file; external names that are not simple ASCII basenames can be selected in the list instead of through adb arguments.
 
