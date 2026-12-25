@@ -5,11 +5,15 @@ using System.Globalization;
 using System.Diagnostics;
 
 try {
-    string? path=null; int max=100_000,clipIndex=0; float size=.8f; double rate=1; bool xr=false,flip=false,spin=false,raw=false,sync=false,still=false,inspect=false,once=false;
+    string? path=null,camerasPath=null,capturePath=null; int cameraIndex=0; bool cpuCull=false; int max=100_000,clipIndex=0; float size=.8f; double rate=1; bool xr=false,flip=false,spin=false,raw=false,sync=false,still=false,inspect=false,once=false;
     string? sweepPath=null; double warmup=2,measure=4; int width=1280,height=800,msaa=0; float radius=3f,alphaCutoff=1f/255f; bool tightBounds=false,noDraw=false;
     float variance=-1,fitTrim=0,maxSigmaPx=0,minOpacity=0,splatScale=1; bool controls=false; GaussianSampling sampling=GaussianSampling.Uniform;
     for(int i=0;i<args.Length;i++) switch(args[i]) {
-        case "--help": Console.WriteLine("Viewer [model.glb|model.gltf|model.ply|model.splat] [--clip N] [--static] [--once] [--rate X] [--inspect] [--max N] [--size meters] [--flip-y] [--xr] [--spin] [--raw-colors] [--sync-sort] [--sweep CSV] [--warmup SEC] [--measure SEC] [--width PX] [--height PX] [--radius 1..3] [--variance 0..4] [--max-sigma-px PX] [--min-opacity 0..1] [--splat-scale X] [--fit-trim 0..0.24] [--sampling uniform|opacity] [--controls] [--alpha-cutoff X] [--tight-bounds] [--no-draw (sweep only)] [--msaa 1|2|4|8 (XR only)]"); return 0;
+        case "--help": Console.WriteLine("Viewer [model.glb|model.gltf|model.ply|model.splat] [--clip N] [--static] [--once] [--rate X] [--inspect] [--max N] [--size meters] [--flip-y] [--xr] [--spin] [--raw-colors] [--sync-sort] [--sweep CSV] [--warmup SEC] [--measure SEC] [--width PX] [--height PX] [--radius 1..3] [--variance 0..4] [--max-sigma-px PX] [--min-opacity 0..1] [--splat-scale X] [--fit-trim 0..0.24] [--sampling uniform|opacity|prefix] [--controls] [--alpha-cutoff X] [--tight-bounds] [--no-draw (sweep only)] [--msaa 1|2|4|8 (XR only)] [--cameras FILE --camera-index N --capture FILE.ppm [--cpu-cull]]"); return 0;
+        case "--cameras":camerasPath=args[++i];break;
+        case "--camera-index":cameraIndex=int.Parse(args[++i],CultureInfo.InvariantCulture);break;
+        case "--capture":capturePath=args[++i];break;
+        case "--cpu-cull":cpuCull=true;break;
         case "--sweep":sweepPath=args[++i];break;
         case "--warmup":warmup=double.Parse(args[++i],CultureInfo.InvariantCulture);break;
         case "--measure":measure=double.Parse(args[++i],CultureInfo.InvariantCulture);break;
@@ -20,7 +24,7 @@ try {
         case "--min-opacity":minOpacity=float.Parse(args[++i],CultureInfo.InvariantCulture);break;
         case "--splat-scale":splatScale=float.Parse(args[++i],CultureInfo.InvariantCulture);break;
         case "--fit-trim":fitTrim=float.Parse(args[++i],CultureInfo.InvariantCulture);break;
-        case "--sampling":sampling=args[++i] switch { "uniform"=>GaussianSampling.Uniform,"opacity"=>GaussianSampling.Opacity,_=>throw new ArgumentException("Unknown sampling method")};break;
+        case "--sampling":sampling=args[++i] switch { "uniform"=>GaussianSampling.Uniform,"opacity"=>GaussianSampling.Opacity,"prefix"=>GaussianSampling.Prefix,_=>throw new ArgumentException("Unknown sampling method")};break;
         case "--controls":controls=true;break;
         case "--radius":radius=float.Parse(args[++i],CultureInfo.InvariantCulture);break;
         case "--alpha-cutoff":alphaCutoff=float.Parse(args[++i],CultureInfo.InvariantCulture);break;
@@ -41,8 +45,15 @@ try {
     if(noDraw&&sweepPath==null)throw new ArgumentException("--no-draw requires --sweep.");
     if(!float.IsFinite(radius)||radius<1||radius>3||!float.IsFinite(alphaCutoff)||alphaCutoff<=0||alphaCutoff>.25f)throw new ArgumentException("Radius must be 1..3; alpha cutoff must be >0 and <=0.25.");
     bool external=path!=null&&(Path.GetExtension(path).ToLowerInvariant() is ".splat" or ".ply");
+    ReferenceCamera? reference=null;
+    if(camerasPath!=null||capturePath!=null||cpuCull||cameraIndex!=0) {
+        if(camerasPath==null||capturePath==null||!external||xr||sweepPath!=null||controls||spin||flip||fitTrim!=0||inspect||!Path.GetExtension(capturePath).Equals(".ppm",StringComparison.OrdinalIgnoreCase))throw new ArgumentException("Reference capture requires PLY/SPLAT, --cameras FILE --capture FILE.ppm; no XR, sweep, controls, spin, flip, trim or inspect.");
+        var cameras=ReferenceCamera.Load(camerasPath);if((uint)cameraIndex>=(uint)cameras.Length)throw new ArgumentOutOfRangeException(nameof(cameraIndex));reference=cameras[cameraIndex];
+        if(reference.Width>7680||reference.Height>4320)throw new ArgumentException("Reference output exceeds 7680x4320.");
+        width=reference.Width;height=reference.Height;sync=true;still=true;
+    }
     // Preserve test3's synthetic sweep settings; use classic 0.3 pixel^2 filter for desktop external-model viewing.
-    if(variance==-1)variance=external && !xr && sweepPath==null ? .3f : 0f;
+    if(variance==-1)variance=external && !xr && sweepPath==null && reference==null ? .3f : 0f;
     if(!float.IsFinite(variance)||variance<0||variance>4||!float.IsFinite(fitTrim)||fitTrim<0||fitTrim>=.25f||!float.IsFinite(maxSigmaPx)||maxSigmaPx<0||!float.IsFinite(minOpacity)||minOpacity<0||minOpacity>1||!float.IsFinite(splatScale)||splatScale<=0||splatScale>4)throw new ArgumentException("Invalid projection or fit settings.");
     if((sampling!=GaussianSampling.Uniform||fitTrim!=0)&&!external)throw new ArgumentException("--sampling and --fit-trim apply only to PLY/SPLAT.");
     if(xr&&(variance!=0||maxSigmaPx!=0||controls))throw new ArgumentException("Pixel-space projection options and controls are desktop-only in test4.");
@@ -50,7 +61,8 @@ try {
     if(sweepPath!=null)still=true;
     var watch=Stopwatch.StartNew();GltfScene? scene=null;GltfPlayer? player=null;
     if(path!=null&&(Path.GetExtension(path).ToLowerInvariant() is ".glb" or ".gltf")) {scene=GltfScene.Load(path,max);player=scene.CreatePlayer(size,flip);}
-    var model=scene?.Model??(path==null?GaussianModel.Demo(Math.Min(max,5000)):GaussianModel.Load(path,max,sampling)).Fit(size,flip,fitTrim);
+    var rawModel=scene?.Model??(path==null?GaussianModel.Demo(Math.Min(max,5000)):GaussianModel.Load(path,max,sampling));
+    var model=scene!=null||reference!=null?rawModel:rawModel.Fit(size,flip,fitTrim);
     bool animated=!still&&scene!=null&&scene.Clips.Length>0;
     if(animated&&(clipIndex<0||clipIndex>=scene!.Clips.Length))throw new ArgumentOutOfRangeException("--clip");
     Console.WriteLine($"Loaded {model.Splats.Length:N0}/{model.SourceCount:N0} Gaussians in {watch.Elapsed.TotalSeconds:F2}s");
@@ -71,6 +83,11 @@ try {
         render.ApplyQuality(new(radius,alphaCutoff,tightBounds,variance,maxSigmaPx,minOpacity,splatScale),width,height);
         Console.WriteLine(FormattableString.Invariant($"Projection: variance={variance} px^2, max sigma={maxSigmaPx} px (0=off), min opacity={minOpacity}, scale={splatScale}"));
         Console.WriteLine(FormattableString.Invariant($"Quality: radius={radius} sigma, alpha cutoff={alphaCutoff:G9}, tight bounds={tightBounds}, no draw={noDraw}; MSAA request={(xr?(msaa==0?"default":msaa.ToString()):"desktop fixed 8x")}"));
+        if(reference!=null){
+            Renderer.ClearColor=new Color(0,0,0,1);
+            ReferenceCapture.Run(render,reference,capturePath!,cpuCull);
+            return 0;
+        }
         if(sweepPath!=null){
             using var sweep=new ViewSweep(render,size,warmup,measure,sweepPath,width,height,radius,alphaCutoff,tightBounds,noDraw);
             while(!sweep.Completed && SK.Step(sweep.Step)) { }

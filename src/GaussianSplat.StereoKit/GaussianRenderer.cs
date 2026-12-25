@@ -191,6 +191,13 @@ public sealed class GaussianRenderer
         }
         mesh.Draw(material,transform);
     }
+    /// <summary>Static model in original coordinates; explicit camera depth, not headset depth.</summary>
+    public void DrawReference(Vector3 forward) {
+        if(scene!=null)throw new InvalidOperationException("Reference capture supports static PLY/SPLAT only.");
+        FinishPending(false);SortAndUpload(Vector3.Normalize(forward));
+        mesh.Draw(material,new Matrix(Matrix4x4.Identity));
+        sorted=false;dirty=true;
+    }
     // Call before SK.Shutdown; no GPU API calls are made by worker threads.
     public void CompleteSort()=>FinishPending(false);
 }

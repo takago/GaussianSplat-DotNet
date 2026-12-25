@@ -69,7 +69,7 @@ public static class GaussianLoader
         var result=new GaussianSelection(limit,sampling,count>limit); var values=new float[properties.Count];
         using var br=new BinaryReader(s,Encoding.ASCII,true);
         for(int i=0;i<count;i++) {
-            bool keep=sampling==GaussianSampling.Opacity || Keep(i,count,limit);
+            bool keep=sampling switch { GaussianSampling.Opacity=>true, GaussianSampling.Prefix=>i<limit, _=>Keep(i,count,limit) };
             if(binary) {
                 if(!keep && s.CanSeek) { s.Seek(stride,SeekOrigin.Current); continue; }
                 for(int j=0;j<values.Length;j++) values[j]=ReadScalar(br,properties[j].Type);
@@ -95,7 +95,7 @@ public static class GaussianLoader
         int limit=Limit(count,maxSplats); var result=new GaussianSelection(limit,sampling,count>limit);
         using var r=new BinaryReader(s,Encoding.ASCII,true);
         for(int i=0;i<count;i++) {
-            if(sampling==GaussianSampling.Uniform && !Keep(i,count,limit)) { s.Seek(32,SeekOrigin.Current); continue; }
+            if(sampling!=GaussianSampling.Opacity && !(sampling==GaussianSampling.Prefix?i<limit:Keep(i,count,limit))) { s.Seek(32,SeekOrigin.Current); continue; }
             var p=new Vector3(r.ReadSingle(),r.ReadSingle(),r.ReadSingle());
             var sigma=new Vector3(r.ReadSingle(),r.ReadSingle(),r.ReadSingle());
             var c=new Vector4(r.ReadByte()/255f,r.ReadByte()/255f,r.ReadByte()/255f,r.ReadByte()/255f);

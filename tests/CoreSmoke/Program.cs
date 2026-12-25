@@ -97,3 +97,15 @@ Check(Near(GaussianSplat.Quest.GrabMath.ScaleForReach(1,float.NaN,.6f),1),"reach
 var commonFit=ModelNormalization.Compute(m,2);
 Check(commonFit.Apply(m).Splats.SequenceEqual(m.Fit(2).Splats),"shared model normalization");
 Check(Near(commonFit.Point(commonFit.Center).Length(),0),"fit center maps to origin");
+
+weighted.Position=0;var prefix=GaussianLoader.ReadSplat(weighted,100,GaussianSampling.Prefix);
+weighted.Position=0;var fullWeighted=GaussianLoader.ReadSplat(weighted,2000);
+Check(prefix.Splats.SequenceEqual(fullWeighted.Splats.Take(100)),"prefix selection preserves source order");
+var cameraFile=Path.GetTempFileName();
+try {
+    File.WriteAllText(cameraFile,"[{\"img_name\":\"test\",\"width\":640,\"height\":480,\"fx\":500,\"fy\":510,\"position\":[1,2,3],\"rotation\":[[1,0,0],[0,1,0],[0,0,1]]}]");
+    var c=ReferenceCamera.Load(cameraFile)[0];
+    Check(c.Forward==Vector3.UnitZ&&c.Up==-Vector3.UnitY&&Vector3.Transform(Vector3.Zero,c.CameraToWorld)==c.Position,"OpenCV camera conversion");
+    Check(Matrix4x4.Invert(c.CameraToWorld,out var cv)&&Vector3.Distance(Vector3.Transform(c.Position+c.Forward,cv),-Vector3.UnitZ)<1e-5f,"camera forward maps to local -Z");
+    Check(Near(c.Projection().M11,1000f/640)&&Near(c.Projection().M22,1020f/480),"reference intrinsics");
+} finally {File.Delete(cameraFile);}

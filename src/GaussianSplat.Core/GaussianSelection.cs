@@ -1,6 +1,6 @@
 namespace GaussianSplat.Core;
 
-public enum GaussianSampling { Uniform, Opacity }
+public enum GaussianSampling { Uniform, Opacity, Prefix }
 
 // Weighted sampling without replacement; bounded memory. No geometry-based preference
 // for giant splats. Deterministic per source index, output in source order.

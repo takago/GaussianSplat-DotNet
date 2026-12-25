@@ -30,7 +30,7 @@ internal static class QuestViewer
             // Quest panel priority v1.
             bool panelPriority=true,showModel=true;
             GaussianSampling sampling=GaussianSampling.Uniform,loadedSampling=GaussianSampling.Uniform;
-            Vec3 fitCenter=default;float fitSpan=0;int trainView=0;
+            Vec3 fitCenter=default;float fitSpan=0;int trainView=0; (Vec3 P,Vec3 F,Vec3 U)[] referenceViews=Array.Empty<(Vec3,Vec3,Vec3)>();
             var grab=new ModelGrab();bool directGrab=true;
             // Scene mode v2: separate world transform; keep the normalized model.
             bool sceneMode=false;
@@ -72,18 +72,18 @@ internal static class QuestViewer
                 rotationPanel=PanelAt(.82f,-.10f,.40f);
                 qualityPanel=PanelAt(.48f,-.27f,.72f);
             }
-            bool HasTrainViews()=>active!=null&&Path.GetFileName(active).Equals("train.splat",StringComparison.OrdinalIgnoreCase)&&float.IsFinite(fitSpan)&&fitSpan>0;
-            void ApplyTrainView() {
-                if(!HasTrainViews())return;
+            bool HasReferenceViews()=>active!=null&&referenceViews.Length>0&&float.IsFinite(fitSpan)&&fitSpan>0;
+            void ApplyReferenceView() {
+                if(!HasReferenceViews())return;
                 if(!sceneMode)SetSceneMode(true);
                 grab.Reset();pitch=yaw=roll=0;
-                var c=QuestReferenceViews.TrainViews[trainView];var h=Input.Head;
+                var c=referenceViews[trainView];var h=Input.Head;
                 // Map source camera (-Z forward, +Y up after basis conversion)
                 // onto the real HMD. Transform the scene, not the tracked camera.
                 var source=Quat.LookAt(new Vec3(0,0,0),c.F,c.U);
                 pose.orientation=(h.orientation*source.Inverse).Normalized;
                 pose.position=h.position-pose.orientation*((c.P-fitCenter)*(sceneExtent/fitSpan));
-                Report($"Train reference camera {trainView}: span {fitSpan:F3}, extent {sceneExtent:F3}");
+                Report($"Camera reference camera {trainView}: span {fitSpan:F3}, extent {sceneExtent:F3}");
             }
             void Refresh() {
                 files=Directory.EnumerateFiles(demoDir).Concat(Directory.EnumerateFiles(modelDir)).Where(QuestModelLoader.Supported).OrderBy(x=>x,StringComparer.OrdinalIgnoreCase).ToArray();
@@ -131,9 +131,9 @@ internal static class QuestViewer
                             foreach(var g in data.Model.Splats) {lo=System.Numerics.Vector3.Min(lo,g.Center);hi=System.Numerics.Vector3.Max(hi,g.Center);}
                             grab.SetBounds(lo,hi);
                         }
-                        active=data.Path;fitCenter=data.FitCenter;fitSpan=data.FitSpan;trainView=0;
+                        active=data.Path;fitCenter=data.FitCenter;fitSpan=data.FitSpan;trainView=0;referenceViews=data.Views??Array.Empty<(Vec3,Vec3,Vec3)>();
                         clip=0;animStart=now;playing=true;Projection();
-                        if(sceneMode&&HasTrainViews())ApplyTrainView();
+                        if(sceneMode&&HasReferenceViews())ApplyReferenceView();
                         status=$"{Path.GetFileName(active)} {data.Model.Splats.Length:N0}/{data.Model.SourceCount:N0}";Report(status);
                     }catch(Exception ex){status="Load failed: "+ex.GetType().Name;Report(ex.ToString());render=null;scene=null;player=null;}
                     finally{loading=null;}
@@ -154,7 +154,7 @@ internal static class QuestViewer
                 }
                 if(UI.Button(showModel?"Model visible: ON":"Model visible: OFF")) {showModel=!showModel;grab.Reset();}
                 if(UI.Button(sceneMode?"Mode: Scene (switch)":"Mode: Object (switch)")){
-                    SetSceneMode(!sceneMode);if(sceneMode&&HasTrainViews())ApplyTrainView();
+                    SetSceneMode(!sceneMode);if(sceneMode&&HasReferenceViews())ApplyReferenceView();
                 }
                 UI.Label(sceneMode?"Scene: use Move panel":directGrab?$"Pinch model: {grab.Status}":"Grab: handle mode");
                 if(UI.Button(showModels?"Models ON":"Models OFF")){showModels=!showModels;if(showModels)modelsPanel=PanelAt(-.49f,.18f,.72f);}
@@ -174,7 +174,7 @@ internal static class QuestViewer
                         if(UI.Button($"{i+1}: {label}")&&loading==null)StartLoad(files[i]);
                     }
                     if(UI.Button($"Load limit: {cap:N0} (cycle)"))cap=cap<50000?50000:cap<100000?100000:cap<300000?300000:25000;
-                    if(UI.Button($"Sampling: {sampling}"))sampling=sampling==GaussianSampling.Uniform?GaussianSampling.Opacity:GaussianSampling.Uniform;
+                    if(UI.Button($"Sampling: {sampling}"))sampling=sampling switch { GaussianSampling.Uniform=>GaussianSampling.Opacity, GaussianSampling.Opacity=>GaussianSampling.Prefix, _=>GaussianSampling.Uniform };
                     if(active!=null&&UI.Button($"Reload {cap:N0}"))StartLoad(active);
                     if(active!=null)UI.Label($"Loaded: {loadedCap:N0} / {loadedSampling}");
                     UI.WindowEnd();
@@ -188,12 +188,12 @@ internal static class QuestViewer
                         var eye=Input.Head.position;
                         pose.position=eye+(pose.position-eye)*(sceneExtent/oldExtent);
                     }
-                    if(HasTrainViews()) {
-                        UI.Label($"Train reference {trainView+1}/{QuestReferenceViews.TrainViews.Length}");
-                        if(UI.Button("Apply reference"))ApplyTrainView();
-                        if(UI.Button("Reference scale: 1 m/unit")){sceneExtent=Math.Clamp(fitSpan,1f,10000f);ApplyTrainView();}
-                        if(UI.Button("Previous view")){trainView=(trainView+QuestReferenceViews.TrainViews.Length-1)%QuestReferenceViews.TrainViews.Length;ApplyTrainView();}
-                        UI.SameLine();if(UI.Button("Next view")){trainView=(trainView+1)%QuestReferenceViews.TrainViews.Length;ApplyTrainView();}
+                    if(HasReferenceViews()) {
+                        UI.Label($"Camera reference {trainView+1}/{referenceViews.Length}");
+                        if(UI.Button("Apply reference"))ApplyReferenceView();
+                        if(UI.Button("Reference scale: 1 m/unit")){sceneExtent=Math.Clamp(fitSpan,1f,10000f);ApplyReferenceView();}
+                        if(UI.Button("Previous view")){trainView=(trainView+referenceViews.Length-1)%referenceViews.Length;ApplyReferenceView();}
+                        UI.SameLine();if(UI.Button("Next view")){trainView=(trainView+1)%referenceViews.Length;ApplyReferenceView();}
                     }
                     var sh=Input.Head;var offset=pose.position-sh.position;
                     float actual=offset.Length;
