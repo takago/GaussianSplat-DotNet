@@ -41,7 +41,7 @@ public sealed class GaussianRenderer
     public Bounds Bounds => mesh.Bounds;
     public void ApplyQuality(RenderQuality quality,int width,int height) {
         SetQuality(quality.Radius,quality.AlphaCutoff,quality.TightBounds);
-        SetProjection(width,height,quality.Variance,quality.MaxSigmaPixels,quality.MinOpacity,quality.Scale);
+        SetProjection(width,height,quality.Variance,quality.MaxSigmaPixels,quality.MinOpacity,quality.Scale,quality.Guard);
     }
     private static Vec3 SKVec(Vector3 v)=>new(v.X,v.Y,v.Z);
     private static Color Axis(Vector3 v,float p)=>new(v.X,v.Y,v.Z,p);
@@ -99,11 +99,20 @@ public sealed class GaussianRenderer
             throw new InvalidOperationException("Quality shader parameters missing or stale. Rebuild the test3 shader.");
     }
     // Pixel-space low-pass filter for known render target dimensions. Zero disables it.
-    // Optional maximum projected sigma rejects whole splats, not a change to source data.
-    public void SetProjection(int width=1280,int height=800,float variance=0,float maxSigmaPixels=0,float minAlpha=0,float scale=1) {
+    // Optional projected sigma limit rejects or clamps in the shader; source data stays intact.
+    public void SetProjection(int width=1280,int height=800,float variance=0,float maxSigmaPixels=0,float minAlpha=0,float scale=1,ProjectionGuard guard=default) {
         if(width<=0||height<=0||!float.IsFinite(variance)||variance<0||variance>4||!float.IsFinite(maxSigmaPixels)||maxSigmaPixels<0||!float.IsFinite(minAlpha)||minAlpha<0||minAlpha>1||!float.IsFinite(scale)||scale<=0||scale>4)throw new ArgumentOutOfRangeException(nameof(variance));
         material.SetFloat("splat_pixel_x",2f/width);material.SetFloat("splat_pixel_y",2f/height);
-        material.SetFloat("splat_variance",variance);material.SetFloat("splat_max_sigma_px",maxSigmaPixels);
+        material.SetFloat("splat_variance",variance);
+        float sigma=guard.ResolveSigma(maxSigmaPixels,width,height);
+        material.SetFloat("splat_max_sigma_px",sigma);
+        material.SetFloat("splat_oversize_mode",(float)guard.Mode);
+        material.SetFloat("splat_center_margin",guard.CenterMargin);
+        material.SetFloat("splat_near_sigma",guard.NearSigma);
+        if(MathF.Abs(material.GetFloat("splat_oversize_mode")-(float)guard.Mode)>1e-6f||
+           MathF.Abs(material.GetFloat("splat_center_margin")-guard.CenterMargin)>1e-6f||
+           MathF.Abs(material.GetFloat("splat_near_sigma")-guard.NearSigma)>1e-6f)
+            throw new InvalidOperationException("Projection guard shader parameters missing or stale. Run make build.");
         material.SetFloat("splat_min_opacity",minAlpha);material.SetFloat("splat_scale",scale);
     }
     private void UploadPalette(Matrix4x4[] matrices) {

@@ -141,3 +141,13 @@ var expectedSubset=subSorter.Sort(dir).ToArray().Where(chosenSet.Contains).ToArr
 Check(subSorter.SortSubset(dir,chosen).SequenceEqual(expectedSubset),"subset order matches full sort filtered");
 Check(subSorter.SortSubset(dir,Array.Empty<int>()).Length==0,"empty subset sort");
 Check(subSorter.Sort(dir).Length==random.Splats.Length,"full sort after subset");
+
+// Projection guard is opt-in and resolution-relative limits use the shorter edge.
+Check(new ProjectionGuard().ResolveSigma(256,1959,1090)==256,"legacy fixed sigma limit");
+var relativeGuard=new ProjectionGuard(OversizeMode.Clamp,.2f,1.2f,1f);
+Check(Near(relativeGuard.ResolveSigma(0,1959,1090),218)&&Near(relativeGuard.ResolveSigma(0,1090,1959),218),"relative sigma independent of orientation");
+Check(Near(relativeGuard.ResolveSigma(0,980,545),109),"relative sigma scales with resolution");
+bool RejectGuard(ProjectionGuard guard,float px) {try{guard.ResolveSigma(px,640,480);return false;}catch(ArgumentException){return true;}}
+Check(RejectGuard(relativeGuard,128)&&RejectGuard(new ProjectionGuard(CenterMargin:.5f),0)&&RejectGuard(new ProjectionGuard(NearSigma:4),0)&&RejectGuard(new ProjectionGuard(SigmaFraction:float.NaN),0),"invalid projection guards rejected");
+// The reference CPU culler ignores optional shader reductions on purpose; it must not introduce false negatives.
+Check(ReferenceVisibility.MayBeVisible(At(1.3f,2,.2f),visibilityVp,visibilityQuality with {Guard=relativeGuard},640,480),"CPU culler remains conservative with guards");

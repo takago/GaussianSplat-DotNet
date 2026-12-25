@@ -22,11 +22,12 @@ internal static class QuestViewer
             string? active=null;GltfScene? scene=null;GltfPlayer? player=null;
             string status="Starting";int clip=0;bool playing=true,placed=false;
             float radius=2.5f,cutoff=1f/255f,variance=0,maxSigma=0,minOpacity=0,splatScale=1,objectScale=1,pitch=0,yaw=0,roll=0,distance=1.4f;
+            var guard=new ProjectionGuard();
             float fps=0;int frames=0;var clock=Stopwatch.StartNew();double last=0,animStart=0;
             var pose=new Pose(new Vec3(0,0,-1.4f),Quat.Identity);
             var panel=new Pose(new Vec3(.4f,0,-.8f),Quat.Identity);
-            var modelsPanel=panel;var movePanel=panel;var rotationPanel=panel;var qualityPanel=panel;
-            bool showModels=true,showMove=false,showRotation=false,showQuality=false;
+            var modelsPanel=panel;var movePanel=panel;var rotationPanel=panel;var qualityPanel=panel;var projectionPanel=panel;
+            bool showModels=true,showMove=false,showRotation=false,showQuality=false,showProjection=false;
             // Quest panel priority v1.
             bool panelPriority=true,showModel=true;
             GaussianSampling sampling=GaussianSampling.Uniform,loadedSampling=GaussianSampling.Uniform;
@@ -71,6 +72,7 @@ internal static class QuestViewer
                 movePanel=PanelAt(-.82f,-.10f,.40f);
                 rotationPanel=PanelAt(.82f,-.10f,.40f);
                 qualityPanel=PanelAt(.48f,-.27f,.72f);
+                projectionPanel=PanelAt(-.48f,-.27f,.72f);
             }
             bool HasReferenceViews()=>active!=null&&referenceViews.Length>0&&float.IsFinite(fitSpan)&&fitSpan>0;
             void ApplyReferenceView() {
@@ -100,7 +102,7 @@ internal static class QuestViewer
                 if(render==null)return;
                 var info=SK.System;int w=info.displayWidth,h=info.displayHeight;
                 // Reported single-eye dimensions. Filter remains opt-in until validated on headset.
-                render.ApplyQuality(new(radius,cutoff,false,w>0&&h>0?variance:0,w>0&&h>0?maxSigma:0,minOpacity,splatScale),Math.Max(w,1),Math.Max(h,1));
+                render.ApplyQuality(new(radius,cutoff,false,w>0&&h>0?variance:0,w>0&&h>0?maxSigma:0,minOpacity,splatScale,w>0&&h>0?guard:default),Math.Max(w,1),Math.Max(h,1));
             }
             void StartLoad(string path) {
                 if(loading!=null)return;
@@ -144,7 +146,7 @@ internal static class QuestViewer
                     if(showModel&&!sceneMode&&!directGrab){UI.HandleBegin("Model grab",ref pose,new Bounds(new Vec3(0,.48f,0),new Vec3(.18f,.07f,.07f)),true);UI.HandleEnd();}
                 }
                 var beforeTransform=(objectScale,pitch,yaw,roll);
-                var old=(radius,cutoff,variance,maxSigma,minOpacity,splatScale);
+                var old=(radius,cutoff,variance,maxSigma,minOpacity,splatScale,guard);
                 UI.WindowBegin("GaussianSplat",ref panel,new Vec2(.32f,0));
                 UI.Label(status);UI.Label($"FPS {fps:F1} | N={(render?.Count??0):N0}");
                 UI.Label($"Sort {(render?.LastSortMilliseconds??0):F2} ms | upload {(render?.LastUploadMilliseconds??0):F2} ms");
@@ -161,6 +163,7 @@ internal static class QuestViewer
                 UI.SameLine();if(UI.Button(showMove?"Move ON":"Move OFF")){showMove=!showMove;if(showMove)movePanel=PanelAt(-.82f,-.10f,.40f);}
                 if(UI.Button(showRotation?"Rot ON":"Rot OFF")){showRotation=!showRotation;if(showRotation)rotationPanel=PanelAt(.82f,-.10f,.40f);}
                 UI.SameLine();if(UI.Button(showQuality?"Quality ON":"Quality OFF")){showQuality=!showQuality;if(showQuality)qualityPanel=PanelAt(.48f,-.27f,.72f);}
+                if(UI.Button(showProjection?"Projection ON":"Projection OFF")){showProjection=!showProjection;if(showProjection)projectionPanel=PanelAt(-.48f,-.27f,.72f);}
                 if(UI.Button("Exit"))SK.Quit();
                 UI.WindowEnd();
                 if(showModels){
@@ -271,19 +274,38 @@ internal static class QuestViewer
                 UI.WindowBegin("Quality",ref qualityPanel,new Vec2(.30f,0));
                 UI.Label($"Radius {radius:F2} sigma");UI.HSlider("Radius",ref radius,1,3,.1f);
                 UI.Label($"Pixel variance {variance:F2} (experimental)");UI.HSlider("Variance",ref variance,0,2,.05f);
-                UI.Label($"Max sigma {maxSigma:F0} px (0=off)");UI.HSlider("Max sigma",ref maxSigma,0,256,4);
                 UI.Label($"Minimum opacity {minOpacity:F2}");UI.HSlider("Opacity",ref minOpacity,0,.5f,.01f);
                 UI.Label($"Splat scale {splatScale:F2}");UI.HSlider("Splat scale",ref splatScale,.25f,2,.05f);
                 UI.Label($"Alpha cutoff {cutoff:F3}");UI.HSlider("Cutoff",ref cutoff,1f/255f,.1f,.002f);
-                if(UI.Button("Quality: high")){radius=3;cutoff=1f/255f;variance=0;maxSigma=0;minOpacity=0;splatScale=1;}
-                if(UI.Button("Quality: balanced")){radius=2.5f;cutoff=1f/255f;variance=0;maxSigma=0;minOpacity=0;splatScale=1;}
-                if(UI.Button("Quality: fast")){radius=2;cutoff=1f/255f;variance=0;maxSigma=0;minOpacity=0;splatScale=1;}
+                if(UI.Button("Quality: high")){radius=3;cutoff=1f/255f;variance=0;maxSigma=0;minOpacity=0;splatScale=1;guard=default;}
+                if(UI.Button("Quality: balanced")){radius=2.5f;cutoff=1f/255f;variance=0;maxSigma=0;minOpacity=0;splatScale=1;guard=default;}
+                if(UI.Button("Quality: fast")){radius=2;cutoff=1f/255f;variance=0;maxSigma=0;minOpacity=0;splatScale=1;guard=default;}
                 UI.WindowEnd();
+                }
+                if(showProjection){
+                    UI.WindowBegin("Projection (experimental)",ref projectionPanel,new Vec2(.32f,0));
+                    var info=SK.System;
+                    float resolved=info.displayWidth>0&&info.displayHeight>0?guard.ResolveSigma(maxSigma,info.displayWidth,info.displayHeight):0;
+                    UI.Label($"Sigma limit {resolved:F0} px (0=off)");
+                    if(UI.Button("Scene: reject 20%")){radius=2.5f;cutoff=1f/255f;variance=0;minOpacity=0;splatScale=1;maxSigma=0;guard=new(OversizeMode.Reject,.2f);}
+                    if(UI.Button("Scene: clamp 20%")){radius=2.5f;cutoff=1f/255f;variance=0;minOpacity=0;splatScale=1;maxSigma=0;guard=new(OversizeMode.Clamp,.2f);}
+                    if(UI.Button("Legacy projection")){maxSigma=0;guard=default;}
+                    if(UI.Button($"Oversize: {guard.Mode}"))guard=guard with {Mode=guard.Mode==OversizeMode.Reject?OversizeMode.Clamp:OversizeMode.Reject};
+                    float fraction=guard.SigmaFraction;
+                    UI.Label($"Relative sigma {fraction:P0} of short edge");
+                    if(UI.HSlider("Relative sigma",ref fraction,0,.5f,.025f)){maxSigma=0;guard=guard with {SigmaFraction=fraction};}
+                    UI.Label($"Fixed sigma {maxSigma:F0} px");
+                    if(UI.HSlider("Fixed sigma",ref maxSigma,0,1024,8))guard=guard with {SigmaFraction=0};
+                    if(UI.Button($"Center guard: {guard.CenterMargin:F1}"))guard=guard with {CenterMargin=guard.CenterMargin>0?0:1.2f};
+                    if(UI.Button($"Eye guard: {guard.NearSigma:F1} sigma"))guard=guard with {NearSigma=guard.NearSigma>0?0:1f};
+                    UI.WindowEnd();
                 }
                 // Let the UI claim pinches first; slider edits invalidate the gesture baseline.
                 if(beforeTransform!=(objectScale,pitch,yaw,roll))grab.Reset();
                 if(showModel&&!sceneMode&&directGrab&&render!=null&&!stopping())grab.Step(ref pose,ref objectScale,Quat.FromAngles(pitch,yaw,roll));
-                if(old!=(radius,cutoff,variance,maxSigma,minOpacity,splatScale))Projection();
+                if(old!=(radius,cutoff,variance,maxSigma,minOpacity,splatScale,guard)) {
+                    Projection();Report($"Quality radius={radius:F2} maxSigma={maxSigma:F0} guard={guard}");
+                }
                 // Object coordinates were fitted to .8 m; a Scene span of 8 m uses 10x.
                 float drawScale=sceneMode?sceneExtent/.8f:objectScale;
                 if(showModel)render?.Draw(Matrix.TRS(pose.position,pose.orientation*Quat.FromAngles(pitch,yaw,roll),drawScale));

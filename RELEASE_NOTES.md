@@ -1,3 +1,12 @@
+# v0.1.3-dev3 — local development candidate (not released)
+
+- Optional screen-space covariance clamp, legacy whole-splat rejection, resolution-relative limit, center and eye-plane guards.
+- Quest Projection panel with explicit scene presets; unchanged legacy default and XR process lifecycle.
+- Projection comparison tool and guarded sampling matrix; mathematical checks and regression tests.
+- No claim of GPU speedup or correct rendering of every scene. Device/compiler tests pending; see docs/PROJECTION-GUARDS.md.
+
+Historical v0.1.0 release notes follow.
+
 # v0.1.0 — experimental pre-release
 
 First numbered release of GaussianSplat-DotNet after the initial GSplat-DotNet preview and repository rename.

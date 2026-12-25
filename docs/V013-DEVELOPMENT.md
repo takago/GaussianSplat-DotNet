@@ -1,4 +1,6 @@
-# v0.1.3-dev2 development candidate
+# v0.1.3-dev2 development candidate (historical)
+
+For dev3 see [PROJECTION-GUARDS.md](PROJECTION-GUARDS.md).
 
 Base: v0.1.0. Four development commits plus version packaging; no tag, push or release. Do not use the old v0.1.0 publish.sh for this candidate.
 

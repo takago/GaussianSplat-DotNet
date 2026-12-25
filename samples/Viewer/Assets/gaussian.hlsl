@@ -10,6 +10,9 @@
 //--splat_pixel_y = 0.0025
 //--splat_variance = 0.0
 //--splat_max_sigma_px = 0.0
+//--splat_oversize_mode = 0.0
+//--splat_center_margin = 0.0
+//--splat_near_sigma = 0.0
 //--splat_min_opacity = 0.0
 //--splat_scale = 1.0
 float splat_texel;
@@ -17,6 +20,9 @@ float splat_pixel_x;
 float splat_pixel_y;
 float splat_variance;
 float splat_max_sigma_px;
+float splat_oversize_mode;
+float splat_center_margin;
+float splat_near_sigma;
 float splat_min_opacity;
 float splat_scale;
 float splat_radius;
@@ -72,9 +78,23 @@ VertexOut vs(VertexIn input, uint instance : SV_InstanceID) {
         o.position=float4(2,2,2,1);
         return o;
     }
+    // Optional center guard before the covariance projection. This can remove
+    // legitimate offscreen-centered ellipses, so it is never enabled implicitly.
+    if(splat_center_margin>0 && any(abs(clipPos.xy/clipPos.w)>splat_center_margin)) {
+        o.position=float4(2,2,2,1);return o;
+    }
     float3 a=pa.xyz*splat_scale;
     float3 b=pb.xyz*splat_scale;
     float3 c=pc.xyz*splat_scale;
+    // For perspective views, clip w is proportional to camera depth.
+    // Reject a center whose depth is within k axial sigmas of the eye plane.
+    // This is scale invariant, but approximate; it is NOT a near-plane clip.
+    if(splat_near_sigma>0) {
+        float3 dw=float3(mul(mul(float4(a,0),world),vp).w,
+                         mul(mul(float4(b,0),world),vp).w,
+                         mul(mul(float4(c,0),world),vp).w);
+        if(clipPos.w<=splat_near_sigma*length(dw)) {o.position=float4(2,2,2,1);return o;}
+    }
     o.color=splat_data.SampleLevel(splat_data_s,addr+3*stepUV,0)*sk_inst[id].color;
     float2 u=projectAxis(a,clipPos,world,vp);
     float2 v=projectAxis(b,clipPos,world,vp);
@@ -92,7 +112,31 @@ VertexOut vs(VertexIn input, uint instance : SV_InstanceID) {
         float py=yy/(splat_pixel_y*splat_pixel_y);
         float pxy=xy/(splat_pixel_x*splat_pixel_y);
         float largest=0.5*(px+py+sqrt(max(0.0,(px-py)*(px-py)+4.0*pxy*pxy)));
-        if(largest>splat_max_sigma_px*splat_max_sigma_px) {o.position=float4(2,2,2,1);return o;}
+        float cap=splat_max_sigma_px*splat_max_sigma_px;
+        // Preserve the original rejection path. Guard against nonfinite/overflow
+        // covariance before attempting the optional spectral clamp.
+        if(splat_oversize_mode<0.5) {
+            if(largest>cap) {o.position=float4(2,2,2,1);return o;}
+        } else {
+            if(!(largest>=0 && largest<1e30)) {o.position=float4(2,2,2,1);return o;}
+            if(largest>cap) {
+                // Clamp both eigenvalues independently in pixel space.
+                // C' = small*I + (large-small)*P_major; P_major is a
+                // spectral projector, so no unstable eigenvector normalization.
+                float gap=length(float2(px-py,2.0*pxy));
+                float small=min(cap,max(0.0,0.5*(px+py-gap)));
+                float2 diagonal=float2(0.5,0.5);
+                float off=0.0;
+                if(gap>1e-12) {
+                    diagonal=0.5*float2(1.0+(px-py)/gap,1.0-(px-py)/gap);
+                    off=pxy/gap;
+                }
+                float diff=cap-small;
+                xx=(small+diff*diagonal.x)*splat_pixel_x*splat_pixel_x;
+                yy=(small+diff*diagonal.y)*splat_pixel_y*splat_pixel_y;
+                xy=diff*off*splat_pixel_x*splat_pixel_y;
+            }
+        }
     }
     // Optional opacity-aware bound: alpha below cutoff would be discarded anyway.
     // Defaults retain the test2 geometry and pixel cutoff.

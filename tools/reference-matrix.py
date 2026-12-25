@@ -74,6 +74,13 @@ def main():
     p.add_argument('--counts',type=int,nargs='+',default=[50000,300000])
     p.add_argument('--full',action='store_true',help='Explicitly add full-count reference; potentially high memory')
     p.add_argument('--raw-colors',action='store_true')
+    limits=p.add_mutually_exclusive_group()
+    limits.add_argument('--max-sigma-px',type=float,default=0)
+    limits.add_argument('--max-sigma-fraction',type=float,default=0)
+    p.add_argument('--oversize',choices=['reject','clamp'],default='reject')
+    p.add_argument('--center-margin',type=float,default=0)
+    p.add_argument('--near-sigma',type=float,default=0)
+    p.add_argument('--radius',type=float,default=3)
     p.add_argument('--fixture',type=Path,help='Generate asymmetric orientation/culling fixture and exit')
     p.add_argument('--compare',type=Path,nargs=2,help='Compare existing diagnostic PPMs and exit')
     a=p.parse_args()
@@ -99,7 +106,7 @@ def main():
     logs=ROOT/'test-logs';logs.mkdir(exist_ok=True)
     dest=Path(tempfile.mkdtemp(prefix='reference-matrix-',dir=logs))
     print('Output:',dest,flush=True)
-    manifest=dict(model=str(model),model_sha256=sha256(model),source_count=source_n,cameras=str(cameras),camera_sha256=sha256(cameras),camera_index=a.camera_index,reference_cap=reference_n,raw_colors=a.raw_colors,counts=counts)
+    manifest=dict(model=str(model),model_sha256=sha256(model),source_count=source_n,cameras=str(cameras),camera_sha256=sha256(cameras),camera_index=a.camera_index,reference_cap=reference_n,raw_colors=a.raw_colors,counts=counts,guard=dict(max_sigma_px=a.max_sigma_px,max_sigma_fraction=a.max_sigma_fraction,oversize=a.oversize,center_margin=a.center_margin,near_sigma=a.near_sigma,radius=a.radius))
     (dest/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
     cases=[(reference_n,'uniform',False),(reference_n,'uniform',True)]
     cases += [(n,m,c) for n in counts for m,c in [('uniform',False),('uniform',True),('opacity',False),('prefix',False),('importance',False)]]
@@ -107,7 +114,7 @@ def main():
     for n,mode,cull in cases:
         name=f'{n}-{mode}'+('-cull' if cull else '')
         image=dest/(name+'.ppm');log=dest/(name+'.txt')
-        cmd=[str(ROOT/'run.sh'),str(model),'--max',str(n),'--cameras',str(cameras),'--camera-index',str(a.camera_index),'--sampling',mode,'--radius','3','--capture',str(image)]
+        cmd=[str(ROOT/'run.sh'),str(model),'--max',str(n),'--cameras',str(cameras),'--camera-index',str(a.camera_index),'--sampling',mode,'--radius',str(a.radius),'--max-sigma-px',str(a.max_sigma_px),'--max-sigma-fraction',str(a.max_sigma_fraction),'--oversize',a.oversize,'--center-margin',str(a.center_margin),'--near-sigma',str(a.near_sigma),'--capture',str(image)]
         if cull:cmd.append('--cpu-cull')
         if a.raw_colors:cmd.append('--raw-colors')
         print(name,flush=True)

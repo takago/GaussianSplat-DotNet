@@ -2,7 +2,7 @@
 
 Experimental 3D Gaussian Splatting library and viewer for .NET and StereoKit. Independent of MotionAI-DotNet, VoiceEngine-DotNet and Unity. No custom asset format or modified StereoKit runtime.
 
-**v0.1.3-dev2 — unvalidated development candidate based on v0.1.0.** See [development and regression instructions](docs/V013-DEVELOPMENT.md). Basic Linux and Meta Quest rendering have been observed on hardware. Large scenes remain a work in progress; this is not a production renderer or a full glTF conformance implementation.
+**v0.1.3-dev3 — unvalidated development candidate based on v0.1.0.** See [projection guard tests](docs/PROJECTION-GUARDS.md) and [dev2 development history](docs/V013-DEVELOPMENT.md). Basic Linux and Meta Quest rendering have been observed on hardware. Large scenes remain a work in progress; this is not a production renderer or a full glTF conformance implementation.
 
 ## Quick start: Linux
 
@@ -29,7 +29,7 @@ make quest-start
 make quest-push MODEL=/path/to/model.splat
 ```
 
-The development-signed ARM64 APK is `dist/GaussianSplat-Viewer-v0.1.3-dev2-arm64.apk`. Use the same signing key when updating. App ID: `jp.takago.gaussiansplat.viewer`. See [QUEST.md](QUEST.md) for controls and limitations.
+The development-signed ARM64 APK is `dist/GaussianSplat-Viewer-v0.1.3-dev3-arm64.apk`. Use the same signing key when updating. App ID: `jp.takago.gaussiansplat.viewer`. See [QUEST.md](QUEST.md) for controls and limitations.
 
 ## Features
 

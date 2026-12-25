@@ -7,9 +7,9 @@ using System.Diagnostics;
 try {
     string? path=null,camerasPath=null,capturePath=null; int cameraIndex=0; bool cpuCull=false; int max=100_000,clipIndex=0; float size=.8f; double rate=1; bool xr=false,flip=false,spin=false,raw=false,sync=false,still=false,inspect=false,once=false;
     string? sweepPath=null; double warmup=2,measure=4; int width=1280,height=800,msaa=0; float radius=3f,alphaCutoff=1f/255f; bool tightBounds=false,noDraw=false;
-    float variance=-1,fitTrim=0,maxSigmaPx=0,minOpacity=0,splatScale=1; bool controls=false; GaussianSampling sampling=GaussianSampling.Uniform;
+    float variance=-1,fitTrim=0,maxSigmaPx=0,minOpacity=0,splatScale=1; var guard=new ProjectionGuard(); bool controls=false; GaussianSampling sampling=GaussianSampling.Uniform;
     for(int i=0;i<args.Length;i++) switch(args[i]) {
-        case "--help": Console.WriteLine("Viewer [model.glb|model.gltf|model.ply|model.splat] [--clip N] [--static] [--once] [--rate X] [--inspect] [--max N] [--size meters] [--flip-y] [--xr] [--spin] [--raw-colors] [--sync-sort] [--sweep CSV] [--warmup SEC] [--measure SEC] [--width PX] [--height PX] [--radius 1..3] [--variance 0..4] [--max-sigma-px PX] [--min-opacity 0..1] [--splat-scale X] [--fit-trim 0..0.24] [--sampling uniform|opacity|prefix|importance] [--controls] [--alpha-cutoff X] [--tight-bounds] [--no-draw (sweep only)] [--msaa 1|2|4|8 (XR only)] [--cameras FILE --camera-index N --capture FILE.ppm [--cpu-cull]]"); return 0;
+        case "--help": Console.WriteLine("Viewer [model.glb|model.gltf|model.ply|model.splat] [--clip N] [--static] [--once] [--rate X] [--inspect] [--max N] [--size meters] [--flip-y] [--xr] [--spin] [--raw-colors] [--sync-sort] [--sweep CSV] [--warmup SEC] [--measure SEC] [--width PX] [--height PX] [--radius 1..3] [--variance 0..4] [--max-sigma-px PX | --max-sigma-fraction F] [--oversize reject|clamp] [--center-margin 0|1..4] [--near-sigma 0..3] [--min-opacity 0..1] [--splat-scale X] [--fit-trim 0..0.24] [--sampling uniform|opacity|prefix|importance] [--controls] [--alpha-cutoff X] [--tight-bounds] [--no-draw (sweep only)] [--msaa 1|2|4|8 (XR only)] [--cameras FILE --camera-index N --capture FILE.ppm [--cpu-cull]]"); return 0;
         case "--cameras":camerasPath=args[++i];break;
         case "--camera-index":cameraIndex=int.Parse(args[++i],CultureInfo.InvariantCulture);break;
         case "--capture":capturePath=args[++i];break;
@@ -21,6 +21,10 @@ try {
         case "--height":height=int.Parse(args[++i],CultureInfo.InvariantCulture);break;
         case "--variance":variance=float.Parse(args[++i],CultureInfo.InvariantCulture);break;
         case "--max-sigma-px":maxSigmaPx=float.Parse(args[++i],CultureInfo.InvariantCulture);break;
+        case "--max-sigma-fraction":guard=guard with {SigmaFraction=float.Parse(args[++i],CultureInfo.InvariantCulture)};break;
+        case "--oversize":guard=guard with {Mode=args[++i] switch {"reject"=>OversizeMode.Reject,"clamp"=>OversizeMode.Clamp,_=>throw new ArgumentException("Expected reject or clamp")}};break;
+        case "--center-margin":guard=guard with {CenterMargin=float.Parse(args[++i],CultureInfo.InvariantCulture)};break;
+        case "--near-sigma":guard=guard with {NearSigma=float.Parse(args[++i],CultureInfo.InvariantCulture)};break;
         case "--min-opacity":minOpacity=float.Parse(args[++i],CultureInfo.InvariantCulture);break;
         case "--splat-scale":splatScale=float.Parse(args[++i],CultureInfo.InvariantCulture);break;
         case "--fit-trim":fitTrim=float.Parse(args[++i],CultureInfo.InvariantCulture);break;
@@ -56,7 +60,8 @@ try {
     if(variance==-1)variance=external && !xr && sweepPath==null && reference==null ? .3f : 0f;
     if(!float.IsFinite(variance)||variance<0||variance>4||!float.IsFinite(fitTrim)||fitTrim<0||fitTrim>=.25f||!float.IsFinite(maxSigmaPx)||maxSigmaPx<0||!float.IsFinite(minOpacity)||minOpacity<0||minOpacity>1||!float.IsFinite(splatScale)||splatScale<=0||splatScale>4)throw new ArgumentException("Invalid projection or fit settings.");
     if((sampling!=GaussianSampling.Uniform||fitTrim!=0)&&!external)throw new ArgumentException("--sampling and --fit-trim apply only to PLY/SPLAT.");
-    if(xr&&(variance!=0||maxSigmaPx!=0||controls))throw new ArgumentException("Pixel-space projection options and controls are desktop-only in test4.");
+    _=guard.ResolveSigma(maxSigmaPx,width,height);
+    if(xr&&(variance!=0||maxSigmaPx!=0||guard!=default||controls))throw new ArgumentException("Pixel-space projection options and controls are desktop-only in test4.");
     if(controls&&sweepPath!=null)throw new ArgumentException("Interactive controls cannot be used in sweeps.");
     if(sweepPath!=null)still=true;
     var watch=Stopwatch.StartNew();GltfScene? scene=null;GltfPlayer? player=null;
@@ -80,12 +85,12 @@ try {
         Renderer.EnableSky=false;Renderer.ClearColor=new Color(.12f,.14f,.17f,1);
         bool linear=!raw&&(scene==null||scene.ColorSpace=="srgb_rec709_display");
         render=new GaussianRenderer(model,shader,linear,scene:scene,player:player){AsyncSort=!sync&&!animated};
-        render.ApplyQuality(new(radius,alphaCutoff,tightBounds,variance,maxSigmaPx,minOpacity,splatScale),width,height);
-        Console.WriteLine(FormattableString.Invariant($"Projection: variance={variance} px^2, max sigma={maxSigmaPx} px (0=off), min opacity={minOpacity}, scale={splatScale}"));
+        render.ApplyQuality(new(radius,alphaCutoff,tightBounds,variance,maxSigmaPx,minOpacity,splatScale,guard),width,height);
+        Console.WriteLine(FormattableString.Invariant($"Projection: variance={variance} px^2, max sigma={guard.ResolveSigma(maxSigmaPx,width,height)} px (0=off), mode={guard.Mode}, fraction={guard.SigmaFraction}, center margin={guard.CenterMargin}, near sigma={guard.NearSigma}, min opacity={minOpacity}, scale={splatScale}"));
         Console.WriteLine(FormattableString.Invariant($"Quality: radius={radius} sigma, alpha cutoff={alphaCutoff:G9}, tight bounds={tightBounds}, no draw={noDraw}; MSAA request={(xr?(msaa==0?"default":msaa.ToString()):"desktop fixed 8x")}"));
         if(reference!=null){
             Renderer.ClearColor=new Color(0,0,0,1);
-            ReferenceCapture.Run(render,reference,capturePath!,new(radius,alphaCutoff,tightBounds,variance,maxSigmaPx,minOpacity,splatScale),cpuCull);
+            ReferenceCapture.Run(render,reference,capturePath!,new(radius,alphaCutoff,tightBounds,variance,maxSigmaPx,minOpacity,splatScale,guard),cpuCull);
             return 0;
         }
         if(sweepPath!=null){
@@ -104,18 +109,24 @@ try {
             if(spin)yaw+=Time.Stepf*20;
             UI.HandleBegin("GaussianSplat model",ref pose,render.Bounds);UI.HandleEnd();
             if(controls){
-                var old=(radius,variance,maxSigmaPx,minOpacity,splatScale,alphaCutoff);
+                var old=(radius,variance,maxSigmaPx,minOpacity,splatScale,alphaCutoff,guard);
                 UI.WindowBegin("Gaussian quality",ref panel,new Vec2(.30f,0));
                 UI.Label($"Radius {radius:F2} sigma");UI.HSlider("Radius",ref radius,1,3,.1f);
                 UI.Label($"Pixel variance {variance:F2}");UI.HSlider("Variance",ref variance,0,2,.05f);
-                UI.Label($"Max sigma {maxSigmaPx:F0} px (0=off)");UI.HSlider("Max sigma",ref maxSigmaPx,0,256,4);
+                UI.Label($"Max sigma {guard.ResolveSigma(maxSigmaPx,width,height):F0} px (0=off)");
+                if(UI.HSlider("Max sigma",ref maxSigmaPx,0,1024,4))guard=guard with {SigmaFraction=0};
+                if(UI.Button($"Oversize: {guard.Mode}"))guard=guard with {Mode=guard.Mode==OversizeMode.Reject?OversizeMode.Clamp:OversizeMode.Reject};
+                if(UI.Button("Scene: reject 20%")){maxSigmaPx=0;guard=new(OversizeMode.Reject,.2f);}
+                if(UI.Button("Scene: clamp 20%")){maxSigmaPx=0;guard=new(OversizeMode.Clamp,.2f);}
+                if(UI.Button($"Center guard: {guard.CenterMargin:F1}"))guard=guard with {CenterMargin=guard.CenterMargin>0?0:1.2f};
+                if(UI.Button($"Eye guard: {guard.NearSigma:F1} sigma"))guard=guard with {NearSigma=guard.NearSigma>0?0:1f};
                 UI.Label($"Minimum opacity {minOpacity:F2}");UI.HSlider("Opacity",ref minOpacity,0,.5f,.01f);
                 UI.Label($"Scale {splatScale:F2}");UI.HSlider("Scale",ref splatScale,.25f,2,.05f);
                 UI.Label($"Alpha cutoff {alphaCutoff:F3}");UI.HSlider("Cutoff",ref alphaCutoff,1f/255f,.1f,.002f);
-                if(UI.Button("Reset")){radius=3;variance=.3f;maxSigmaPx=0;minOpacity=0;splatScale=1;alphaCutoff=1f/255f;}
+                if(UI.Button("Reset")){radius=3;variance=.3f;maxSigmaPx=0;minOpacity=0;splatScale=1;alphaCutoff=1f/255f;guard=default;}
                 UI.WindowEnd();
-                if(old!=(radius,variance,maxSigmaPx,minOpacity,splatScale,alphaCutoff)){render.ApplyQuality(new(radius,alphaCutoff,tightBounds,variance,maxSigmaPx,minOpacity,splatScale),width,height);
-                    Console.WriteLine(FormattableString.Invariant($"Quality changed: radius={radius:F2}, variance={variance:F2}, maxSigmaPx={maxSigmaPx:F0}, minOpacity={minOpacity:F2}, scale={splatScale:F2}, cutoff={alphaCutoff:G9}"));}
+                if(old!=(radius,variance,maxSigmaPx,minOpacity,splatScale,alphaCutoff,guard)){render.ApplyQuality(new(radius,alphaCutoff,tightBounds,variance,maxSigmaPx,minOpacity,splatScale,guard),width,height);
+                    Console.WriteLine(FormattableString.Invariant($"Quality changed: radius={radius:F2}, variance={variance:F2}, maxSigmaPx={maxSigmaPx:F0}, minOpacity={minOpacity:F2}, scale={splatScale:F2}, cutoff={alphaCutoff:G9}, guard={guard}"));}
             }
             render.Draw(Matrix.TRS(pose.position,pose.orientation*Quat.FromAngles(0,yaw,0),1));frames++;
             if(now-last>=2){Console.WriteLine($"FPS {frames/(now-last):F1} | sort {render.LastSortMilliseconds:F2} ms | index upload {render.LastUploadMilliseconds:F2} ms | last pose/data upload {render.LastFrameUploadMilliseconds:F2} ms | N={render.Count:N0}");frames=0;last=now;}

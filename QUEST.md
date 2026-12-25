@@ -1,4 +1,4 @@
-# GaussianSplat Viewer / Quest (v0.1.3-dev2 experimental)
+# GaussianSplat Viewer / Quest (v0.1.3-dev3 experimental)
 
 Android ARM64 / OpenXR，StereoKit 0.3.11．MotionAI-DotNetやVoiceEngine-DotNetへの依存はない．
 
@@ -12,7 +12,7 @@ make quest-install
 make quest-start
 ```
 
-開発署名APK：`dist/GaussianSplat-Viewer-v0.1.3-dev2-arm64.apk`．アプリID：`jp.takago.gaussiansplat.viewer`．更新には同一署名が必要．モデルを残すため通常はアンインストールしない．ビルドログは `test-logs/`．
+開発署名APK：`dist/GaussianSplat-Viewer-v0.1.3-dev3-arm64.apk`．アプリID：`jp.takago.gaussiansplat.viewer`．更新には同一署名が必要．モデルを残すため通常はアンインストールしない．ビルドログは `test-logs/`．
 
 ## モデルの転送
 
@@ -44,3 +44,7 @@ make quest-stop
 ```
 
 ログにはFPS，ソート時間，モデル数，XRプロセスのライフサイクル等が記録される．[第三者データの出典](docs/THIRD-PARTY-NOTICES.md)．
+
+## dev3 Projection panel
+
+Scene向けの投影制限を独立パネルで試験できる．従来の設定は初期値として維持．詳細は [PROJECTION-GUARDS.md](docs/PROJECTION-GUARDS.md)．
