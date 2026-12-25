@@ -31,6 +31,14 @@ public sealed class DynamicViewer : IDisposable
     private string cameraStatus="";
     private float objectScale=.375f;
     private bool overview,showOnline;
+    private OnlineSample[] catalogue;
+    private readonly string cataloguePath;
+    private OnlineSample? onlineSelected;
+    private string onlineCategory="Open",onlineStatus="Bundled catalogue";
+    private int onlinePage;
+    private bool confirmDelete;
+    private Task<OnlineSample[]>? catalogueRefresh;
+    private CancellationTokenSource? catalogueCancel;
     private Task<string>? download;
     private CancellationTokenSource? downloadCancel;
     private long downloaded,downloadTotal;
@@ -51,11 +59,12 @@ public sealed class DynamicViewer : IDisposable
         bool xr,Action<string> report,float size=.8f,bool flip=false,float trim=0,float fov=60) {
         quality.Validate();this.shader=shader;this.quality=quality;this.settingsPath=settingsPath;this.modelDirectory=modelDirectory;
         this.xr=xr;this.report=report;this.size=size;this.flip=flip;this.trim=trim;this.fov=fov;startupScale=xr?quality.RenderScale:1;
-        pendingPath=initialPath;showModels=true;Refresh();
+        cataloguePath=Path.Combine(Path.GetDirectoryName(Path.GetFullPath(settingsPath))!,"sample-catalogue.json");catalogue=OnlineSamples.LoadCached(cataloguePath);
+        onlineStatus=File.Exists(cataloguePath)?"Local catalogue (refresh to update)":"Bundled catalogue";pendingPath=initialPath;showModels=true;Refresh();
     }
     private void Refresh() {
         if(modelDirectory==null)return;
-        files=Directory.EnumerateFiles(modelDirectory).Where(p=>Path.GetExtension(p).ToLowerInvariant() is ".splat" or ".ply").OrderBy(p=>p,StringComparer.OrdinalIgnoreCase).ToArray();page=0;
+        files=Directory.EnumerateFiles(modelDirectory).Where(p=>Path.GetExtension(p).ToLowerInvariant() is ".splat" or ".ply").Concat(OnlineSamples.LocalModels(modelDirectory)).OrderBy(p=>p,StringComparer.OrdinalIgnoreCase).ToArray();page=0;
     }
     private Vec3 Forward(){var f=Input.Head.Forward;f=new Vec3(f.x,0,f.z);return f.Length>.001f?f/f.Length:new Vec3(0,0,-1);}
     private Pose Panel(float side,float up,float front) {
@@ -64,8 +73,42 @@ public sealed class DynamicViewer : IDisposable
     private void PlacePanels(){mainPanel=Panel(.47f,.18f,.78f);modelsPanel=Panel(-.48f,.18f,.78f);movePanel=Panel(-.48f,-.23f,.78f);qualityPanel=Panel(.48f,-.23f,.78f);monitorPanel=Panel(0,.32f,1f);}
     private void Place(){grab.Reset();overview=false;var h=Input.Head;pose=new Pose(h.position+Forward()*(sceneMode?2f:.45f)-new Vec3(0,sceneMode?1f:.25f,0),Quat.Identity);scale=sceneMode?10:objectScale;pitch=yaw=roll=0;}
     private void SelectModel(string path){selectedPath=path;candidates=CameraImporter.Discover(path);cameraIndex=Array.FindIndex(candidates,c=>!c.Shared);if(cameraIndex<0&&candidates.Length>0&&files.Length==1)cameraIndex=0;selectedScene=cameraIndex>=0;showModels=true;showOnline=false;}
-    private void BeginDownload(){if(download!=null||modelDirectory==null)return;downloadCancel=new();var token=downloadCancel.Token;Interlocked.Exchange(ref downloaded,0);Interlocked.Exchange(ref downloadTotal,0);var directory=modelDirectory;download=Task.Run(()=>OnlineSamples.DownloadAsync(OnlineSamples.ChristmasTree,directory,(n,t)=>{Interlocked.Exchange(ref downloaded,n);Interlocked.Exchange(ref downloadTotal,t??0);},token));}
-    private void FinishDownload(){if(download?.IsCompleted!=true)return;try{var path=download.GetAwaiter().GetResult();Refresh();SelectModel(path);status="Sample verified and saved";}catch(Exception e){status="Download: "+e.Message;report(status);}finally{download=null;downloadCancel?.Dispose();downloadCancel=null;}}
+    private void BeginCatalogueRefresh(){if(catalogueRefresh!=null||download!=null)return;catalogueCancel=new();onlineStatus="Refreshing catalogue...";catalogueRefresh=OnlineSamples.RefreshAsync(catalogueCancel.Token,cataloguePath);}
+    private void FinishCatalogueRefresh(){if(catalogueRefresh?.IsCompleted!=true)return;try{catalogue=catalogueRefresh.GetAwaiter().GetResult();onlineSelected=null;onlinePage=0;onlineStatus="Online catalogue updated";}catch(Exception e){onlineStatus="Refresh failed; using last catalogue: "+e.Message;report(onlineStatus);}finally{catalogueRefresh=null;catalogueCancel?.Dispose();catalogueCancel=null;}}
+    private void BeginDownload(OnlineSample sample){if(download!=null||catalogueRefresh!=null||modelDirectory==null)return;downloadCancel=new();var token=downloadCancel.Token;Interlocked.Exchange(ref downloaded,0);Interlocked.Exchange(ref downloadTotal,0);var directory=modelDirectory;onlineStatus="Downloading "+sample.Name;download=Task.Run(()=>OnlineSamples.DownloadAsync(sample,directory,(n,t)=>{Interlocked.Exchange(ref downloaded,n);Interlocked.Exchange(ref downloadTotal,t??0);},token));}
+    private void FinishDownload(){if(download?.IsCompleted!=true)return;try{var path=download.GetAwaiter().GetResult();Refresh();SelectModel(path);selectedScene=onlineSelected?.Mode=="Scene";status=onlineStatus="Sample verified and saved";}catch(Exception e){status=onlineStatus="Download: "+e.Message;report(status);}finally{download=null;downloadCancel?.Dispose();downloadCancel=null;}}
+    private void OnlinePanel(){
+        if(modelDirectory==null)return;
+        UI.Label(onlineStatus);
+        if(download!=null){long n=Interlocked.Read(ref downloaded),t=Interlocked.Read(ref downloadTotal);UI.Label(t>0?$"Current file {100.0*n/t:F0}%":$"Download {n/1048576.0:F1} MiB");if(UI.Button("Cancel download"))downloadCancel?.Cancel();return;}
+        if(catalogueRefresh!=null){UI.Label("Updating sample list...");if(UI.Button("Cancel refresh"))catalogueCancel?.Cancel();return;}
+        if(onlineSelected is OnlineSample sample){
+            UI.Label(sample.Name+" / "+sample.Mode);UI.Label(sample.Author+" / "+sample.License);UI.Label(sample.Note);UI.Label("Source:");UI.Label(sample.SourceUrl);UI.Label("Terms:");UI.Label(sample.TermsUrl);
+            var local=OnlineSamples.LocalPath(sample,modelDirectory);var transferred=Path.Combine(modelDirectory,sample.FileName);
+            if(File.Exists(local)){
+                if(UI.Button("Load downloaded model")){SelectModel(local);selectedScene=sample.Mode=="Scene";}
+                if(activePath!=local&&UI.Button(confirmDelete?"Confirm delete downloaded files":"Delete download")){
+                    if(confirmDelete){try{OnlineSamples.Delete(sample,modelDirectory);Refresh();onlineStatus="Download removed";}catch(Exception e){onlineStatus=e.Message;report(onlineStatus);}confirmDelete=false;}else confirmDelete=true;
+                }
+                if(confirmDelete&&UI.Button("Cancel delete"))confirmDelete=false;
+                if(activePath==local)UI.Label("Load another model before deleting this one.");
+            }else if(sample.CanDownload){if(UI.Button("Download from source"))BeginDownload(sample);}
+            else UI.Label("Source guide only. Direct download not approved.");
+            if(File.Exists(transferred)&&UI.Button("Load existing local file")){SelectModel(transferred);selectedScene=sample.Mode=="Scene";}
+            if(UI.Button("Back to samples")){onlineSelected=null;confirmDelete=false;}
+            return;
+        }
+        if(UI.Button(onlineCategory=="Open"?"Open [selected]":"Open")){onlineCategory="Open";onlinePage=0;}
+        UI.SameLine();if(UI.Button(onlineCategory=="Research"?"Research [selected]":"Research")){onlineCategory="Research";onlinePage=0;}
+        UI.Label(onlineCategory=="Open"?"Open / trial candidates":"Research / source guides");
+        var entries=catalogue.Where(s=>s.Category==onlineCategory).ToArray();
+        for(int i=onlinePage*5;i<Math.Min(entries.Length,onlinePage*5+5);i++)if(UI.Button(entries[i].Name+" / "+entries[i].Mode)){onlineSelected=entries[i];confirmDelete=false;}
+        if(entries.Length==0)UI.Label("No entries in this category.");
+        if(onlinePage>0&&UI.Button("Previous samples"))onlinePage--;
+        if((onlinePage+1)*5<entries.Length&&UI.Button("Next samples"))onlinePage++;
+        if(UI.Button("Refresh online catalogue"))BeginCatalogueRefresh();
+        if(UI.Button("Back to models")){showOnline=false;onlineSelected=null;}
+    }
     private System.Numerics.Quaternion HeadHeading(){var h=Input.Head;return ViewerHome.Heading(h.Forward,System.Numerics.Vector3.Transform(System.Numerics.Vector3.UnitX,(System.Numerics.Quaternion)h.orientation));}
     private void SaveHome(){if(activePath==null||engine==null||overview)return;try{var v=ViewerHome.Capture(pose.position,pose.orientation,scale,pitch,yaw,roll,sceneMode,ViewerHome.Stamp(activePath,normalization),Input.Head.position,HeadHeading());v.Save(ViewerHome.PathFor(settingsPath,activePath,sceneMode));status="Home saved";}catch(Exception e){status=e.Message;report(status);}}
     private bool GoHome(bool quiet=false){if(activePath==null||engine==null)return false;try{var path=ViewerHome.PathFor(settingsPath,activePath,sceneMode);if(!File.Exists(path)){if(!quiet)status="No saved home";return false;}var v=ViewerHome.Load(path);if(v.Scene!=sceneMode||v.ModelStamp!=ViewerHome.Stamp(activePath,normalization))throw new InvalidDataException("Home belongs to a different model version/fit.");var t=v.Restore(Input.Head.position,HeadHeading());pose=new Pose(t.Position,t.Rotation);scale=v.Scale;pitch=v.Pitch;yaw=v.Yaw;roll=v.Roll;overview=false;grab.Reset();engine.RefreshSelection();status="Home restored";return true;}catch(Exception e){status=e.Message;report(status);return false;}}
@@ -116,7 +159,7 @@ public sealed class DynamicViewer : IDisposable
         if(w<=0||h<=0||++steps<3){lastFrame=0;return;}
         if(!placed){Place();PlacePanels();placed=true;}
         if(pendingPath!=null){SelectModel(pendingPath);pendingPath=null;}
-        FinishLoad();FinishDownload();
+        FinishLoad();FinishDownload();FinishCatalogueRefresh();
         double now=clock.Elapsed.TotalSeconds;if(lastFrame>0)intervals.Add((now-lastFrame)*1000);lastFrame=now;
         UI.WindowBegin("Dynamic Gaussian viewer",ref mainPanel,new Vec2(.36f,0));
         UI.Label(status);UI.Label(fps);var stat=engine?.Statistics;
@@ -137,11 +180,7 @@ public sealed class DynamicViewer : IDisposable
         if(showModels&&modelDirectory!=null) {
             UI.WindowBegin("Load model",ref modelsPanel,new Vec2(.35f,0));
             if(loading!=null){UI.Label("Loading "+Path.GetFileName(loadingPath));if(UI.Button("Cancel loading"))loadCancel?.Cancel();}
-            else if(showOnline){
-                UI.Label("Open samples");UI.Label("Christmas Tree / Object");UI.Label("keijiro-tk / Unlicense / 56.8 MB");UI.Label("huggingface.co/keijiro-tk/splat-data");
-                if(download!=null){long n=Interlocked.Read(ref downloaded),t=Interlocked.Read(ref downloadTotal);UI.Label(t>0?$"Download {100.0*n/t:F0}%":$"Download {n/1048576.0:F1} MiB");if(UI.Button("Cancel download"))downloadCancel?.Cancel();}
-                else{var path=Path.Combine(modelDirectory,OnlineSamples.ChristmasTree.FileName);if(File.Exists(path)){if(UI.Button("Select local file"))SelectModel(path);}else if(UI.Button("Download from source"))BeginDownload();if(UI.Button("Back to models"))showOnline=false;}
-            }
+            else if(showOnline)OnlinePanel();
             else if(selectedPath!=null){
                 UI.Label(Path.GetFileName(selectedPath));UI.Label("Choose how to load:");
                 if(UI.Button(selectedScene?"Object":"Object [selected]"))selectedScene=false;
@@ -155,8 +194,8 @@ public sealed class DynamicViewer : IDisposable
                 if(UI.Button("Back to models"))selectedPath=null;
             }else{
                 if(UI.Button("Refresh"))Refresh();
-                if(UI.Button("Online samples"))showOnline=true;
-                for(int i=page*6;i<Math.Min(files.Length,page*6+6);i++)if(UI.Button(Path.GetFileName(files[i])))SelectModel(files[i]);
+                if(UI.Button("Online samples")){showOnline=true;onlineSelected=null;}
+                for(int i=page*6;i<Math.Min(files.Length,page*6+6);i++)if(UI.Button(Path.GetDirectoryName(files[i])==modelDirectory?Path.GetFileName(files[i]):"Online: "+Path.GetFileName(files[i])))SelectModel(files[i]);
                 if(page>0&&UI.Button("Previous"))page--;
                 if((page+1)*6<files.Length&&UI.Button("Next"))page++;
             }
@@ -239,5 +278,5 @@ public sealed class DynamicViewer : IDisposable
         }catch(Exception e){status=e.Message;report(status);}
         UI.WindowEnd();
     }
-    public void Dispose(){if(disposed)return;disposed=true;downloadCancel?.Cancel();try{download?.GetAwaiter().GetResult();}catch(Exception e){report("Download shutdown: "+e.Message);}finally{downloadCancel?.Dispose();}loadCancel?.Cancel();try{loading?.GetAwaiter().GetResult();}catch(Exception e){report("Load shutdown: "+e.Message);}finally{loadCancel?.Dispose();engine?.Dispose();}}
+    public void Dispose(){if(disposed)return;disposed=true;catalogueCancel?.Cancel();try{catalogueRefresh?.GetAwaiter().GetResult();}catch(Exception e){report("Catalogue shutdown: "+e.Message);}finally{catalogueCancel?.Dispose();}downloadCancel?.Cancel();try{download?.GetAwaiter().GetResult();}catch(Exception e){report("Download shutdown: "+e.Message);}finally{downloadCancel?.Dispose();}loadCancel?.Cancel();try{loading?.GetAwaiter().GetResult();}catch(Exception e){report("Load shutdown: "+e.Message);}finally{loadCancel?.Dispose();engine?.Dispose();}}
 }

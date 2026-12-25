@@ -57,7 +57,7 @@ Choose **Object** or **Scene** and confirm **Load selected model** even when a m
 
 Camera discovery prefers model-named `.cameras.json`, `.transforms.json` or `.transforms_train.json`. Generic JSON and COLMAP text pairs require checking their association, particularly in shared folders. OpenGL transforms and undistorted centered COLMAP PINHOLE data are converted to the existing OpenCV `ReferenceCamera` representation and cached by content. World frames must already match; unknown normalization, missing image size, distortion and off-center projections are not guessed. See [camera and UI notes](docs/V015-RC2.md).
 
-Models > Online samples downloads the first audited sample (Christmas Tree, keijiro-tk, Unlicense) directly from Hugging Face with progress, cancellation and SHA-256 checking. No external scan is bundled. Research scenes and remote catalogue updates are pending rights/format validation.
+Models > Online samples: Open trial candidates (CC0 Chili Salmon Bowl, Quest quality not yet verified), Research source guides (Train, Room; direct download disabled until rights are confirmed). Refresh online catalogue retrieves `catalog/samples.json` from this repository after publication; the bundled or last valid list remains available offline. Approved entries download directly from their source with progress, cancellation, SHA-256 checking and matching camera files for Scene entries. Downloaded files are isolated from ADB-transferred files and can be deleted/retrieved again. No external scan is bundled. See [catalogue notes](docs/V015-RC3.md).
 
 See [development/API notes](docs/V015-DEVELOPMENT.md) and [release checks](docs/V015-RELEASE-CHECK.md). Dynamic rendering is limited to 2,097,152 input records and 300,000 GPU budget. GLB animation remains in the ordinary viewer.
 
@@ -90,6 +90,8 @@ The CLI preserves original SPLAT records and IDs. `--cost-penalty 0` (default) i
 
 ## Library and renderer
 
+Embed the renderer without the viewer UI in an existing StereoKit app via the project reference. See [integration guide and minimal host sample](docs/LIBRARY.md). `make library-build` builds the host sample. The compiled Gaussian shader must be installed as a host asset.
+
 | Path | Purpose |
 |---|---|
 | `src/GaussianSplat.Core` | Model loading, normalization, camera JSON, sampling, CPU sort, view selection |
@@ -101,7 +103,7 @@ Projection guards (Reject/Clamp, relative/fixed sigma and center/eye-plane guard
 
 ## Evidence and limitations
 
-Quest 2 developer tests on train (1,026,508 source records, 50k draw budget) recorded 53.5 mean app FPS across 11 approximately two-second windows with the recommended preset; the maximum window was 64 FPS. The earlier dev7 baseline at the same nominal quality settings averaged 43.5 FPS. Head trajectories differed; no controlled speedup or sustained 72 FPS claim. The non-async dev6 path averaged 19.11 ms XR-thread commit versus 5.67 ms with dev7 worker staging (representative log values). The cost-aware preview looked acceptable to the developer, but multi-view quantitative quality and long-duration testing are pending. Reference intrinsics are used instead of actual per-eye projections; fast head turns can lag. Linux live selection is not implemented.
+Quest 2 developer tests on train (1,026,508 source records, 50k draw budget) recorded 53.5 mean app FPS across 11 approximately two-second windows with the recommended preset; the maximum window was 64 FPS. The earlier dev7 baseline at the same nominal quality settings averaged 43.5 FPS. Head trajectories differed; no controlled speedup or sustained 72 FPS claim. The non-async dev6 path averaged 19.11 ms XR-thread commit versus 5.67 ms with dev7 worker staging (representative log values). The cost-aware preview looked acceptable to the developer, but multi-view quantitative quality and long-duration testing are pending. Reference intrinsics are used instead of actual per-eye projections; fast head turns can lag. Linux dynamic selection is available through the general dynamic viewer; these historic Quest measurements do not characterize it.
 
 GPU sorting, compressed SPZ/SOG/ASOG, general hierarchical LOD, higher SH and general Gaussian skinning are not implemented. External datasets and generated results are excluded. See [release notes](RELEASE_NOTES.md) and [testing](TESTING.md).
 

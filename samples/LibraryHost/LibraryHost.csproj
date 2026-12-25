@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup><ProjectReference Include="../../src/GaussianSplat.StereoKit/GaussianSplat.StereoKit.csproj" /></ItemGroup>
+</Project>

@@ -60,3 +60,7 @@ dynamic-test:
 	python3 tools/check-dynamic-math.py
 
 release-check: dynamic-test
+
+.PHONY: library-build
+library-build:
+	@d=$${DOTNET:-dotnet}; if ! command -v "$$d" >/dev/null; then d="$$HOME/.dotnet/dotnet"; fi; "$$d" build -c Release samples/LibraryHost/LibraryHost.csproj

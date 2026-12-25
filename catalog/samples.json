@@ -1,0 +1,17 @@
+{
+  "SchemaVersion": 1,
+  "Samples": [
+    {
+      "Id": "chili-salmon-bowl", "Name": "Chili Salmon Bowl", "Category": "Open", "Mode": "Object",
+      "Author": "promc", "License": "CC0-1.0", "SourceUrl": "https://huggingface.co/datasets/promc/reconstruction-scenes",
+      "TermsUrl": "https://creativecommons.org/publicdomain/zero/1.0/", "Note": "Trial candidate; Quest quality not verified.",
+      "FileName": "chili-salmon-bowl.ply", "ModelUrl": "https://huggingface.co/datasets/promc/reconstruction-scenes/resolve/main/chili-salmon-bowl/gsplat/chili-salmon-bowl.ply", "Sha256": "e99f6e51bc3074c8a239e4e683d2d61aabde4dc054a6617dda64cb84f1b5953a"
+    },
+    {
+      "Id": "train", "Name": "Train", "Category": "Research", "Mode": "Scene", "Author": "Tanks and Temples / 3DGS contributors", "License": "Dataset terms conflict; model rights not confirmed", "SourceUrl": "https://huggingface.co/cakewalk/splat-data", "TermsUrl": "https://www.tanksandtemples.org/license/", "Note": "Device tested. Obtain from source after checking terms; automatic download disabled.", "FileName": "train.splat"
+    },
+    {
+      "Id": "room", "Name": "Room", "Category": "Research", "Mode": "Scene", "Author": "Mip-NeRF 360 / 3DGS contributors", "License": "Trained model rights not confirmed", "SourceUrl": "https://huggingface.co/johnowhitaker/gaussian_splatter_models/tree/main/room", "TermsUrl": "https://github.com/graphdeco-inria/gaussian-splatting", "Note": "Device tested with cameras.json. Source guide only; automatic download disabled.", "FileName": "room.ply"
+    }
+  ]
+}

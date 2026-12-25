@@ -34,7 +34,7 @@ make quest-dynamic MODEL=train.splat
 - Scene：撮影位置で水平補正．Overviewで一時的に縮小表示し，Return from overviewで元の配置へ戻る．
 - Save Home / Go Home：モデル・モード別に配置・角度・スケールを保存・復元．再起動時も頭部の水平向きを基準に復元．
 - Quality：Intervalの新規既定値は0.2秒．保存済み設定は上書きしない．Advancedで詳細設定．Monitorで性能とカメラ診断．
-- Models > Online samples：Christmas Treeを元配布先から取得（Unlicense，SHA-256検証）．ダウンロード済みの場合はローカルモデルを選択できる．
+- Models > Online samples：Open（CC0の試験候補Chili Salmon Bowl，画質未検証）とResearch（Train・Roomの配布元案内，直接取得は権利確認まで無効）を切り替える．許諾確認済みの項目は元配布先からSHA-256検証付きで取得する．Refresh online catalogueで公開後のGitHubカタログを更新できる．ダウンロード済みモデルの読み込み・削除に対応し，ADB転送済みファイルは削除しない．
 - カメラ自動探索・変換の詳細と制約は [rc2資料](docs/V015-RC2.md) を参照．汎用ファイル名はモデルとの対応を確認してから読み込む．
 
 ## 通常ビューワ

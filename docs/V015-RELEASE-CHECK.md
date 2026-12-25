@@ -38,5 +38,7 @@ bash publish.sh publish --with-apk --device-verified
 
 - [ ] RC2: select Scene and Object for train/room; confirm near-hand placement and pinch grab; Save/Go Home across restart with different horizontal head heading; overview return; load cancellation and old-model preservation.
 - [ ] Verify INRIA, transforms and COLMAP text fixtures with real matching model data; reject malformed/unsupported camera input; ensure unrelated shared JSON is not silently applied.
-- [ ] Download Christmas Tree on Linux and Quest; verify cancellation, failed transfer, checksum mismatch, existing-file handling and local model selection.
+- [ ] Download Chili Salmon Bowl trial on Linux and Quest; verify cancellation, failed transfer, checksum mismatch, existing-file handling, deletion and local model selection.
+- [ ] Refresh catalogue after publishing `catalog/samples.json`; verify invalid manifest and offline cache fallback. Verify Train/Room are source-guide only.
+- [ ] `make library-build` and run LibraryHost; verify host integration without viewer UI.
 - [ ] Fresh/default interval 0.2 s; verify saved quality overrides; compare train and room with fix6 under matched settings.

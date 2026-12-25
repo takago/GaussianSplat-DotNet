@@ -322,3 +322,20 @@ try {
     Check(Vector3.Distance(rc2Restored.Position,Vector3.UnitX)<1e-5f&&Vector3.Distance(Vector3.Transform(-Vector3.UnitZ,rc2Restored.Rotation),Vector3.UnitX)<1e-5f,"rc2 Home relative heading and position");
     Check(new DynamicQuality().IntervalSeconds==.2f,"rc2 selection interval default");
 } finally {Directory.Delete(rc2Temp,true);}
+
+// rc3 catalogue schema, rights gate, and isolation from ADB-transferred files.
+{
+    var rc3Entries=OnlineSamples.Bundled();
+    Check(rc3Entries.Any(s=>s.Id=="train"&&!s.CanDownload)&&rc3Entries.Any(s=>s.Id=="room"&&!s.CanDownload),"research source guides are not direct downloads");
+    Check(rc3Entries.All(s=>s.Id!="christmas-tree")&&rc3Entries.Any(s=>s.Category=="Open"&&s.CanDownload),"rc3 trial catalogue");
+    var rc3Open=rc3Entries.First(s=>s.CanDownload);
+    bool Reject(OnlineSample s){try{OnlineSamples.Parse(System.Text.Json.JsonSerializer.Serialize(new OnlineCatalogue(1,new[]{s})));return false;}catch(InvalidDataException){return true;}}
+    Check(Reject(rc3Open with {Id="../escape"})&&Reject(rc3Open with {Sha256="invalid"})&&Reject(rc3Open with {Mode="Scene"})&&Reject(rc3Open with {Category="Research"})&&Reject(rc3Open with {ModelUrl="http://example.org/model.ply"}),"rc3 reject unsafe catalogue rc3Entries");
+    var rc3Dir=Path.Combine(Path.GetTempPath(),"gs-rc3-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(rc3Dir);
+    try{
+        var rc3Transferred=Path.Combine(rc3Dir,rc3Open.FileName);File.WriteAllText(rc3Transferred,"local");
+        var rc3Local=OnlineSamples.LocalPath(rc3Open,rc3Dir);Directory.CreateDirectory(Path.GetDirectoryName(rc3Local)!);File.WriteAllText(rc3Local,"downloaded");
+        Check(OnlineSamples.LocalModels(rc3Dir).Single()==rc3Local,"rc3 isolated model discovery");OnlineSamples.Delete(rc3Open,rc3Dir);
+        Check(File.Exists(rc3Transferred)&&!File.Exists(rc3Local),"rc3 deletion never removes transferred model");
+    }finally{Directory.Delete(rc3Dir,true);}
+}
