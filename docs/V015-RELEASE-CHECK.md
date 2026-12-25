@@ -35,3 +35,8 @@ bash publish.sh publish --with-apk --device-verified
 - [ ] RC1 fix5: verify removed CAMERA modes are rejected and both calibrated and uncalibrated models use Screen Area.
 
 - [ ] RC1 fix6: launch/recenter with head tilted, then stand upright; check estimated scene up remains fixed, camera position and heading are retained, and previous/next camera transitions do not tilt the scene. Test manual Pitch/Roll and near-vertical gaze.
+
+- [ ] RC2: select Scene and Object for train/room; confirm near-hand placement and pinch grab; Save/Go Home across restart with different horizontal head heading; overview return; load cancellation and old-model preservation.
+- [ ] Verify INRIA, transforms and COLMAP text fixtures with real matching model data; reject malformed/unsupported camera input; ensure unrelated shared JSON is not silently applied.
+- [ ] Download Christmas Tree on Linux and Quest; verify cancellation, failed transfer, checksum mismatch, existing-file handling and local model selection.
+- [ ] Fresh/default interval 0.2 s; verify saved quality overrides; compare train and room with fix6 under matched settings.

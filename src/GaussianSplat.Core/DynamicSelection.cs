@@ -27,7 +27,7 @@ public readonly record struct SelectionCamera(ReferenceCamera Camera,double Near
         LiveViewTransform.AngleDegrees(Camera.Right,old.Camera.Right));
 }
 
-public sealed record DynamicQuality(int Budget=50000, float Radius=2, float IntervalSeconds=.5f,
+public sealed record DynamicQuality(int Budget=50000, float Radius=2, float IntervalSeconds=.2f,
     float Retention=.15f, float Margin=.15f, float CostPenalty=1, float RenderScale=.75f,
     bool TightBounds=true, bool StaticShader=true, bool Enabled=true, int SchemaVersion=1)
 {

@@ -293,3 +293,32 @@ Check(Vector3.Distance(Vector3.Transform(estimatedUp,verticalStart.Rotation),Vec
     Check(expected.SourceIds.SequenceEqual(src.Select(camera,quality).SourceIds)&&!expected.SourceIds.Contains(1),"reference selector matches legacy depth and ranking");
     Check(camera.Near==.2&&camera.Far==200&&camera.MoveThreshold==.1f,"legacy clip and motion threshold preserved");
 }
+
+// rc2 camera convention conversion, discovery, content cache and home placement.
+string rc2Temp=Path.Combine(Path.GetTempPath(),"gs-rc2-"+Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(rc2Temp);
+try {
+    string rc2Model=Path.Combine(rc2Temp,"room.ply"), rc2Transforms=Path.Combine(rc2Temp,"room.transforms.json");
+    File.WriteAllText(rc2Transforms,"""
+    {"w":800,"h":600,"fl_x":500,"fl_y":510,"cx":400,"cy":300,"frames":[{"file_path":"a.png","transform_matrix":[[1,0,0,1],[0,1,0,2],[0,0,1,3],[0,0,0,1]]}]}
+    """);
+    var rc2Cache=Path.Combine(rc2Temp,"cache");
+    var rc2Camera=CameraImporter.Load(rc2Transforms,rc2Cache).Single();
+    Check(rc2Camera.Position==new Vector3(1,2,3)&&rc2Camera.Right==Vector3.UnitX&&rc2Camera.Down==-Vector3.UnitY&&rc2Camera.Forward==-Vector3.UnitZ,"rc2 OpenGL camera to OpenCV convention");
+    Check(CameraImporter.Load(rc2Transforms,rc2Cache).Single()==rc2Camera&&Directory.GetFiles(rc2Cache).Length==1,"rc2 camera cache round trip");
+    File.WriteAllText(Path.Combine(rc2Temp,"cameras.json"),"[]");
+    var rc2Candidates=CameraImporter.Discover(rc2Model);Check(rc2Candidates.Length==2&&!rc2Candidates[0].Shared&&rc2Candidates[1].Shared,"rc2 camera association ordering");
+    File.WriteAllText(rc2Transforms,File.ReadAllText(rc2Transforms).Replace("500","550"));
+    Check(CameraImporter.Load(rc2Transforms,rc2Cache).Single().Fx==550&&Directory.GetFiles(rc2Cache).Length==2,"rc2 changed camera invalidates cache");
+    File.WriteAllText(rc2Transforms,File.ReadAllText(rc2Transforms).Replace("400","4010"));
+    bool rc2Rejected=false;try{CameraImporter.Load(rc2Transforms,rc2Cache);}catch(InvalidDataException){rc2Rejected=true;}Check(rc2Rejected,"rc2 reject off-centre projection");
+    File.WriteAllText(Path.Combine(rc2Temp,"cameras.txt"),"1 PINHOLE 800 600 500 510 400 300\n");
+    string rc2Images=Path.Combine(rc2Temp,"images.txt");File.WriteAllText(rc2Images,"1 1 0 0 0 -1 -2 -3 1 a.png\n\n");
+    var rc2Colmap=CameraImporter.Load(rc2Images,rc2Cache).Single();Check(rc2Colmap.Position==new Vector3(1,2,3)&&rc2Colmap.Forward==Vector3.UnitZ,"rc2 COLMAP world-to-camera inversion");
+    var rc2Head=new Vector3(1,2,3);var rc2Heading=ViewerHome.Heading(-Vector3.UnitZ,Vector3.UnitX);
+    var rc2Home=ViewerHome.Capture(new Vector3(1,2,2),Quaternion.Identity,.5f,2,3,4,true,"stamp",rc2Head,rc2Heading);
+    var rc2HomePath=Path.Combine(rc2Temp,"home.json");rc2Home.Save(rc2HomePath);
+    var rc2Restored=ViewerHome.Load(rc2HomePath).Restore(Vector3.Zero,ViewerHome.Heading(Vector3.UnitX,Vector3.UnitZ));
+    Check(Vector3.Distance(rc2Restored.Position,Vector3.UnitX)<1e-5f&&Vector3.Distance(Vector3.Transform(-Vector3.UnitZ,rc2Restored.Rotation),Vector3.UnitX)<1e-5f,"rc2 Home relative heading and position");
+    Check(new DynamicQuality().IntervalSeconds==.2f,"rc2 selection interval default");
+} finally {Directory.Delete(rc2Temp,true);}

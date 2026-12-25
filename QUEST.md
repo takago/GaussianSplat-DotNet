@@ -14,7 +14,7 @@ make quest-dynamic MODEL=train.splat COUNT=50000 RADIUS=2 SCALE=0.75
 make quest-log
 ```
 
-任意の対応SPLAT・3DGS PLYに使用可能．選択はv0.1.4のScreen Areaに統一．カメラJSONがあれば撮影時の内部パラメータと移動先に使用し，なければ頭部姿勢・近似90度垂直FOV・描画寸法から内部パラメータを作る．`CAMERA` 指定は廃止．左右眼の通常描画は維持．近似FOVでの画質・性能は未検証．Modelsで別モデル，ModeでObject/Scene，Move / rotateで移動・回転・拡縮（Objectモードでは片手・両手grabも利用可能），Qualityで品質調整・保存・読込．GPU容量を超える予算は起動時のCOUNTで指定する．解像度の変更も再起動時に反映．通常のQuest起動・終了処理とv0.1.4比較用 `quest-live` は維持．新エンジンの性能は未測定．[実機チェック](docs/V015-RELEASE-CHECK.md)を参照．
+任意の対応SPLAT・3DGS PLYに使用可能．選択はv0.1.4のScreen Areaに統一．カメラJSONがあれば撮影時の内部パラメータと移動先に使用し，なければ頭部姿勢・近似90度垂直FOV・描画寸法から内部パラメータを作る．`CAMERA` 指定は廃止．左右眼の通常描画は維持．近似FOVでの画質・性能は未検証．ModelsでモデルとObject/Sceneを選び，Load selected modelで読み込む．Navigation / transformまたはObject controlで移動・回転・拡縮（Objectモードでは片手・両手grabが既定で有効），Qualityで品質調整・保存・読込．GPU容量を超える予算は起動時のCOUNTで指定する．解像度の変更も再起動時に反映．通常のQuest起動・終了処理とv0.1.4比較用 `quest-live` は維持．rc2の変更後の性能は未測定．[実機チェック](docs/V015-RELEASE-CHECK.md)を参照．
 
 
 Android ARM64 / OpenXR，StereoKit 0.3.11．.NET 10 Android workload，Android SDK，JDK，ADBが必要．既定のSDK/JDKは `~/Android/Sdk` と `~/Android/jdk`．必要に応じて `ANDROID_HOME`，`JAVA_HOME`，`DOTNET` を設定する．
@@ -26,7 +26,16 @@ make quest-push MODEL=samples/ViewCheck/train.cameras.json
 make quest-dynamic MODEL=train.splat
 ```
 
-モデルと同名の `.cameras.json` があれば，読み込み後に最初の撮影視点へ自動配置する（Sceneモード，1 m/source unit）．`Return to camera` で現在の参照視点へ戻る．Move / rotate の `Previous view` / `Next view` / `First view` で撮影位置を選択できる．既定のreference方式では現在の頭部姿勢と参照カメラの焦点距離を用いて選択する．初期配置・撮影視点への復帰では全撮影カメラの平均上方向をXRの+Yに合わせ，頭のピッチ・ロールは無視する．これは重力の推定であり，実際の地面が水平になる保証はない．必要に応じてMove / rotateのPitch / Rollで1度単位の微調整を行う．JSONは必須ではなく，モデル座標に対応する場合だけ利用する．Linuxではモデルと同じディレクトリに配置する．`--flip-y` のモデルでは参照配置を行わない．
+モデルと同名の `.cameras.json` があればSceneを初期候補とし，Load selected modelで最初の撮影視点へ配置する（Sceneモード，1 m/source unit）．保存済みHomeがあれば優先する．`Return to camera` で現在の参照視点へ戻る．Navigation / transform の `Previous view` / `Next view` / `First view` で撮影位置を選択できる．参照カメラ付きSceneでは現在の頭部姿勢と参照カメラの焦点距離を用いて選択する．初期配置・撮影視点への復帰では全撮影カメラの平均上方向をXRの+Yに合わせ，頭のピッチ・ロールは無視する．これは重力の推定であり，実際の地面が水平になる保証はない．必要に応じてNavigation / transformのPitch / Rollで1度単位の微調整を行う．JSONは必須ではなく，モデル座標に対応する場合だけ利用する．Linuxではモデルと同じディレクトリに配置する．`--flip-y` のモデルでは参照配置を行わない．
+
+### rc2の操作
+
+- Object：正面約45 cm・目線下約25 cm・最大辺約30 cmを目安に配置．Hand grabはON．Bring to handで初期配置に戻る．
+- Scene：撮影位置で水平補正．Overviewで一時的に縮小表示し，Return from overviewで元の配置へ戻る．
+- Save Home / Go Home：モデル・モード別に配置・角度・スケールを保存・復元．再起動時も頭部の水平向きを基準に復元．
+- Quality：Intervalの新規既定値は0.2秒．保存済み設定は上書きしない．Advancedで詳細設定．Monitorで性能とカメラ診断．
+- Models > Online samples：Christmas Treeを元配布先から取得（Unlicense，SHA-256検証）．ダウンロード済みの場合はローカルモデルを選択できる．
+- カメラ自動探索・変換の詳細と制約は [rc2資料](docs/V015-RC2.md) を参照．汎用ファイル名はモデルとの対応を確認してから読み込む．
 
 ## 通常ビューワ
 
