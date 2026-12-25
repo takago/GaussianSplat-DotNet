@@ -29,3 +29,7 @@ quest-stop:
 view-select-test:
 	python3 tools/check-view-selection.py
 	python3 tools/compare-view-selection.py
+
+.PHONY: view-select-bench
+view-select-bench:
+	@d=$${DOTNET:-dotnet}; if ! command -v "$$d" >/dev/null; then d="$$HOME/.dotnet/dotnet"; fi; "$$d" run -c Release --project tools/ViewSelectBench/ViewSelectBench.csproj -- "$(MODEL)" samples/ViewCheck/train.cameras.json 50000 3

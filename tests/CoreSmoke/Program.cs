@@ -182,3 +182,9 @@ try {
     var selectionModel=selectionSource.CreateModel(selectionIds);
     Check(selectionModel.SourceCount==4&&selectionModel.Splats.Length==2&&selectionModel.Splats[1].Center.X==2,"Screen Area stable source IDs");
 } finally { File.Delete(selectionFile); }
+var gridFixture=new ScreenAreaIndex(selectionFixture,4);
+foreach(double r in new[]{2d,3d}) foreach(double margin in new[]{0d,.15}) {
+    var a=ScreenAreaSelector.Select(selectionFixture,selectionCamera,2,r,previousIds:[2],retention:.15,margin:margin);
+    var b=ScreenAreaSelector.Select(selectionFixture,selectionCamera,2,r,index:gridFixture,previousIds:[2],retention:.15,margin:margin);
+    Check(a.EligibleCount==b.EligibleCount&&a.SourceIds.SequenceEqual(b.SourceIds),"Screen Area grid parity with margin and retention");
+}

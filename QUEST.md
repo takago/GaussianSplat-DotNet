@@ -37,3 +37,10 @@ make quest-start
 ```
 
 Quest 2でfix1の列車プレビューの起動と描画を確認した．3σでちらつき，2σでは滑らかという目視所見がある．FPSや温度，長時間動作，左右眼整合性は未計測．通常ビューワの全機能回帰試験，Exit→再起動，システムメニューからの復帰も確認すること．XRの一プロセス一ライフタイム対策を維持する．
+
+## Experimental live selection (v0.1.4-dev5)
+
+The opt-in `tools/quest.sh live-start` mode requires full `train.splat` and
+`train.cameras.json`. See [the test matrix](docs/V014-DEV5.md) for exact commands,
+flags, performance logs and limitations. Ordinary launches and `preview-start`
+continue to use their existing modes.

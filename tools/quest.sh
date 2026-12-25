@@ -10,7 +10,7 @@ ADB=${ADB:-$ANDROID_HOME/platform-tools/adb}
 if [[ ! -x "$ADB" ]]; then ADB=adb; fi
 pkg=jp.takago.gaussiansplat.viewer
 remote=/sdcard/Android/data/$pkg/files/models
-apk="$root/dist/GaussianSplat-Viewer-v0.1.3-arm64.apk"
+apk="$root/dist/GaussianSplat-Viewer-v0.1.4-dev5-arm64.apk"
 project=samples/Viewer.Android/Viewer.Android.csproj
 case "${1:-}" in
  build)
@@ -49,6 +49,15 @@ case "${1:-}" in
    "$ADB" shell am start -W -n "$pkg/.MainActivity" --es model "$count-screen-area.splat" \
      --ei max_gaussians "$count" --ez train_preview true --ef preview_radius "$radius" --ez preview_panel "$panel"
    ;;
+ live-start)
+   count=${2:-50000}; radius=${3:-2}; panel=${4:-false}; grid=${5:-false}; stable=${6:-true}; update=${7:-true}
+   case "$count" in 25000|50000) ;; *) exit 2;; esac
+   case "$radius" in 2|2.0|2.5|3|3.0) ;; *) exit 2;; esac
+   for flag in "$panel" "$grid" "$stable" "$update"; do case "$flag" in true|false) ;; *) exit 2;; esac; done
+   "$ADB" shell am force-stop "$pkg"
+   "$ADB" shell am start -W -n "$pkg/.MainActivity" --es model train.splat --ei max_gaussians "$count" \
+     --ez live_preview true --ef preview_radius "$radius" --ez preview_panel "$panel" --ez live_grid "$grid" --ez live_stable "$stable" --ez live_update "$update"
+   ;;
  push)
    model=${2:-${MODEL:-}}
    [[ -f "$model" ]] || { echo 'Use make quest-push MODEL=/path/to/model.splat' >&2; exit 1; }
@@ -59,5 +68,5 @@ case "${1:-}" in
    ;;
  log) "$ADB" logcat -s GaussianSplat-XR GaussianSplatViewer StereoKit SK AndroidRuntime DEBUG ;;
  stop) "$ADB" shell am force-stop "$pkg" ;;
- *) echo 'quest.sh build|install|start|preview-start COUNT RADIUS PANEL|push MODEL|log|stop'; exit 2;;
+ *) echo 'quest.sh build|install|start|preview-start COUNT RADIUS PANEL|live-start COUNT RADIUS PANEL GRID STABLE UPDATE|push MODEL|log|stop'; exit 2;;
 esac

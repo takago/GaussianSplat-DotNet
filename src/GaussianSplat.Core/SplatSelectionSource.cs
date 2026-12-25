@@ -4,21 +4,21 @@ using System.Numerics;
 namespace GaussianSplat.Core;
 
 /// <summary>Offline SPLAT source with stable original record IDs, including transparent rows.
-/// Retains raw bytes for lossless subset export and decoded Gaussians for repeated selection.
+/// Optionally retains raw bytes for lossless subset export; decoded Gaussians support repeated selection.
 /// The general viewer's loader and sampling behaviour are unchanged.</summary>
 public sealed class SplatSelectionSource
 {
     public const int RecordSize = 32;
     public const int MaxRecords = 2_097_152; // same limit as the Python experiment
-    private readonly byte[] records;
+    private readonly byte[]? records;
     private readonly Gaussian[] splats;
     public int Count => splats.Length;
     public ReadOnlySpan<Gaussian> Splats => splats;
 
-    private SplatSelectionSource(byte[] records, Gaussian[] splats)
+    private SplatSelectionSource(byte[]? records, Gaussian[] splats)
     { this.records = records; this.splats = splats; }
 
-    public static SplatSelectionSource Load(string path)
+    public static SplatSelectionSource Load(string path, bool keepRecords = true, CancellationToken cancellationToken = default)
     {
         if (!string.Equals(Path.GetExtension(path), ".splat", StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Screen Area offline selection supports 32-byte .splat only.");
@@ -32,6 +32,7 @@ public sealed class SplatSelectionSource
         var decoded = new Gaussian[raw.Length / RecordSize];
         for (int i = 0; i < decoded.Length; i++)
         {
+            if ((i & 4095) == 0) cancellationToken.ThrowIfCancellationRequested();
             ReadOnlySpan<byte> r = raw.AsSpan(i * RecordSize, RecordSize);
             var center = new Vector3(F(r, 0), F(r, 4), F(r, 8));
             var sigma = new Vector3(F(r, 12), F(r, 16), F(r, 20));
@@ -41,7 +42,7 @@ public sealed class SplatSelectionSource
             try { decoded[i] = Gaussian.Create(center, sigma, q, rgba); }
             catch (InvalidDataException e) { throw new InvalidDataException($"Invalid SPLAT record {i}.", e); }
         }
-        return new(raw, decoded);
+        return new(keepRecords ? raw : null, decoded);
     }
 
     private static float F(ReadOnlySpan<byte> r, int offset) => BinaryPrimitives.ReadSingleLittleEndian(r[offset..]);
@@ -50,14 +51,15 @@ public sealed class SplatSelectionSource
     public void WriteSubset(Stream destination, ReadOnlySpan<int> sourceIds)
     {
         ValidateIds(sourceIds);
+        if (records == null) throw new InvalidOperationException("Raw records were not retained.");
         foreach (int id in sourceIds) destination.Write(records.AsSpan(id * RecordSize, RecordSize));
     }
 
-    public GaussianModel CreateModel(ReadOnlySpan<int> sourceIds)
+    public GaussianModel CreateModel(ReadOnlySpan<int> sourceIds, Vector3 origin = default)
     {
         ValidateIds(sourceIds);
         var result = new Gaussian[sourceIds.Length];
-        for (int i = 0; i < result.Length; i++) result[i] = splats[sourceIds[i]];
+        for (int i = 0; i < result.Length; i++) result[i] = splats[sourceIds[i]] with { Center = splats[sourceIds[i]].Center - origin };
         return new(result, Count);
     }
 

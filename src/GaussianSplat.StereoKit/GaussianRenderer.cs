@@ -36,6 +36,7 @@ public sealed class GaussianRenderer
     public long IndexUploads { get; private set; }
     public bool AsyncSort { get; set; } = true;
     public bool SortPending => pending!=null;
+    public bool CanSetFrameWithoutWaiting => pending==null || pending.IsCompleted;
     public float SortIntervalSeconds { get; set; } = 0.033f;
     public float SortAngleDegrees { get; set; } = 0.5f;
     public Bounds Bounds => mesh.Bounds;

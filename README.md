@@ -69,3 +69,9 @@ Live view-dependent selection, GPU sorting, hierarchy/LOD, higher SH, compressed
 Linux・Quest向けの実験的な3D Gaussian Splattingライブラリ．通常のビューワに加え，特定視点向けにGaussianを事前選択する実験機能を備える．Quest 2では5万Gaussian・2σの列車プレビューが滑らかに見えることを確認した．リアルタイムの視点依存選択は今後の課題．[Quest操作手順](QUEST.md)．
 
 MIT license. [Third-party notices](docs/THIRD-PARTY-NOTICES.md). [KHR_gaussian_splatting](https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Khronos/KHR_gaussian_splatting) · [StereoKit](https://github.com/StereoKit/StereoKit).
+
+### Experimental v0.1.4-dev5 (development only)
+
+See [dev5 experimental test guide](docs/V014-DEV5.md) for multi-view quality,
+full-scan/grid parity benchmarks and opt-in Quest live selection. The normal viewer
+and fixed preview remain available. No new measured performance claims.
