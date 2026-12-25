@@ -1,6 +1,6 @@
 # v0.1.3-dev2 development candidate (historical)
 
-> Historical development notes below. For current release commands and hardware evidence, see [v0.1.3 release notes](../RELEASE_NOTES.md) and [README](../README.md).
+> Historical development notes below. For current release commands and hardware evidence, see [current release notes](../RELEASE_NOTES.md) and [README](../README.md).
 
 For dev3 see [PROJECTION-GUARDS.md](PROJECTION-GUARDS.md).
 

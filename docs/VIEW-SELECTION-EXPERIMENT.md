@@ -1,6 +1,6 @@
 # v0.1.3-dev4 step 1: offline view selection (experimental tools only)
 
-> Historical development notes below. For current release commands and hardware evidence, see [v0.1.3 release notes](../RELEASE_NOTES.md) and [README](../README.md).
+> Historical development notes below. For current release commands and hardware evidence, see [current release notes](../RELEASE_NOTES.md) and [README](../README.md).
 
 Goal: determine whether 25k–50k static splats can reproduce a full scene better than the existing alpha×volume Importance method before changing the Quest renderer. The v0.1.3-dev3 C# / HLSL / APK are unchanged. No live LOD, model merging, or FPS improvement is claimed.
 

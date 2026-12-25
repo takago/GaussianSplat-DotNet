@@ -1,25 +1,29 @@
-# v0.1.3 — experimental pre-release
+# v0.1.4 — experimental pre-release
 
-## Changes since v0.1.0
+## What's new since v0.1.3
 
-- Shared model normalization and render quality settings; refactored Quest model loading and reference views.
-- Original-coordinate reference-camera captures and Quest model camera sidecars. Prefix and static Importance sampling for PLY/SPLAT.
-- Opt-in projected covariance rejection/clamping, relative sigma and center/eye-plane safeguards; separate Quest Projection panel.
-- Experimental offline Screen Area, Screen Detail and Screen Balanced selection (Python/NumPy); comparison tools, validated reference reuse and resume for the view-selection experiment. Optional recorded acceptance of post-capture SIGSEGV only with validated output; not a crash fix.
-- Dedicated opt-in desktop and Quest train previews. Quest preview frame loop is isolated and waits for valid eye dimensions before loading; earlier Mono ARM64 assertion was no longer observed in the developer's subsequent successful preview test. Exact JIT cause remains unknown.
-- Quest preview script defaults to 50k/2σ; normal viewer defaults and XR lifecycle logic retained.
+- Pure C# Screen Area selection and offline SPLAT export with original record IDs and bytes; Python parity tests.
+- Opt-in Quest live train preview: full source on CPU, selected draw budget on GPU; asynchronous view selection, consistent draw/selection transform, margin and retention.
+- Worker-side texture staging; GPU submission remains on the XR thread.
+- Render scaling, optional static shader and tight bounds, draw/sort probes, performance panel and detailed selection/commit/lag logging.
+- Experimental cost-aware ranking and alternative projection shader; explicit `make quest-live` / `perf-start recommended` preset uses the observed `live75cost` configuration. Ordinary viewer defaults, XR lifecycle and fixed preview remain unchanged.
+- Full scan remains the recommended mode. Spatial grid remains an opt-in experiment.
 
 ## Observed results (development builds)
 
-Linux train, camera 0, 1959×1090, Reject 20% of short edge, radius 3σ; relative PSNR against full guarded render (1,026,282 retained of 1,026,508 records):
+Train: 1,026,508 source records, 50k draw budget, 2σ. Quest 2 app-loop FPS, arithmetic means of approximately two-second logged windows; not compositor FPS or a controlled camera path.
 
-| Count | Importance | Screen Area | Screen Detail | Screen Balanced |
-|---:|---:|---:|---:|---:|
-| 25,000 | 12.63 | 18.75 | 18.48 | 18.66 |
-| 50,000 | 14.67 | 21.29 | 21.17 | 21.24 |
+| Mode | Scale | Mean FPS | Maximum window |
+|---|---:|---:|---:|
+| dev5 live | 100% | 33.53 | 57.5 |
+| dev6 live | 75% | 46.76 | 61.1 |
+| dev7 live75 | 75% | 43.54 | 51.3 |
+| dev7 live75cost | 75% | 53.52 | 64.0 |
 
-Static Importance: 100k 17.15 dB; 300k 23.09 dB. Single view, not ground truth or an FPS benchmark. Individual CPU culling was not beneficial in the single-capture tests and remains off for live rendering. No live selection, GPU storage reduction or LOD is claimed.
+XR-thread commit representative means: dev6 19.11 ms; dev7 live75 5.67 ms; dev7 live75cost 5.51 ms. The cost-aware scene looked acceptable in the developer's headset. Differences in head pose and motion prevent a controlled speedup claim. A single-view prior v0.1.3 experiment (3σ) achieved 21.29 dB relative PSNR with Screen Area versus 14.67 dB with Importance; this is not a new cost-aware quality result. More detail: [V014 results](docs/V014-RESULTS.md).
 
-Quest 2: developer confirmed train preview visible with fix1; 3σ flickered, 2σ looked smooth. No sustained FPS measurement or multi-view validation. Earlier plush test (~71 FPS at 50k) is a different scene and is not a train benchmark. Full release build/device regression is required separately. The release changes metadata, documentation and shell preview defaults, not the validated renderer or XR loop.
+## Limits
 
-External scans and generated subsets/test logs are not distributed. The optional development-signed APK is ARM64. See README.md, QUEST.md, and docs/THIRD-PARTY-NOTICES.md.
+Live preview requires the matching external train model and camera sidecar. It uses reference intrinsics, not per-eye projections. Fast turns can lag; 72 FPS sustained is not established. No general dynamic LOD, GPU sorting, desktop live viewer, compressed models or general Gaussian skinning. Multi-view cost-aware quantitative quality, alternative projection performance, long-duration stability and release device regression require further validation. No new native dependencies. Optional APK is development-signed ARM64; external datasets are not distributed.
+
+See [README](README.md), [Quest guide](QUEST.md), [release checklist](docs/V014-RELEASE-CHECK.md) and [third-party notices](docs/THIRD-PARTY-NOTICES.md).

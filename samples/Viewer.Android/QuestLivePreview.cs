@@ -73,7 +73,7 @@ internal sealed class QuestLivePreview
             var shader=Shader.FromFile("gaussian.hlsl.sks")??throw new InvalidOperationException("Gaussian shader missing");
             Renderer.EnableSky=false;Renderer.ClearColor=new Color(0,0,0,1);
             state=new(path,budget,radius,grid,stable,update,panel,shader,renderScale,draw,freezeSort,tight,fast,period,costPenalty,projectFast);
-            Report($"DEV7 XR initialized grid={grid} stable={stable} update={update} radius={radius} budget={budget} scale={renderScale:F2} draw={draw} freeze_sort={freezeSort} tight={tight} static_path={fast} interval_s={period:F2} panel={panel} cost_penalty={costPenalty:F2} project_fast={projectFast}");
+            Report($"v0.1.4 XR initialized grid={grid} stable={stable} update={update} radius={radius} budget={budget} scale={renderScale:F2} draw={draw} freeze_sort={freezeSort} tight={tight} static_path={fast} interval_s={period:F2} panel={panel} cost_penalty={costPenalty:F2} project_fast={projectFast}");
             while(!stopping()&&SK.Step(state.Step)) { }
         }
         finally
@@ -168,7 +168,7 @@ internal sealed class QuestLivePreview
                 stats=$"FPS {fps:F1} | P95 {P(.95):F1} ms | P99 {P(.99):F1} ms";
                 var current=Camera();
                 float viewError=appliedCamera==null?0:LiveViewTransform.AngleDegrees(current.Forward,appliedCamera.Forward);
-                Report($"DEV7 {stats} max_ms={intervals[^1]:F2} N={renderer.Count} budget={budget} capacity={capacity} radius={radius:F2} scale={renderScale:F2} display={w}x{h} draw={draw} freeze_sort={freezeSort} update={update} tight={tight} static_path={fast} project_fast={projectFast} cost_penalty={costPenalty:F2} prepare_ms={prepareMs:F2} interval_s={period:F2} draw_cpu_ms={(drawCalls>0?drawCpuSum/drawCalls:0):F2} sort_delta={renderer.CompletedSorts-reportSorts} index_delta={renderer.IndexUploads-reportUploads} discarded={discarded} select_ms={selectMs:F2} keep={keep:F3} commit_ms={commitMs:F2} sort_ms={renderer.LastSortMilliseconds:F2} index_ms={renderer.LastUploadMilliseconds:F2} updates={updates} skipped={skipped} view_error_deg={viewError:F1} request_age_ms={requestAgeMs:F1} selecting={selecting!=null} texture_bytes_est={((capacity+255)/256)*1024L*16} managed_bytes={GC.GetTotalMemory(false)}");
+                Report($"v0.1.4 {stats} max_ms={intervals[^1]:F2} N={renderer.Count} budget={budget} capacity={capacity} radius={radius:F2} scale={renderScale:F2} display={w}x{h} draw={draw} freeze_sort={freezeSort} update={update} tight={tight} static_path={fast} project_fast={projectFast} cost_penalty={costPenalty:F2} prepare_ms={prepareMs:F2} interval_s={period:F2} draw_cpu_ms={(drawCalls>0?drawCpuSum/drawCalls:0):F2} sort_delta={renderer.CompletedSorts-reportSorts} index_delta={renderer.IndexUploads-reportUploads} discarded={discarded} select_ms={selectMs:F2} keep={keep:F3} commit_ms={commitMs:F2} sort_ms={renderer.LastSortMilliseconds:F2} index_ms={renderer.LastUploadMilliseconds:F2} updates={updates} skipped={skipped} view_error_deg={viewError:F1} request_age_ms={requestAgeMs:F1} selecting={selecting!=null} texture_bytes_est={((capacity+255)/256)*1024L*16} managed_bytes={GC.GetTotalMemory(false)}");
             }
             intervals.Clear();lastReport=now;drawCpuSum=0;drawCalls=0;reportSorts=renderer.CompletedSorts;reportUploads=renderer.IndexUploads;
         }
@@ -241,7 +241,7 @@ internal sealed class QuestLivePreview
     }
     private void DrawPanel()
     {
-        UI.WindowBegin("DEV7 Performance",ref panelPose,new Vec2(.34f,0));
+        UI.WindowBegin("Live performance",ref panelPose,new Vec2(.34f,0));
         UI.Label($"N={renderer!.Count:N0} / {budget:N0} | Scale {renderScale:P0}");UI.Label(stats);
         UI.Label($"Select {selectMs:F1} ms | Commit {commitMs:F1} ms");
         UI.Label($"Sort {renderer.LastSortMilliseconds:F1} ms | Keep {keep:P0}");

@@ -41,3 +41,11 @@ dev6-launch-test:
 .PHONY: dev7-test
 dev7-test: dev6-launch-test
 	python3 tools/check-dev7-math.py
+
+.PHONY: quest-live release-check
+quest-live:
+	./tools/quest.sh perf-start recommended
+
+release-check: test view-select-test dev7-test
+	python3 tools/check-projection-math.py
+	python3 samples/GLB/validate.py

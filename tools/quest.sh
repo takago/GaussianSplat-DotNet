@@ -10,7 +10,7 @@ ADB=${ADB:-$ANDROID_HOME/platform-tools/adb}
 if [[ ! -x "$ADB" ]]; then ADB=adb; fi
 pkg=jp.takago.gaussiansplat.viewer
 remote=/sdcard/Android/data/$pkg/files/models
-apk="$root/dist/GaussianSplat-Viewer-v0.1.4-dev7-arm64.apk"
+apk="$root/dist/GaussianSplat-Viewer-v0.1.4-arm64.apk"
 project=samples/Viewer.Android/Viewer.Android.csproj
 case "${1:-}" in
  build)
@@ -70,8 +70,8 @@ case "${1:-}" in
      cost75) scale=0.75; tight=true; fast=true; cost=1 ;;
      cost75strong) scale=0.75; tight=true; fast=true; cost=4 ;;
      live75) update=true; scale=0.75; tight=true; fast=true; period=0.5 ;;
-     live75cost) update=true; scale=0.75; tight=true; fast=true; period=0.5; cost=1 ;;
-     *) echo 'Profiles: baseline empty frozen scale75 scale60 radius175 static tight combined live combined60 project75 cost75 cost75strong live75 live75cost' >&2; exit 2;;
+     live75cost|recommended) update=true; scale=0.75; tight=true; fast=true; period=0.5; cost=1 ;;
+     *) echo 'Profiles: baseline empty frozen scale75 scale60 radius175 static tight combined live combined60 project75 cost75 cost75strong live75 live75cost recommended' >&2; exit 2;;
    esac
    exec bash "$root/tools/quest.sh" live-start "$count" "$radius" "$panel" false true "$update" "$scale" "$draw" "$freeze" "$tight" "$fast" "$period" "$cost" "$projectfast"
    ;;
