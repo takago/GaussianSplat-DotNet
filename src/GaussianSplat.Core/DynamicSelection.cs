@@ -72,7 +72,7 @@ public sealed record DynamicQuality(int Budget=50000, float Radius=2, float Inte
     }
 }
 
-/// <summary>Full eligible source, normalized exactly once; IDs index the retained CPU array.
+/// <summary>Full eligible source in original coordinates; normalization is fixed at load. IDs index the retained CPU array.
 /// Legacy offline SPLAT original-record IDs and selection are deliberately unchanged.</summary>
 public sealed class DynamicGaussianSource
 {
@@ -83,13 +83,14 @@ public sealed class DynamicGaussianSource
     public Vector3 Minimum { get; }
     public Vector3 Maximum { get; }
     public ModelNormalization Normalization { get; }
+    public Matrix4x4 SourceToNormalized => Matrix4x4.CreateTranslation(-Normalization.Center) *
+        Matrix4x4.CreateScale(Normalization.Sign * Normalization.Scale);
     private DynamicGaussianSource(GaussianModel model,float size,bool flip,float trim,CancellationToken token) {
         this.model=model;Normalization=ModelNormalization.Compute(model,size,flip,trim);
         Vector3 lo=new(float.PositiveInfinity),hi=new(float.NegativeInfinity);
         for(int i=0;i<Count;i++) {
             if((i&4095)==0)token.ThrowIfCancellationRequested();
-            var g=model.Splats[i];g=new(Normalization.Point(g.Center),Normalization.Axis(g.AxisX),Normalization.Axis(g.AxisY),Normalization.Axis(g.AxisZ),g.Rgba);
-            model.Splats[i]=g;lo=Vector3.Min(lo,g.Center);hi=Vector3.Max(hi,g.Center);
+            var center=Normalization.Point(model.Splats[i].Center);lo=Vector3.Min(lo,center);hi=Vector3.Max(hi,center);
         }
         Minimum=lo;Maximum=hi;
     }
@@ -106,10 +107,24 @@ public sealed class DynamicGaussianSource
         return new(new GaussianModel((Gaussian[])model.Splats.Clone(),model.SourceCount),size,flip,trim,token);
     }
     public ViewSelectionResult Select(Matrix4x4 modelToWorld,PerspectiveView[] views,DynamicQuality quality,int[]? previous=null,CancellationToken token=default)
-        =>ProjectedAreaSelector.Select(model.Splats,modelToWorld,views,quality,previous,token);
+        =>ProjectedAreaSelector.Select(model.Splats,SourceToNormalized * modelToWorld,views,quality,previous,token);
+    /// <summary>v0.1.4 selector in original source units and reference intrinsics.
+    /// The view pose follows the current head/model placement, not the recorded camera pose.</summary>
+    public ReferenceCamera ReferenceView(ReferenceCamera intrinsics, Matrix4x4 modelToWorld, PerspectiveView head) {
+        if(!Matrix4x4.Invert(SourceToNormalized * modelToWorld * head.View,out var eyeToSource))
+            throw new ArgumentException("Invalid reference view transform.");
+        Vector3 Axis(Vector3 v)=>Vector3.Normalize(Vector3.TransformNormal(v,eyeToSource));
+        return intrinsics with { Position=eyeToSource.Translation, Right=Axis(Vector3.UnitX),
+            Down=Axis(-Vector3.UnitY), Forward=Axis(-Vector3.UnitZ) };
+    }
+    public ViewSelectionResult SelectReference(ReferenceCamera view,DynamicQuality quality,int[]? previous=null,CancellationToken token=default) {
+        quality.Validate();bool stable=previous is {Length:>0};
+        return ScreenAreaSelector.Select(model.Splats,view,quality.Budget,quality.Radius,.2,token,null,previous,
+            stable?quality.Retention:0,stable?quality.Margin:0,quality.CostPenalty);
+    }
     public GaussianModel CreateModel(int[] ids) {
         var selected=new Gaussian[ids.Length];int last=-1;
-        for(int i=0;i<ids.Length;i++) { int id=ids[i];if(id<=last||id>=Count)throw new ArgumentException("Invalid source IDs");selected[i]=model.Splats[id];last=id; }
+        for(int i=0;i<ids.Length;i++) { int id=ids[i];if(id<=last||id>=Count)throw new ArgumentException("Invalid source IDs");var g=model.Splats[id];selected[i]=new(Normalization.Point(g.Center),Normalization.Axis(g.AxisX),Normalization.Axis(g.AxisY),Normalization.Axis(g.AxisZ),g.Rgba);last=id; }
         return new(selected,SourceCount);
     }
 }

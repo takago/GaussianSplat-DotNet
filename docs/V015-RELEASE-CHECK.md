@@ -9,7 +9,10 @@ make build
 make quest-apk
 make quest-install
 make quest-push MODEL=~/Downloads/train.splat
-make quest-dynamic MODEL=train.splat CAMERA=head COUNT=50000 RADIUS=2 SCALE=0.75
+make quest-push MODEL=samples/ViewCheck/train.cameras.json
+make quest-dynamic MODEL=train.splat CAMERA=reference COUNT=50000 RADIUS=2 SCALE=0.75
+# compare explicit head approximation separately
+# make quest-dynamic MODEL=train.splat CAMERA=head COUNT=50000 RADIUS=2 SCALE=0.75
 make quest-log
 # after exiting and stopping, actual stereo candidate
 make quest-dynamic MODEL=train.splat CAMERA=stereo COUNT=50000 RADIUS=2 SCALE=0.75
@@ -32,3 +35,5 @@ bash publish.sh publish --with-apk --device-verified
 ```
 
 `prepare` executes automated regressions/builds, records HEAD and APK hash; no push. The attestation is manual, not an automated device test. Existing remote release protection, SSH/Git settings, ancestry checks and atomic push are retained. Do not publish if builds or real device regressions fail.
+
+- [ ] RC1 fix4: compare reference mode against `quest-live`, confirm the logged camera mode, use view roll ±90 without losing the camera position, and verify head fallback for a model without matching JSON.

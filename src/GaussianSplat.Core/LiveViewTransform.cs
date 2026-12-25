@@ -32,6 +32,14 @@ public static class LiveViewTransform
         return (position, rotation, scale);
     }
 
+    /// <summary>Rotate a scene around the current eye position without translating the eye in source space.</summary>
+    public static (Vector3 Position, Quaternion Rotation) RollAroundEye(Vector3 position, Quaternion rotation,
+        Vector3 eye, Vector3 forward, float degrees)
+    {
+        var delta=Quaternion.CreateFromAxisAngle(Vector3.Normalize(forward),degrees*MathF.PI/180f);
+        return (eye+Vector3.Transform(position-eye,delta),Quaternion.Normalize(delta*rotation));
+    }
+
     public static ReferenceCamera Camera(ReferenceCamera reference, Matrix4x4 worldToModel,
         Vector3 headPosition, Vector3 headRight, Vector3 headDown, Vector3 headForward)
     {

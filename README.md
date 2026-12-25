@@ -46,7 +46,9 @@ make quest-push MODEL=/path/to/model.splat
 make quest-dynamic MODEL=model.splat
 # or select from model list:
 make quest-dynamic
-# explicit approximation if native eye capture is problematic:
+# default reference: v0.1.4 Screen Area if matching camera JSON exists, otherwise head
+# experimental comparison: actual stereo and explicit head approximation
+make quest-dynamic MODEL=model.splat CAMERA=stereo
 make quest-dynamic MODEL=model.splat CAMERA=head
 ```
 

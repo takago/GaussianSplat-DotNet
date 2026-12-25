@@ -24,6 +24,7 @@ public sealed class DynamicGaussianRenderer : IDisposable
     private sealed record Result(Request Request,int[] Ids,int Eligible,GaussianModel? Model,GaussianRenderer.PreparedFrame? Frame,double SelectMs,double PrepareMs,double Keep);
     private readonly DynamicGaussianSource source;
     private readonly Shader shader;
+    private readonly ReferenceCamera? selectionReference;
     private readonly int capacity;
     private readonly bool linearize,panelPriority;
     private readonly CancellationTokenSource cancel=new();
@@ -47,10 +48,10 @@ public sealed class DynamicGaussianRenderer : IDisposable
         EmptyResults=emptyResults,HoldingPrevious=holdingPrevious,ViewErrorDegrees=viewError,
         PendingAgeMilliseconds=worker!=null&&activeRequest!=null?Stopwatch.GetElapsedTime(activeRequest.Started).TotalMilliseconds:0
     };
-    public DynamicGaussianRenderer(DynamicGaussianSource source,Shader shader,DynamicQuality quality,int capacity=0,bool linearize=true,bool panelPriority=false) {
+    public DynamicGaussianRenderer(DynamicGaussianSource source,Shader shader,DynamicQuality quality,int capacity=0,bool linearize=true,bool panelPriority=false,ReferenceCamera? selectionReference=null) {
         quality.Validate();this.capacity=capacity==0?quality.Budget:capacity;
         if(this.capacity<quality.Budget||this.capacity>DynamicQuality.MaxBudget)throw new ArgumentOutOfRangeException(nameof(capacity));
-        this.source=source;this.shader=shader;this.quality=quality;this.linearize=linearize;this.panelPriority=panelPriority;
+        this.source=source;this.shader=shader;this.quality=quality;this.linearize=linearize;this.panelPriority=panelPriority;this.selectionReference=selectionReference;
     }
     public void SetQuality(DynamicQuality next) {
         ObjectDisposedException.ThrowIf(disposed,this);next.Validate();if(next.Budget>capacity)throw new ArgumentException("Budget exceeds startup capacity; restart with higher capacity.");
@@ -70,14 +71,22 @@ public sealed class DynamicGaussianRenderer : IDisposable
         return new(x.x,x.y,x.z,0,y.x,y.y,y.z,0,z.x,z.y,z.z,0,o.x,o.y,o.z,1);
     }
     private Result Select(Request r,int[] prior) {
-        var timer=Stopwatch.StartNew();var result=source.Select(r.Transform,r.Views,r.Quality,prior,cancel.Token);var next=result.SourceIds;
+        var timer=Stopwatch.StartNew();
+        var result=selectionReference==null?source.Select(r.Transform,r.Views,r.Quality,prior,cancel.Token):
+            source.SelectReference(source.ReferenceView(selectionReference,r.Transform,r.Views[0]),r.Quality,prior,cancel.Token);
+        var next=result.SourceIds;
         int common=0,a=0,b=0;while(a<prior.Length&&b<next.Length){if(prior[a]==next[b]){common++;a++;b++;}else if(prior[a]<next[b])a++;else b++;}
         var model=next.Length>0&&!prior.AsSpan().SequenceEqual(next)?source.CreateModel(next):null;
         double ms=timer.Elapsed.TotalMilliseconds;timer.Restart();GaussianRenderer.PreparedFrame? frame=null;
         if(model!=null){frame=GaussianRenderer.PrepareFrame(model,capacity,linearize,staging,cancel.Token);staging=frame.Pixels;}
         return new(r,next,result.EligibleCount,model,frame,ms,frame==null?0:timer.Elapsed.TotalMilliseconds,prior.Length==0?1:(double)common/prior.Length);
     }
-    private static bool Changed(Request old,Matrix4x4 model,PerspectiveView[] views) {
+    private bool Changed(Request old,Matrix4x4 model,PerspectiveView[] views) {
+        if(selectionReference!=null) {
+            var a=source.ReferenceView(selectionReference,old.Transform,old.Views[0]);
+            var b=source.ReferenceView(selectionReference,model,views[0]);
+            return Vector3.DistanceSquared(a.Position,b.Position)>=.01f||Vector3.Dot(a.Forward,b.Forward)<=.9961947f||Vector3.Dot(a.Right,b.Right)<=.9961947f;
+        }
         if(old.Transform!=model||old.Views.Length!=views.Length)return true;
         for(int i=0;i<views.Length;i++) {
             var a=old.Views[i];var b=views[i];
@@ -126,7 +135,7 @@ public sealed class DynamicGaussianRenderer : IDisposable
         if(!force&&(!quality.Enabled||lastRequest!=null&&!Changed(lastRequest,model,views)))return;
         if(lastRequest!=null) {
             bool large=SelectionMotion.Between(lastRequest.Transform,lastRequest.Views,model,views).IsLarge;
-            if(!SelectionMotion.Ready(Stopwatch.GetElapsedTime(lastRequest.Started).TotalSeconds,quality.IntervalSeconds,force,quality.Enabled,large))return;
+            if(!SelectionMotion.Ready(Stopwatch.GetElapsedTime(lastRequest.Started).TotalSeconds,quality.IntervalSeconds,force,quality.Enabled,selectionReference==null&&large))return;
         }
         var request=new Request(model,(PerspectiveView[])views.Clone(),quality,version,Stopwatch.GetTimestamp());lastRequest=request;activeRequest=request;
         int[] prior=ids;worker=Task.Run(()=>Select(request,prior));

@@ -25,6 +25,7 @@ public sealed class MainActivity : Activity
         bool previewPanel=Intent?.GetBooleanExtra("preview_panel",false)??false;
         float previewRadius=Intent?.GetFloatExtra("preview_radius",3f)??3f;
         bool dynamicViewer=Intent?.GetBooleanExtra("dynamic_viewer",false)??false;
+        bool dynamicReference=Intent?.GetBooleanExtra("dynamic_reference",false)??false;
         bool dynamicStereo=Intent?.GetBooleanExtra("dynamic_stereo",true)??true;
         int? dynamicBudget=Intent?.HasExtra("max_gaussians")==true?Intent.GetIntExtra("max_gaussians",50000):null;
         float? dynamicRadius=Intent?.HasExtra("preview_radius")==true?previewRadius:null;
@@ -53,7 +54,7 @@ public sealed class MainActivity : Activity
             Copy("gaussian.hlsl.sks",assetDir);
             foreach(var name in new[]{"torus-face-on.glb","torus-pitch.glb","robot-animated.glb"}) Copy(name,demoDir);
             if(shouldStop())return;
-            if(dynamicViewer)QuestDynamicViewer.Run(assetDir,modelDir,Path.Combine(root,"dynamic-quality.json"),requested,dynamicBudget,dynamicRadius,dynamicScale,dynamicStereo,shouldStop);
+            if(dynamicViewer)QuestDynamicViewer.Run(assetDir,modelDir,Path.Combine(root,"dynamic-quality.json"),requested,dynamicBudget,dynamicRadius,dynamicScale,dynamicStereo,dynamicReference,shouldStop);
             else if(livePreview)QuestLivePreview.Run(assetDir,modelDir,requested,max,shouldStop,previewRadius,previewPanel,liveGrid,liveStable,liveUpdate,liveScale,liveDraw,liveFreezeSort,liveTight,liveFast,livePeriod,liveCost,liveProjectFast);
             else QuestViewer.Run(assetDir,demoDir,modelDir,requested,max,shouldStop,trainPreview,previewRadius,previewPanel);
         },()=>Toast.MakeText(this,"GaussianSplat: see adb logcat",ToastLength.Long)?.Show());

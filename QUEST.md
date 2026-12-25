@@ -9,6 +9,8 @@ make quest-push MODEL=~/Downloads/train.splat
 make quest-dynamic MODEL=train.splat
 # モデル選択画面から開始
 make quest-dynamic
+# 従来Screen Area（既定）以外の比較モード
+make quest-dynamic MODEL=train.splat CAMERA=stereo
 # 明示的に近似カメラを使う場合
 make quest-dynamic MODEL=train.splat CAMERA=head
 # 起動時の上書き（省略時は保存済み設定）
@@ -16,7 +18,7 @@ make quest-dynamic MODEL=train.splat COUNT=50000 RADIUS=2 SCALE=0.75
 make quest-log
 ```
 
-任意の対応SPLAT・3DGS PLYに使用可能．カメラJSONは不要．`Camera: OpenXR stereo` は左右眼取得に成功した場合，`Head approximation` は近似時．前者の描画との座標・時刻の一致は実機で要検証．Modelsで別モデル，ModeでObject/Scene，Move / rotateで移動・回転・拡縮（Objectモードでは片手・両手grabも利用可能），Qualityで品質調整・保存・読込．GPU容量を超える予算は起動時のCOUNTで指定する．解像度の変更も再起動時に反映．通常のQuest起動・終了処理とv0.1.4比較用 `quest-live` は維持．新エンジンの性能は未測定．[実機チェック](docs/V015-RELEASE-CHECK.md)を参照．
+任意の対応SPLAT・3DGS PLYに使用可能．カメラJSONは不要．Questの既定 `CAMERA=reference` は対応JSONがあればv0.1.4のScreen Area選択を使用し，なければhead近似を使用する．head/stereoは比較用．`Camera: OpenXR stereo` は左右眼取得に成功した場合，`Head approximation` は近似時．前者の描画との座標・時刻の一致は実機で要検証．Modelsで別モデル，ModeでObject/Scene，Move / rotateで移動・回転・拡縮（Objectモードでは片手・両手grabも利用可能），Qualityで品質調整・保存・読込．GPU容量を超える予算は起動時のCOUNTで指定する．解像度の変更も再起動時に反映．通常のQuest起動・終了処理とv0.1.4比較用 `quest-live` は維持．新エンジンの性能は未測定．[実機チェック](docs/V015-RELEASE-CHECK.md)を参照．
 
 
 Android ARM64 / OpenXR，StereoKit 0.3.11．.NET 10 Android workload，Android SDK，JDK，ADBが必要．既定のSDK/JDKは `~/Android/Sdk` と `~/Android/jdk`．必要に応じて `ANDROID_HOME`，`JAVA_HOME`，`DOTNET` を設定する．
@@ -28,7 +30,7 @@ make quest-push MODEL=samples/ViewCheck/train.cameras.json
 make quest-dynamic MODEL=train.splat
 ```
 
-モデルと同名の `.cameras.json` があれば，読み込み後に最初の撮影視点へ自動配置する（Sceneモード，1 m/source unit）．`Return to camera` で現在の参照視点へ戻る．Move / rotate の `Previous view` / `Next view` / `First view` で撮影位置を選択できる．選択・描画には引き続き実際のビューワのカメラを使う．JSONは必須ではなく，モデル座標に対応する場合だけ利用する．Linuxではモデルと同じディレクトリに配置する．`--flip-y` のモデルでは参照配置を行わない．
+モデルと同名の `.cameras.json` があれば，読み込み後に最初の撮影視点へ自動配置する（Sceneモード，1 m/source unit）．`Return to camera` で現在の参照視点へ戻る．Move / rotate の `Previous view` / `Next view` / `First view` で撮影位置を選択できる．既定のreference方式では現在の頭部姿勢と参照カメラの焦点距離を用いて選択する．Move / rotate の `View roll -90` / `View roll +90` は頭部位置を支点にSceneを回転し，位置を失わずに傾きを補正する．JSONは必須ではなく，モデル座標に対応する場合だけ利用する．Linuxではモデルと同じディレクトリに配置する．`--flip-y` のモデルでは参照配置を行わない．
 
 ## 通常ビューワ
 

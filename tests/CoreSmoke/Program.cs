@@ -280,3 +280,30 @@ Check(Vector3.Distance(StartPoint(referenceStart.Position+referenceStart.Right),
     Check(!SelectionMotion.Ready(.1,.5f,false,true,true)&&SelectionMotion.Ready(0,.5f,true,false,false),"dynamic urgent minimum and explicit refresh");
     Check(SelectionMotion.RetainOnEmpty(50000,50000)&&!SelectionMotion.RetainOnEmpty(50000,25000)&&!SelectionMotion.RetainOnEmpty(0,50000),"dynamic empty result continuity respects budget");
 }
+
+// RC1 fix4: legacy selection in raw source coordinates, normalized render placement,
+// and an eye-pivot roll that leaves the eye position fixed in source coordinates.
+{
+    var raw=new GaussianModel(new[]{
+        Gaussian.Create(new Vector3(5,-2,9),new Vector3(.02f),Quaternion.Identity,Vector4.One),
+        Gaussian.Create(new Vector3(5,-2,8.1f),new Vector3(.01f),Quaternion.Identity,Vector4.One),
+        Gaussian.Create(new Vector3(5,-2,10),new Vector3(.03f),Quaternion.Identity,Vector4.One),
+        Gaussian.Create(new Vector3(5,-2,7),new Vector3(.01f),Quaternion.Identity,Vector4.One)});
+    var src=DynamicGaussianSource.FromModel(raw,.8f);
+    var placement=LiveViewTransform.AlignNormalized(referenceStart,src.Normalization,referenceHead,referenceHeadRotation);
+    var world=Matrix4x4.CreateScale(placement.Scale)*Matrix4x4.CreateFromQuaternion(placement.Rotation)*Matrix4x4.CreateTranslation(placement.Position);
+    var eyeWorld=Matrix4x4.CreateFromQuaternion(referenceHeadRotation)*Matrix4x4.CreateTranslation(referenceHead);
+    Matrix4x4.Invert(eyeWorld,out var eyeView);
+    var eye=PerspectiveView.Symmetric(eyeView,100,1000,1000);
+    var camera=src.ReferenceView(referenceStart,world,eye);
+    Check(Vector3.Distance(camera.Position,referenceStart.Position)<1e-4f&&Vector3.Distance(camera.Forward,referenceStart.Forward)<1e-4f&&Vector3.Distance(camera.Right,referenceStart.Right)<1e-4f,"reference selector recovers original pose");
+    var quality=new DynamicQuality(Budget:3,CostPenalty:1);
+    var expected=ScreenAreaSelector.Select(raw.Splats,referenceStart,3,2,.2,costPenalty:1);
+    Check(expected.SourceIds.SequenceEqual(src.SelectReference(camera,quality).SourceIds)&&!expected.SourceIds.Contains(1),"reference selector matches legacy depth and ranking");
+    var newPose=LiveViewTransform.RollAroundEye(placement.Position,placement.Rotation,referenceHead,Vector3.Transform(-Vector3.UnitZ,referenceHeadRotation),90);
+    var rolled=Matrix4x4.CreateScale(placement.Scale)*Matrix4x4.CreateFromQuaternion(newPose.Rotation)*Matrix4x4.CreateTranslation(newPose.Position);
+    var rolledCamera=src.ReferenceView(referenceStart,rolled,eye);
+    Check(Vector3.Distance(rolledCamera.Position,camera.Position)<1e-4f&&Vector3.Distance(rolledCamera.Forward,camera.Forward)<1e-4f&&Math.Abs(Vector3.Dot(rolledCamera.Right,camera.Right))<1e-4f,"scene roll preserves eye position and forward");
+    var projectionExpected=ProjectedAreaSelector.Select(src.Normalization.Apply(raw).Splats,world,[eye],quality);
+    Check(src.Select(world,[eye],quality).SourceIds.SequenceEqual(projectionExpected.SourceIds),"raw source projection matches fitted source projection");
+}

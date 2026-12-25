@@ -90,7 +90,7 @@ case "${1:-}" in
      --ef live_scale "$scale" --ez live_draw "$draw" --ez live_freeze_sort "$freeze" --ez live_tight "$tight" --ez live_fast "$fast" --ef live_period "$period" --ef live_cost "$cost" --ez live_project_fast "$projectfast"
    ;;
  dynamic-start)
-   model=${2:-}; count=${3:-}; radius=${4:-}; scale=${5:-}; camera=${6:-stereo}
+   model=${2:-}; count=${3:-}; radius=${4:-}; scale=${5:-}; camera=${6:-reference}
    # Model names passed via adb shell are deliberately restricted; arbitrary names
    # can be selected in the in-headset model list instead.
    if [[ -n "$model" ]]; then
@@ -99,8 +99,10 @@ case "${1:-}" in
    [[ -z "$count" || ( "$count" =~ ^[0-9]{1,6}$ && $((10#$count)) -ge 1000 && $((10#$count)) -le 300000 ) ]] || { echo 'Budget must be 1000..300000.' >&2; exit 2; }
    case "$radius" in ''|1|1.0|1.25|1.5|1.75|2|2.0|2.25|2.5|2.75|3|3.0) ;; *) exit 2;; esac
    case "$scale" in ''|0.5|0.50|0.6|0.60|0.65|0.7|0.70|0.75|0.8|0.80|0.85|0.9|0.90|0.95|1|1.0|1.00) ;; *) exit 2;; esac
-   case "$camera" in stereo) stereo=true;; head) stereo=false;; *) exit 2;; esac
+   reference=false
+   case "$camera" in reference) stereo=false; reference=true;; stereo) stereo=true;; head) stereo=false;; *) exit 2;; esac
    extra=(--ez dynamic_viewer true --ez dynamic_stereo "$stereo")
+   if [[ "$reference" == true ]]; then extra+=(--ez dynamic_reference true); fi
    [[ -z "$model" ]] || extra+=(--es model "$model")
    [[ -z "$count" ]] || extra+=(--ei max_gaussians "$((10#$count))")
    [[ -z "$radius" ]] || extra+=(--ef preview_radius "$radius")
@@ -118,5 +120,5 @@ case "${1:-}" in
    ;;
  log) "$ADB" logcat -s GaussianSplat-XR GaussianSplatViewer StereoKit SK AndroidRuntime DEBUG ;;
  stop) "$ADB" shell am force-stop "$pkg" ;;
- *) echo 'quest.sh build|install|start|preview-start COUNT RADIUS PANEL|perf-start PROFILE [PANEL]|live-start COUNT RADIUS PANEL GRID STABLE UPDATE [SCALE DRAW FREEZE_SORT TIGHT FAST PERIOD COST PROJECT_FAST]|dynamic-start [MODEL COUNT RADIUS SCALE stereo|head]|push MODEL|log|stop'; exit 2;;
+ *) echo 'quest.sh build|install|start|preview-start COUNT RADIUS PANEL|perf-start PROFILE [PANEL]|live-start COUNT RADIUS PANEL GRID STABLE UPDATE [SCALE DRAW FREEZE_SORT TIGHT FAST PERIOD COST PROJECT_FAST]|dynamic-start [MODEL COUNT RADIUS SCALE reference|stereo|head]|push MODEL|log|stop'; exit 2;;
 esac

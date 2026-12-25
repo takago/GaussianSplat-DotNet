@@ -4,9 +4,9 @@ Base: 9ee25be87b91946ab14a24bb18e0393aa6c51213 (v0.1.4). The ordinary Linux/Ques
 
 ## Architecture and API
 
-`DynamicGaussianSource` owns a full compact eligible CPU array (SPLAT/PLY, rejects input count > 2,097,152 rather than silently sampling). Normalization is computed once; IDs index that immutable normalized source and are not the original record IDs of the legacy offline CLI. PLY low-alpha filtering is unchanged. `PerspectiveView` carries world-to-eye matrix, frustum tangents, viewport and clipping distances. `ProjectedAreaSelector` computes the quotient Jacobian of each axis using model-to-world * view * projection, in pixel space, then covariance area, overlap, eigenvalue guard (20% of short edge), retention and cost penalty. Stereo uses max per-eye score and mean normalized quad area penalty. No spatial grid or per-eye GPU copies. Existing shader and sort remain unchanged.
+`DynamicGaussianSource` owns a full compact eligible CPU array (SPLAT/PLY, rejects input count > 2,097,152 rather than silently sampling). Normalization is computed once; IDs index that immutable original-coordinate source; selected render subsets receive the fixed normalization and are not the original record IDs of the legacy offline CLI. PLY low-alpha filtering is unchanged. `PerspectiveView` carries world-to-eye matrix, frustum tangents, viewport and clipping distances. `ProjectedAreaSelector` computes the quotient Jacobian of each axis using model-to-world * view * projection, in pixel space, then covariance area, overlap, eigenvalue guard (20% of short edge), retention and cost penalty. Stereo uses max per-eye score and mean normalized quad area penalty. No spatial grid or per-eye GPU copies. Existing shader and sort remain unchanged.
 
-`DynamicGaussianRenderer` owns one selection/staging worker, updates GPU only on the host frame thread and waits for outstanding work before teardown. Quality and dimension changes invalidate stale results; model/head motion is sampled on the selection interval (5 cm / 2.5 degrees, or model matrix change). While moving, a previous snapshot may be drawn until a new result arrives. Empty IDs suppress drawing; next nonempty request replaces frame. Fixed mode freezes selection except explicit setting changes. The host must not mutate the source or issue calls concurrently. `Draw()` uses the transform supplied in the last `Update`.
+`DynamicGaussianRenderer` owns one selection/staging worker, updates GPU only on the host frame thread and waits for outstanding work before teardown. Quality and dimension changes invalidate stale results; model/head motion is sampled on the selection interval (5 cm / 2.5 degrees, or model matrix change). While moving, a previous snapshot may be drawn until a new result arrives. Empty results keep the last valid frame within the current budget (fix3). Fixed mode freezes selection except explicit setting changes. The host must not mutate the source or issue calls concurrently. `Draw()` uses the transform supplied in the last `Update`.
 
 ```csharp
 // CPU-only; can load off-thread before constructing the renderer.
@@ -49,3 +49,24 @@ change. Log `eligible`, `empty_results`, `holding_previous`, `pending_age_ms`, a
 and stereo modes; if the scene is still blank with N>0 and low view error, investigate
 projection/culling mismatch rather than assuming selection latency. Actual frame
 continuity, build and device performance remain to be verified.
+
+### RC1 fix4: restore the legacy selection option
+
+Quest user comparison: `quest-live` was responsive but tilted 90 degrees; both
+new `head` and `stereo` modes exhibited black areas and long delays. This is a
+reported observation, not a measured benchmark or a confirmed root cause.
+Default Quest `quest-dynamic` to `CAMERA=reference` (matching sidecar required
+for the legacy selector; otherwise fall back to head). `head` and `stereo`
+remain explicit experimental comparison modes. The Linux default is unchanged.
+The CPU source now retains original coordinates, and only selected geometry is
+normalized for drawing; projected mode composes the same normalization into
+its projection matrix. Legacy selection maps the current head pose through the
+inverse complete source-to-world transform, uses the first captured camera's
+intrinsics and the original 0.2..200 source-unit depth range, and calls the
+unchanged ScreenAreaSelector. Restore 0.1 source-unit / 5-degree thresholds and
+normal selection interval; initial selection has no temporal margin/retention.
+The generic renderer still differs from quest-live in GPU/model placement, UI,
+source ID compaction, initial async loading and settings, so performance parity
+is not assumed. Scene roll +/-90 rotates about the current eye, preserving the
+source eye position and forward axis. No changes to quest-live, shaders, XR
+lifecycle or offline parity selector. Build and device verification required.

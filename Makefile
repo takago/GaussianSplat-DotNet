@@ -52,7 +52,7 @@ release-check: test view-select-test dev7-test
 
 .PHONY: quest-dynamic dynamic-test
 quest-dynamic:
-	./tools/quest.sh dynamic-start "$(notdir $(MODEL))" "$(COUNT)" "$(RADIUS)" "$(SCALE)" "$(or $(CAMERA),stereo)"
+	./tools/quest.sh dynamic-start "$(notdir $(MODEL))" "$(COUNT)" "$(RADIUS)" "$(SCALE)" "$(or $(CAMERA),reference)"
 
 dynamic-test:
 	python3 tools/check-dynamic-launch.py
