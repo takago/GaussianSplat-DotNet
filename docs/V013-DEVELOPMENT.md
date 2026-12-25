@@ -4,9 +4,9 @@ Base: v0.1.0. Three local commits; no tag, push or release. Do not use the old v
 
 ## Scope
 - Shared normalization and quality application; extracted Quest loading and legacy camera data. Existing defaults retained.
-- Prefix selection is an experiment, not a guaranteed importance sort. It may select fewer than the budget due to existing alpha rejection. GLB selection is unchanged.
+- Prefix selection is an experiment, not a guaranteed importance sort. Importance selects the largest alpha times absolute covariance-axis determinant using a bounded heap; not a view-dependent quality metric. It may select fewer than the budget due to existing alpha rejection. GLB selection is unchanged.
 - Original 3DGS camera JSON, static PLY/SPLAT reference capture in source coordinates (no fit), Quest sidecar `model.cameras.json`. Quest retains the HMD projection and 300k cap.
-- Experimental CPU visibility filter only in explicit desktop reference capture; full sort still performed, reduced index submission may help. Interactive and stereo culling deferred until per-eye matrices and performance can be verified.
+- Experimental CPU visibility filter only in explicit desktop reference capture; culling precedes subset sort, reduced sorting and index submission may help. Interactive and stereo culling deferred until per-eye matrices and performance can be verified.
 - Static upload staging array no longer retained after initial upload; GPU vertex/index/texture formats unchanged. No GPU memory reduction claimed.
 - AndroidXrProcess and MainActivity unchanged. Existing make targets and app ID retained.
 
@@ -36,5 +36,24 @@ Start at 50k; advance to 300k, then 1M only if memory and rendering remain stabl
 
 For Quest copy `train.splat` and optionally `train.cameras.json` using `make quest-push MODEL=...`; sidecar overrides fallback. Use existing reference controls in Scene mode. Model and camera must use same coordinate convention.
 
+## Automated reference comparison
+
+After building, first validate screenshot orientation and the culling path with the small generated fixture:
+
+```sh
+python3 tools/reference-matrix.py --fixture /tmp/gs-orientation
+python3 tools/reference-matrix.py /tmp/gs-orientation/orientation.splat --cameras /tmp/gs-orientation/orientation.cameras.json --counts 4
+```
+
+Verify red at top-left, green at bottom-right, no blue, white at right edge. A capture is not a GPU timing test. Then:
+
+```sh
+python3 tools/reference-matrix.py /path/to/train.splat --cameras samples/ViewCheck/train.cameras.json --counts 50000 300000
+# Only after small tests pass and memory is sufficient:
+python3 tools/reference-matrix.py /path/to/train.splat --cameras samples/ViewCheck/train.cameras.json --counts 50000 300000 --full
+```
+
+The tool retains PPM images, logs, model/camera SHA-256, and a CSV of counts, timing, MAE/PSNR and exact paired cull differences. The default reference is the largest requested cap, not necessarily the full model. No claim of equivalence to upstream is made: compare upstream screenshots separately under the same camera and color settings. `--raw-colors` is available for diagnosing color-space differences. Check paired culling differences and images before enabling in any interactive path. If culling has no benefit, keep it off.
+
 ## Deferred
-True importance selection, per-eye frustum union, spatial partition, view-dependent LOD, GPU storage/instancing changes, SH, Vulkan. Evaluate after baseline evidence. No 1M Quest claim. Do not publish until Linux and Quest regressions pass.
+Per-eye frustum union, spatial partition, view-dependent LOD, GPU storage/instancing changes, SH, Vulkan. Evaluate after baseline evidence. No 1M Quest claim. Do not publish until Linux and Quest regressions pass.

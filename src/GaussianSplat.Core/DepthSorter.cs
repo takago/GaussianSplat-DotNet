@@ -48,16 +48,33 @@ public sealed class DepthSorter
     }
     private ReadOnlySpan<int> SortKeys(){
         int i;for(i=0;i<count;i++) { keys[i]=Key(depth[i]); order[i]=i; }
+        return SortPrepared(count);
+    }
+    // Only selected indices are sorted. Caller supplies unique indices in source order
+    // for the same stable tie ordering as a full sort.
+    public ReadOnlySpan<int> SortSubset(Vector3 direction,ReadOnlySpan<int> selected) {
+        if(selected.Length>count)throw new ArgumentException("Subset exceeds sorter count.");
+        int prev=-1;
+        for(int i=0;i<selected.Length;i++) {
+            int index=selected[i];
+            if(index<=prev||index>=count)throw new ArgumentException("Subset must contain increasing source indices.");
+            prev=index;order[i]=index;
+            keys[index]=Key(-(xs[index]*direction.X+ys[index]*direction.Y+zs[index]*direction.Z));
+        }
+        return SortPrepared(selected.Length);
+    }
+    private ReadOnlySpan<int> SortPrepared(int length) {
+        int i;
         int[] src=order,dst=scratch;
         for(int shift=0;shift<32;shift+=8) {
             Array.Clear(buckets);
-            for(i=0;i<count;i++) buckets[(int)((keys[src[i]]>>shift)&255)]++;
+            for(i=0;i<length;i++) buckets[(int)((keys[src[i]]>>shift)&255)]++;
             int sum=0;
             for(i=0;i<256;i++) { int n=buckets[i]; buckets[i]=sum; sum+=n; }
-            for(i=0;i<count;i++) { int index=src[i]; dst[buckets[(int)((keys[index]>>shift)&255)]++]=index; }
+            for(i=0;i<length;i++) { int index=src[i]; dst[buckets[(int)((keys[index]>>shift)&255)]++]=index; }
             (src,dst)=(dst,src);
         }
-        return order.AsSpan(0,count);
+        return order.AsSpan(0,length);
     }
     public static void FillIndices(ReadOnlySpan<int> order,Span<uint> indices) {
         if(indices.Length!=order.Length*6) throw new ArgumentException("Invalid index buffer length.");

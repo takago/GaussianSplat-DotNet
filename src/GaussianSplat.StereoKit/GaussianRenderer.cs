@@ -206,17 +206,17 @@ public sealed class GaussianRenderer
             if(!Matrix4x4.Invert(camera.CameraToWorld,out var view))throw new InvalidOperationException("Invalid camera matrix.");
             var vp=view*camera.Projection();
             var start=Stopwatch.GetTimestamp();
-            var order=sorter.Sort(camera.Forward);
-            LastSortMilliseconds=Stopwatch.GetElapsedTime(start).TotalMilliseconds;CompletedSorts++;
-            start=Stopwatch.GetTimestamp();
             var visible=new List<int>(Math.Min(Count,65536));
-            foreach(int i in order)if(ReferenceVisibility.MayBeVisible(model.Splats[i],vp,quality,camera.Width,camera.Height))visible.Add(i);
+            for(int i=0;i<Count;i++)if(ReferenceVisibility.MayBeVisible(model.Splats[i],vp,quality,camera.Width,camera.Height))visible.Add(i);
+            LastCullMilliseconds=Stopwatch.GetElapsedTime(start).TotalMilliseconds;
             LastReferenceDrawCount=visible.Count;
             // Avoid submitting an empty index buffer to StereoKit; known no-draw issue on some drivers.
             if(visible.Count==0)throw new InvalidOperationException("No visible Gaussians; use unculled reference capture to inspect this view.");
             var subset=new uint[checked(visible.Count*6)];
-            DepthSorter.FillIndices(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(visible),subset);
-            LastCullMilliseconds=Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            start=Stopwatch.GetTimestamp();
+            var order=sorter.SortSubset(camera.Forward,System.Runtime.InteropServices.CollectionsMarshal.AsSpan(visible));
+            DepthSorter.FillIndices(order,subset);
+            LastSortMilliseconds=Stopwatch.GetElapsedTime(start).TotalMilliseconds;CompletedSorts++;
             start=Stopwatch.GetTimestamp();mesh.SetInds(subset);
             LastUploadMilliseconds=Stopwatch.GetElapsedTime(start).TotalMilliseconds;IndexUploads++;
         }

@@ -9,7 +9,7 @@ try {
     string? sweepPath=null; double warmup=2,measure=4; int width=1280,height=800,msaa=0; float radius=3f,alphaCutoff=1f/255f; bool tightBounds=false,noDraw=false;
     float variance=-1,fitTrim=0,maxSigmaPx=0,minOpacity=0,splatScale=1; bool controls=false; GaussianSampling sampling=GaussianSampling.Uniform;
     for(int i=0;i<args.Length;i++) switch(args[i]) {
-        case "--help": Console.WriteLine("Viewer [model.glb|model.gltf|model.ply|model.splat] [--clip N] [--static] [--once] [--rate X] [--inspect] [--max N] [--size meters] [--flip-y] [--xr] [--spin] [--raw-colors] [--sync-sort] [--sweep CSV] [--warmup SEC] [--measure SEC] [--width PX] [--height PX] [--radius 1..3] [--variance 0..4] [--max-sigma-px PX] [--min-opacity 0..1] [--splat-scale X] [--fit-trim 0..0.24] [--sampling uniform|opacity|prefix] [--controls] [--alpha-cutoff X] [--tight-bounds] [--no-draw (sweep only)] [--msaa 1|2|4|8 (XR only)] [--cameras FILE --camera-index N --capture FILE.ppm [--cpu-cull]]"); return 0;
+        case "--help": Console.WriteLine("Viewer [model.glb|model.gltf|model.ply|model.splat] [--clip N] [--static] [--once] [--rate X] [--inspect] [--max N] [--size meters] [--flip-y] [--xr] [--spin] [--raw-colors] [--sync-sort] [--sweep CSV] [--warmup SEC] [--measure SEC] [--width PX] [--height PX] [--radius 1..3] [--variance 0..4] [--max-sigma-px PX] [--min-opacity 0..1] [--splat-scale X] [--fit-trim 0..0.24] [--sampling uniform|opacity|prefix|importance] [--controls] [--alpha-cutoff X] [--tight-bounds] [--no-draw (sweep only)] [--msaa 1|2|4|8 (XR only)] [--cameras FILE --camera-index N --capture FILE.ppm [--cpu-cull]]"); return 0;
         case "--cameras":camerasPath=args[++i];break;
         case "--camera-index":cameraIndex=int.Parse(args[++i],CultureInfo.InvariantCulture);break;
         case "--capture":capturePath=args[++i];break;
@@ -24,7 +24,7 @@ try {
         case "--min-opacity":minOpacity=float.Parse(args[++i],CultureInfo.InvariantCulture);break;
         case "--splat-scale":splatScale=float.Parse(args[++i],CultureInfo.InvariantCulture);break;
         case "--fit-trim":fitTrim=float.Parse(args[++i],CultureInfo.InvariantCulture);break;
-        case "--sampling":sampling=args[++i] switch { "uniform"=>GaussianSampling.Uniform,"opacity"=>GaussianSampling.Opacity,"prefix"=>GaussianSampling.Prefix,_=>throw new ArgumentException("Unknown sampling method")};break;
+        case "--sampling":sampling=args[++i] switch { "uniform"=>GaussianSampling.Uniform,"opacity"=>GaussianSampling.Opacity,"prefix"=>GaussianSampling.Prefix,"importance"=>GaussianSampling.Importance,_=>throw new ArgumentException("Unknown sampling method")};break;
         case "--controls":controls=true;break;
         case "--radius":radius=float.Parse(args[++i],CultureInfo.InvariantCulture);break;
         case "--alpha-cutoff":alphaCutoff=float.Parse(args[++i],CultureInfo.InvariantCulture);break;
@@ -70,7 +70,7 @@ try {
     if(external){
         var lengths=model.Splats.Select(g=>Math.Max(g.AxisX.Length(),Math.Max(g.AxisY.Length(),g.AxisZ.Length()))).ToArray();Array.Sort(lengths);
         float Q(double p)=>lengths[(int)((lengths.Length-1)*p)];
-        Console.WriteLine(FormattableString.Invariant($"Sampling={sampling}; fit trim={fitTrim}; fitted max-axis sigma (m): p50={Q(.5):G5} p95={Q(.95):G5} p99={Q(.99):G5} max={lengths[^1]:G5}"));
+        Console.WriteLine(FormattableString.Invariant($"Sampling={sampling}; fit trim={fitTrim}; model-space max-axis sigma: p50={Q(.5):G5} p95={Q(.95):G5} p99={Q(.99):G5} max={lengths[^1]:G5}"));
     }
     if(inspect)return 0;
     if(!SK.Initialize(new SKSettings{appName="GaussianSplat Viewer",assetsFolder=Path.Combine(AppContext.BaseDirectory,"Assets"),mode=xr?AppMode.XR:AppMode.Simulator,flatscreenWidth=width,flatscreenHeight=height,renderMultisample=msaa}))return 2;

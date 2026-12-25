@@ -1,18 +1,20 @@
 namespace GaussianSplat.Core;
 
-public enum GaussianSampling { Uniform, Opacity, Prefix }
+public enum GaussianSampling { Uniform, Opacity, Prefix, Importance }
 
-// Weighted sampling without replacement; bounded memory. No geometry-based preference
-// for giant splats. Deterministic per source index, output in source order.
+// Bounded selection: weighted random opacity or highest alpha * volume.
+// Output in source order; neither mode is a view-dependent LOD.
 internal sealed class GaussianSelection
 {
     private readonly int limit;
+    private readonly GaussianSampling mode;
     private readonly List<Gaussian> values;
-    private readonly PriorityQueue<(int Index, Gaussian Value),double>? heap;
+    private readonly PriorityQueue<(int Index, Gaussian Value),(double Score,int Tie)>? heap;
     public GaussianSelection(int limit,GaussianSampling mode,bool limited) {
-        this.limit=limit;
-        values=new List<Gaussian>(mode==GaussianSampling.Opacity&&limited?0:limit);
-        if(mode==GaussianSampling.Opacity&&limited)heap=new();
+        this.limit=limit; this.mode=mode;
+        bool ranked=limited && (mode is GaussianSampling.Opacity or GaussianSampling.Importance);
+        values=new List<Gaussian>(ranked?0:limit);
+        if(ranked)heap=new();
     }
     public void Add(int index,Gaussian g) {
         if(heap==null){values.Add(g);return;}
@@ -20,9 +22,19 @@ internal sealed class GaussianSelection
         uint h=unchecked((uint)index+0x9e3779b9u);
         unchecked {h=(h^(h>>16))*0x85ebca6bu;h=(h^(h>>13))*0xc2b2ae35u;h^=h>>16;}
         double u=(h+.5)/4294967296.0;
-        double priority=Math.Log(u)/Math.Max(g.Rgba.W,.01f); // negative, closer to zero wins
+        double score=mode==GaussianSampling.Importance
+            ? Importance(g) : Math.Log(u)/Math.Max(g.Rgba.W,.01f);
+        var priority=(score,-index); // larger wins; earlier source index breaks ties
         if(heap.Count<limit)heap.Enqueue((index,g),priority);
-        else if(heap.TryPeek(out _,out double worst)&&priority>worst){heap.Dequeue();heap.Enqueue((index,g),priority);}
+        else if(heap.TryPeek(out _,out var worst)&&priority.CompareTo(worst)>0){heap.Dequeue();heap.Enqueue((index,g),priority);}
+    }
+    private static double Importance(Gaussian g) {
+        // Absolute determinant of A = R diag(sigma); double avoids float overflow.
+        var a=g.AxisX;var b=g.AxisY;var c=g.AxisZ;
+        double volume=Math.Abs((double)a.X*((double)b.Y*c.Z-(double)b.Z*c.Y)
+            +(double)a.Y*((double)b.Z*c.X-(double)b.X*c.Z)
+            +(double)a.Z*((double)b.X*c.Y-(double)b.Y*c.X));
+        return g.Rgba.W*volume;
     }
     public Gaussian[] Finish()=>heap==null?values.ToArray():heap.UnorderedItems.Select(x=>x.Element).OrderBy(x=>x.Index).Select(x=>x.Value).ToArray();
 }

@@ -83,7 +83,7 @@ internal static class QuestViewer
                 var source=Quat.LookAt(new Vec3(0,0,0),c.F,c.U);
                 pose.orientation=(h.orientation*source.Inverse).Normalized;
                 pose.position=h.position-pose.orientation*((c.P-fitCenter)*(sceneExtent/fitSpan));
-                Report($"Camera reference camera {trainView}: span {fitSpan:F3}, extent {sceneExtent:F3}");
+                Report($"Reference camera {trainView}: span {fitSpan:F3}, extent {sceneExtent:F3}");
             }
             void Refresh() {
                 files=Directory.EnumerateFiles(demoDir).Concat(Directory.EnumerateFiles(modelDir)).Where(QuestModelLoader.Supported).OrderBy(x=>x,StringComparer.OrdinalIgnoreCase).ToArray();
@@ -174,7 +174,7 @@ internal static class QuestViewer
                         if(UI.Button($"{i+1}: {label}")&&loading==null)StartLoad(files[i]);
                     }
                     if(UI.Button($"Load limit: {cap:N0} (cycle)"))cap=cap<50000?50000:cap<100000?100000:cap<300000?300000:25000;
-                    if(UI.Button($"Sampling: {sampling}"))sampling=sampling switch { GaussianSampling.Uniform=>GaussianSampling.Opacity, GaussianSampling.Opacity=>GaussianSampling.Prefix, _=>GaussianSampling.Uniform };
+                    if(UI.Button($"Sampling: {sampling}"))sampling=sampling switch { GaussianSampling.Uniform=>GaussianSampling.Opacity, GaussianSampling.Opacity=>GaussianSampling.Prefix, GaussianSampling.Prefix=>GaussianSampling.Importance, _=>GaussianSampling.Uniform };
                     if(active!=null&&UI.Button($"Reload {cap:N0}"))StartLoad(active);
                     if(active!=null)UI.Label($"Loaded: {loadedCap:N0} / {loadedSampling}");
                     UI.WindowEnd();

@@ -119,3 +119,25 @@ Check(ReferenceVisibility.MayBeVisible(At(0,2),visibilityVp,visibilityQuality,64
 Check(!ReferenceVisibility.MayBeVisible(At(20,2),visibilityVp,visibilityQuality,640,480),"far offscreen splat rejected");
 Check(ReferenceVisibility.MayBeVisible(At(1.3f,2,.2f),visibilityVp,visibilityQuality,640,480),"ellipse overlaps screen despite center outside");
 Check(ReferenceVisibility.MayBeVisible(At(0,0),visibilityVp,visibilityQuality,640,480),"near-plane ambiguous splat retained");
+
+// Importance uses alpha * volume and deterministic source-order ties.
+using var importanceFixture=new MemoryStream();
+using(var bw=new BinaryWriter(importanceFixture,Encoding.ASCII,true)) {
+    for(int i=0;i<4;i++) {
+        float sigma=i==1||i==2?2f:1f;
+        foreach(float f in new float[]{i,0,0,sigma,sigma,sigma})bw.Write(f);
+        bw.Write(new byte[]{100,100,100,(byte)(i==3?255:128),255,128,128,128});
+    }
+}
+importanceFixture.Position=0;
+var imp=GaussianLoader.ReadSplat(importanceFixture,1,GaussianSampling.Importance);
+Check(imp.Splats.Length==1&&imp.Splats[0].Center.X==1,"importance volume and stable tie");
+importanceFixture.Position=0;
+Check(GaussianLoader.ReadSplat(importanceFixture,4,GaussianSampling.Importance).Splats.Length==4,"importance full budget preserves input");
+var subSorter=new DepthSorter(random.Splats);
+int[] chosen=Enumerable.Range(0,random.Splats.Length).Where(i=>i%3==0).ToArray();
+var chosenSet=chosen.ToHashSet();
+var expectedSubset=subSorter.Sort(dir).ToArray().Where(chosenSet.Contains).ToArray();
+Check(subSorter.SortSubset(dir,chosen).SequenceEqual(expectedSubset),"subset order matches full sort filtered");
+Check(subSorter.SortSubset(dir,Array.Empty<int>()).Length==0,"empty subset sort");
+Check(subSorter.Sort(dir).Length==random.Splats.Length,"full sort after subset");
