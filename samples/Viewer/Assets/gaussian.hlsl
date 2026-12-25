@@ -1,5 +1,5 @@
 #include "stereokit.hlsli"
-//--name = GSplat/Anisotropic
+//--name = GaussianSplat/Anisotropic
 //--splat_data = white
 //--node_palette = white
 //--splat_radius = 3.0

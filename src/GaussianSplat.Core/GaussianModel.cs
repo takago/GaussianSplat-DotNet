@@ -1,5 +1,5 @@
 using System.Numerics;
-namespace GSplat.Core;
+namespace GaussianSplat.Core;
 
 // Axis vectors are the columns of R * diag(sigma). Covariance = A*A^T.
 public readonly record struct Gaussian(Vector3 Center, Vector3 AxisX, Vector3 AxisY, Vector3 AxisZ, Vector4 Rgba)

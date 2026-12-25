@@ -1,6 +1,6 @@
 using System.Diagnostics;
 using System.Numerics;
-using GSplat.Core;
+using GaussianSplat.Core;
 foreach(int n in new[]{50_000,100_000,300_000,1_000_000}) {
     var model=GaussianModel.Demo(n); var sorter=new DepthSorter(model.Splats); var inds=new uint[n*6];
     var keys=new float[n]; var order=new int[n];

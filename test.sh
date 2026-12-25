@@ -4,7 +4,7 @@ root=$(cd -- "$(dirname -- "$0")" && pwd)
 cd "$root"
 case ${1:-help} in
   help|-h|--help) cat <<'EOF'
-GSplat-DotNet dev3 test pack (Linux)
+GaussianSplat-DotNet dev3 test pack (Linux)
   ./test.sh prepare          environment + GLB validation + build + inspect
   ./test.sh static           static GLB, rotating for visual inspection
   ./test.sh animated         GLB TRS animation
@@ -32,7 +32,7 @@ log=$(mktemp "test-logs/$(date +%Y%m%d-%H%M%S)-${mode//[^a-zA-Z0-9_-]/_}-XXXXXX.
 # A foreground pipeline preserves the test command exit status and waits for tee.
 run_test() {
   set -euo pipefail
-  echo "=== GSplat dev3-test4 / $mode / $(date -Is) ==="
+  echo "=== GaussianSplat dev3-test4 / $mode / $(date -Is) ==="
   DOTNET=${DOTNET:-dotnet}
   if ! command -v "$DOTNET" >/dev/null 2>&1; then DOTNET="$HOME/.dotnet/dotnet"; fi
   if [[ "$mode" == prepare ]]; then

@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using System.Numerics;
 using System.Text.Json;
-namespace GSplat.Core;
+namespace GaussianSplat.Core;
 
 /// <summary>Uncompressed KHR_gaussian_splatting ellipse loader. No network access or third-party dependencies.</summary>
 public static class GltfLoader {

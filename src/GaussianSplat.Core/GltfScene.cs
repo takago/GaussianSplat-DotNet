@@ -1,5 +1,5 @@
 using System.Numerics;
-namespace GSplat.Core;
+namespace GaussianSplat.Core;
 
 public sealed record GltfNode(string Name, int Parent, Vector3 Translation, Quaternion Rotation, Vector3 Scale, Matrix4x4? Matrix);
 public sealed record GltfTrack(int Node, string Path, string Interpolation, float[] Times, Vector4[] Values) {

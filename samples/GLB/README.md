@@ -1,6 +1,6 @@
 # Gaussian splat GLB samples
 
-Procedurally generated test assets for GSplat-DotNet. glTF 2.0 binary, uncompressed KHR_gaussian_splatting, SH degree 0, linear Rec.709, POINTS primitives with COLOR_0 fallback. No private extensions.
+Procedurally generated test assets for GaussianSplat-DotNet. glTF 2.0 binary, uncompressed KHR_gaussian_splatting, SH degree 0, linear Rec.709, POINTS primitives with COLOR_0 fallback. No private extensions.
 
 - torus-static.glb: 5,000 splats.
 - torus-animated.glb: 5,000 splats; 4 s rotation, translation and uniform scale clip.

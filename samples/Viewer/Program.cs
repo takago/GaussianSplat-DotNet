@@ -1,5 +1,5 @@
-using GSplat.Core;
-using GSplat.StereoKit;
+using GaussianSplat.Core;
+using GaussianSplat.StereoKit;
 using StereoKit;
 using System.Globalization;
 using System.Diagnostics;
@@ -61,7 +61,7 @@ try {
         Console.WriteLine(FormattableString.Invariant($"Sampling={sampling}; fit trim={fitTrim}; fitted max-axis sigma (m): p50={Q(.5):G5} p95={Q(.95):G5} p99={Q(.99):G5} max={lengths[^1]:G5}"));
     }
     if(inspect)return 0;
-    if(!SK.Initialize(new SKSettings{appName="GSplat Viewer",assetsFolder=Path.Combine(AppContext.BaseDirectory,"Assets"),mode=xr?AppMode.XR:AppMode.Simulator,flatscreenWidth=width,flatscreenHeight=height,renderMultisample=msaa}))return 2;
+    if(!SK.Initialize(new SKSettings{appName="GaussianSplat Viewer",assetsFolder=Path.Combine(AppContext.BaseDirectory,"Assets"),mode=xr?AppMode.XR:AppMode.Simulator,flatscreenWidth=width,flatscreenHeight=height,renderMultisample=msaa}))return 2;
     GaussianRenderer? render=null;
     try {
         var shader=Shader.FromFile("gaussian.hlsl.sks")??Shader.FromFile("gaussian.sks");if(shader==null)throw new InvalidOperationException("Gaussian shader not found. Run make build.");
@@ -86,7 +86,7 @@ try {
             double now=watch.Elapsed.TotalSeconds;
             if(animated){double time=now*rate;if(once)time=Math.Min(time,scene!.Clips[clipIndex].Duration);if(time!=prev){player!.Evaluate(clipIndex,time,!once);render.SetPose(player);prev=time;}}
             if(spin)yaw+=Time.Stepf*20;
-            UI.HandleBegin("GSplat model",ref pose,render.Bounds);UI.HandleEnd();
+            UI.HandleBegin("GaussianSplat model",ref pose,render.Bounds);UI.HandleEnd();
             if(controls){
                 var old=(radius,variance,maxSigmaPx,minOpacity,splatScale,alphaCutoff);
                 UI.WindowBegin("Gaussian quality",ref panel,new Vec2(.30f,0));

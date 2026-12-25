@@ -1,14 +1,14 @@
-using GSplat.Core;
-using GSplat.StereoKit;
+using GaussianSplat.Core;
+using GaussianSplat.StereoKit;
 using StereoKit;
 using System.Diagnostics;
 
-namespace GSplat.Quest;
+namespace GaussianSplat.Quest;
 
 internal static class QuestViewer
 {
     private sealed record Loaded(string Path, GaussianModel Model, GltfScene? Scene, GltfPlayer? Player, bool Linearize);
-    private static void Report(string message)=>global::Android.Util.Log.Info("GSplatViewer",message);
+    private static void Report(string message)=>global::Android.Util.Log.Info("GaussianSplatViewer",message);
     private static bool Supported(string path)=>Path.GetExtension(path).ToLowerInvariant() is ".splat" or ".ply" or ".glb";
     private static Loaded Read(string path,int max) {
         if(Path.GetExtension(path).Equals(".glb",StringComparison.OrdinalIgnoreCase)) {
@@ -18,7 +18,7 @@ internal static class QuestViewer
     }
     public static void Run(string assetDir,string demoDir,string modelDir,string? requested,int max,Func<bool> stopping) {
         if(stopping())return;
-        if(!SK.Initialize(new SKSettings { appName="GSplat Viewer",assetsFolder=assetDir,mode=AppMode.XR,
+        if(!SK.Initialize(new SKSettings { appName="GaussianSplat Viewer",assetsFolder=assetDir,mode=AppMode.XR,
             origin=OriginMode.Local,noFlatscreenFallback=true,renderMultisample=1,renderScaling=1f }))
             throw new InvalidOperationException("OpenXR initialization failed");
         GaussianRenderer? render=null;
@@ -79,7 +79,7 @@ internal static class QuestViewer
                     // Small handle rather than model-sized hit box (scanned models can have large bounds).
                     UI.HandleBegin("Model grab",ref pose,new Bounds(new Vec3(0,.48f,0),new Vec3(.18f,.07f,.07f)));UI.HandleEnd();
                 }
-                UI.WindowBegin("GSplat Viewer",ref panel,new Vec2(.36f,0));
+                UI.WindowBegin("GaussianSplat Viewer",ref panel,new Vec2(.36f,0));
                 UI.Label(status);UI.Label($"FPS {fps:F1} | N={(render?.Count??0):N0}");
                 UI.Label($"Sort {(render?.LastSortMilliseconds??0):F2} ms | upload {(render?.LastUploadMilliseconds??0):F2} ms");
                 if(UI.Button("Recenter model + panel"))Place();

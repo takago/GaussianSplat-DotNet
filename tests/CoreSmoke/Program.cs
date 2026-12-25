@@ -1,6 +1,6 @@
 using System.Numerics;
 using System.Text;
-using GSplat.Core;
+using GaussianSplat.Core;
 
 static void Check(bool ok,string name) { if(!ok) throw new Exception("FAIL: "+name); Console.WriteLine("PASS: "+name); }
 static bool Near(float a,float b)=>Math.Abs(a-b)<1e-5f;

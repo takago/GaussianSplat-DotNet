@@ -2,10 +2,10 @@
 # Initial public preview only. No force push, no changes to other repositories.
 set -euo pipefail
 cd -- "$(dirname -- "$0")"
-repo=takago/GSplat-DotNet
+repo=takago/GaussianSplat-DotNet
 tag=v0.1.0-dev3-quest1
 fail(){ echo "ERROR: $*" >&2; exit 1; }
-[[ -f src/GSplat.Core/GSplat.Core.csproj && -f RELEASE_NOTES.md ]] || fail 'Run from the extracted preview directory.'
+[[ -f src/GaussianSplat.Core/GaussianSplat.Core.csproj && -f RELEASE_NOTES.md ]] || fail 'Run from the extracted preview directory.'
 root=$(pwd -P)
 check_root(){ [[ -d .git && $(git rev-parse --show-toplevel) == "$root" ]] || fail 'Not a standalone Git repository at this directory.'; }
 check_files(){
@@ -40,7 +40,7 @@ prepare)
   git add -- .gitignore LICENSE README.md RELEASE_NOTES.md TESTING.md QUEST.md Directory.Build.props Makefile run.sh test.sh publish.sh docs samples src tests tools
   check_files
   git diff --cached --stat
-  if ! git diff --cached --quiet; then git commit -m 'Initial experimental GSplat-DotNet preview'; fi
+  if ! git diff --cached --quiet; then git commit -m 'Initial experimental GaussianSplat-DotNet preview'; fi
   echo 'Prepared locally. No repository created and nothing pushed.'
   echo 'Review README.md, LICENSE, RELEASE_NOTES.md and git status.'
   echo 'If public MIT distribution is approved, run: bash publish.sh publish --accept-mit'
@@ -59,15 +59,15 @@ publish)
       fail 'Repository already exists; refusing to attach automatically. Review it manually.'
     fi
     gh repo create "$repo" --public --description 'Experimental .NET Gaussian Splatting library and StereoKit viewer'
-    git remote add origin git@github.com:takago/GSplat-DotNet.git
+    git remote add origin git@github.com:takago/GaussianSplat-DotNet.git
   fi
   # Validate both effective URLs after insteadOf/pushInsteadOf processing.
   python3 - "$(git remote get-url origin)" "$(git remote get-url --push origin)" <<'PY'
 import sys, re, urllib.parse
 for url in sys.argv[1:]:
-    if re.fullmatch(r'(?:git@)?(?:github\.com|ssh\.github\.com):takago/GSplat-DotNet(?:\.git)?',url,re.I): continue
+    if re.fullmatch(r'(?:git@)?(?:github\.com|ssh\.github\.com):takago/GaussianSplat-DotNet(?:\.git)?',url,re.I): continue
     u=urllib.parse.urlsplit(url)
-    if (u.scheme in {'https','ssh','git'} and u.hostname in {'github.com','ssh.github.com'} and u.path.rstrip('/').removesuffix('.git').lower()=='/takago/gsplat-dotnet' and not u.query and not u.fragment): continue
+    if (u.scheme in {'https','ssh','git'} and u.hostname in {'github.com','ssh.github.com'} and u.path.rstrip('/').removesuffix('.git').lower()=='/takago/gaussiansplat-dotnet' and not u.query and not u.fragment): continue
     sys.exit('Origin is not the expected GitHub repository; refusing to push.')
 print('Origin identity: PASS')
 PY

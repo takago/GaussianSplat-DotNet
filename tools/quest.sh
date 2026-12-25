@@ -8,9 +8,9 @@ ANDROID_HOME=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}
 JAVA_HOME=${JAVA_HOME:-$HOME/Android/jdk}
 ADB=${ADB:-$ANDROID_HOME/platform-tools/adb}
 if [[ ! -x "$ADB" ]]; then ADB=adb; fi
-pkg=jp.takago.gsplat.viewer
+pkg=jp.takago.gaussiansplat.viewer
 remote=/sdcard/Android/data/$pkg/files/models
-apk="$root/dist/GSplat-Viewer-quest1-arm64.apk"
+apk="$root/dist/GaussianSplat-Viewer-quest1-arm64.apk"
 project=samples/Viewer.Android/Viewer.Android.csproj
 case "${1:-}" in
  build)
@@ -24,7 +24,7 @@ case "${1:-}" in
      shader="$root/samples/Viewer/bin/Release/net10.0/Assets/gaussian.hlsl.sks"
      if [[ ! -s "$shader" ]]; then shader="$root/samples/Viewer/bin/Release/net10.0/Assets/gaussian.sks"; fi
      [[ -s "$shader" ]] || { echo 'Compiled shader missing' >&2; exit 1; }
-     "$DOTNET" publish "$project" -c Release -p:AndroidSdkDirectory="$ANDROID_HOME" -p:JavaSdkDirectory="$JAVA_HOME" -p:GSplatShaderPath="$shader"
+     "$DOTNET" publish "$project" -c Release -p:AndroidSdkDirectory="$ANDROID_HOME" -p:JavaSdkDirectory="$JAVA_HOME" -p:GaussianSplatShaderPath="$shader"
      out="samples/Viewer.Android/bin/Release/net10.0-android/android-arm64/publish/$pkg-Signed.apk"
      [[ -s "$out" ]] || { echo "Signed APK not found: $out" >&2; exit 1; }
      python3 tools/check-quest-apk.py "$out" "$shader"
@@ -47,7 +47,7 @@ case "${1:-}" in
    "$ADB" push "$model" "$remote/"
    echo 'Select Refresh model list inside the viewer.'
    ;;
- log) "$ADB" logcat -s GSplatViewer StereoKit SK AndroidRuntime DEBUG ;;
+ log) "$ADB" logcat -s GaussianSplatViewer StereoKit SK AndroidRuntime DEBUG ;;
  stop) "$ADB" shell am force-stop "$pkg" ;;
  *) echo 'quest.sh build|install|start|push MODEL|log|stop'; exit 2;;
 esac

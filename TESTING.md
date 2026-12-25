@@ -1,4 +1,4 @@
-# GSplat-DotNet dev3 テスト手順（Linux）
+# GaussianSplat-DotNet dev3 テスト手順（Linux）
 
 test3では描画シェーダとビューワに品質調整機能を追加した．ローダとソートは変更していない．MotionAI への依存や統合はない．.NET 10 SDK，StereoKit 0.3.11，make，Python 3，bash を使用する．
 

@@ -1,4 +1,4 @@
-# GSplat-DotNet
+# GaussianSplat-DotNet
 
 Experimental 3D Gaussian Splatting (3DGS) library and viewer for .NET and StereoKit. Load standard 3DGS assets, inspect them in a desktop simulator or OpenXR, and play glTF node animations. No custom model format; no dependency on MotionAI-DotNet, VoiceEngine-DotNet or Unity. StereoKit itself is unmodified.
 
@@ -27,7 +27,7 @@ make quest-start
 make quest-push MODEL=/path/to/model.splat
 ```
 
-See [QUEST.md](QUEST.md) for .NET Android workload, SDK/JDK setup, ADB, model selection and operation. The app ID is `jp.takago.gsplat.viewer`, independent of other apps. APK build and headset operation are pending verification; no prebuilt APK is provided in this preview. Start with the bundled small models and a 50,000-splat limit.
+See [QUEST.md](QUEST.md) for .NET Android workload, SDK/JDK setup, ADB, model selection and operation. The app ID is `jp.takago.gaussiansplat.viewer`, independent of other apps. APK build and headset operation are pending verification; no prebuilt APK is provided in this preview. Start with the bundled small models and a 50,000-splat limit.
 
 ## Features and limits
 
@@ -58,8 +58,8 @@ See [TESTING.md](TESTING.md) and [reported desktop results](docs/TEST-RESULTS.md
 
 ## Structure and development policy
 
-- `src/GSplat.Core`: model loading, animation, CPU sorting; no StereoKit dependency.
-- `src/GSplat.StereoKit`: StereoKit rendering adapter.
+- `src/GaussianSplat.Core`: model loading, animation, CPU sorting; no StereoKit dependency.
+- `src/GaussianSplat.StereoKit`: StereoKit rendering adapter.
 - `samples/Viewer`, `samples/Viewer.Android`: desktop and Quest viewers.
 - `samples/GLB`, `samples/ViewCheck`: procedurally generated fixtures.
 - `tests`, `tools`: smoke tests, benchmarks, build tools.

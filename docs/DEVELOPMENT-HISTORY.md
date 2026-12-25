@@ -1,6 +1,6 @@
 > Historical development notes from dev3 through quest1. Earlier sections contain superseded limits and test status. See the root README for current support and QUEST.md for Quest instructions.
 
-# GSplat-DotNet v0.1.0-dev3
+# GaussianSplat-DotNet v0.1.0-dev3
 
 StereoKit 向けの C# / HLSL Gaussian Splatting ライブラリの実験版．独自ファイル形式は採用しない．
 

@@ -1,5 +1,5 @@
 using System.Numerics;
-namespace GSplat.Core;
+namespace GaussianSplat.Core;
 
 // Stable four-pass radix sort of IEEE float depth keys. Reusable scratch; not thread-safe.
 public sealed class DepthSorter

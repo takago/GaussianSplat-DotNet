@@ -5,9 +5,9 @@ using Android.OS;
 using Android.Widget;
 using StereoKit;
 
-namespace GSplat.Quest;
+namespace GaussianSplat.Quest;
 
-[Activity(Name="jp.takago.gsplat.viewer.MainActivity", Label="GSplat Viewer", MainLauncher=true,
+[Activity(Name="jp.takago.gaussiansplat.viewer.MainActivity", Label="GaussianSplat Viewer", MainLauncher=true,
     Exported=true, LaunchMode=LaunchMode.SingleTask, ConfigurationChanges=ConfigChanges.Orientation|ConfigChanges.ScreenSize|ConfigChanges.KeyboardHidden,
     Theme="@android:style/Theme.Material.NoActionBar.Fullscreen")]
 [IntentFilter(new[]{Intent.ActionMain},Categories=new[]{Intent.CategoryLauncher,"com.oculus.intent.category.VR"})]
@@ -35,10 +35,10 @@ public sealed class MainActivity : Activity
                 foreach(var name in new[]{"torus-face-on.glb","torus-pitch.glb","robot-animated.glb"}) Copy(name,demoDir);
                 QuestViewer.Run(assetDir,demoDir,modelDir,requested,max,()=>Volatile.Read(ref stopping)!=0);
             } catch(Exception ex) {
-                global::Android.Util.Log.Error("GSplatViewer",ex.ToString());
-                RunOnUiThread(()=>Toast.MakeText(this,"GSplat: see adb logcat",ToastLength.Long)?.Show());
+                global::Android.Util.Log.Error("GaussianSplatViewer",ex.ToString());
+                RunOnUiThread(()=>Toast.MakeText(this,"GaussianSplat: see adb logcat",ToastLength.Long)?.Show());
             } finally { RunOnUiThread(()=>{if(!IsFinishing)Finish();}); }
-        }) { Name="GSplat XR" };
+        }) { Name="GaussianSplat XR" };
         renderThread.Start();
     }
     protected override void OnDestroy() { Interlocked.Exchange(ref stopping,1); base.OnDestroy(); }

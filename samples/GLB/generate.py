@@ -5,7 +5,7 @@ P=pathlib.Path(__file__).resolve().parent
 E='KHR_gaussian_splatting'
 class GLB:
  def __init__(self):
-  self.b=bytearray(); self.d=dict(asset=dict(version='2.0',generator='GSplat sample generator'),extensionsUsed=[E],scene=0,scenes=[dict(nodes=[])],nodes=[],meshes=[],accessors=[],bufferViews=[])
+  self.b=bytearray(); self.d=dict(asset=dict(version='2.0',generator='GaussianSplat sample generator'),extensionsUsed=[E],scene=0,scenes=[dict(nodes=[])],nodes=[],meshes=[],accessors=[],bufferViews=[])
  def acc(self,rows,typ,target=None,bounds=False):
   n={'SCALAR':1,'VEC3':3,'VEC4':4}[typ]; rows=[tuple(r) for r in rows]; assert all(len(r)==n for r in rows)
   off=len(self.b); self.b.extend(struct.pack('<'+'f'*(n*len(rows)),*(x for r in rows for x in r)))

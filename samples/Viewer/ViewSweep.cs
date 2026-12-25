@@ -1,6 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
-using GSplat.StereoKit;
+using GaussianSplat.StereoKit;
 using StereoKit;
 
 // Desktop-only relative-view benchmark. No camera input or UI handles required.
