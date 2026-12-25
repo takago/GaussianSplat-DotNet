@@ -2,7 +2,7 @@
 
 Experimental 3D Gaussian Splatting library and viewer for .NET and StereoKit. Independent of MotionAI-DotNet, VoiceEngine-DotNet and Unity. No custom asset format or modified StereoKit runtime.
 
-**v0.1.0 — experimental pre-release.** Basic Linux and Meta Quest rendering have been observed on hardware. Large scenes remain a work in progress; this is not a production renderer or a full glTF conformance implementation.
+**v0.1.3-dev1 — unvalidated development candidate based on v0.1.0.** See [development and regression instructions](docs/V013-DEVELOPMENT.md). Basic Linux and Meta Quest rendering have been observed on hardware. Large scenes remain a work in progress; this is not a production renderer or a full glTF conformance implementation.
 
 ## Quick start: Linux
 
@@ -29,7 +29,7 @@ make quest-start
 make quest-push MODEL=/path/to/model.splat
 ```
 
-The development-signed ARM64 APK is `dist/GaussianSplat-Viewer-v0.1.0-arm64.apk`. Use the same signing key when updating. App ID: `jp.takago.gaussiansplat.viewer`. See [QUEST.md](QUEST.md) for controls and limitations.
+The development-signed ARM64 APK is `dist/GaussianSplat-Viewer-v0.1.3-dev1-arm64.apk`. Use the same signing key when updating. App ID: `jp.takago.gaussiansplat.viewer`. See [QUEST.md](QUEST.md) for controls and limitations.
 
 ## Features
 
@@ -43,7 +43,7 @@ The development-signed ARM64 APK is `dist/GaussianSplat-Viewer-v0.1.0-arm64.apk`
 
 The developer observed the torus and `plush.splat` on Quest 2, with roughly 71 FPS at 50,000 Gaussians in the latter test. The double-image relaunch issue was resolved in the developer's test. The train became recognizable from reference views, but remained visually cluttered. These are earlier interactive observations, not a benchmark of every feature in the final release. Actual refresh rate/MSAA and GPU timings were not independently measured. The final panel-priority change needs headset regression testing.
 
-At present the Quest viewer selects at most 300,000 splats; uniform or opacity-weighted selection is not a true LOD. Large scene quality/performance, accurate camera alignment, memory use, stereo sort order and repeated model changes need further evaluation. Higher SH, GPU sorting, SPZ/SOG/ASOG, VRMA, Gaussian skeletal skinning, MR passthrough and general cameras.json import are not implemented. Panel priority is a viewer-only overlay option, not a solution for correct mixed-geometry occlusion. See [TESTING.md](TESTING.md) and [desktop measurements](docs/TEST-RESULTS.md).
+At present the Quest viewer selects at most 300,000 splats; uniform or opacity-weighted selection is not a true LOD. Large scene quality/performance, accurate camera alignment, memory use, stereo sort order and repeated model changes need further evaluation. Higher SH, GPU sorting, SPZ/SOG/ASOG, VRMA, Gaussian skeletal skinning, MR passthrough are not implemented. Panel priority is a viewer-only overlay option, not a solution for correct mixed-geometry occlusion. See [TESTING.md](TESTING.md) and [desktop measurements](docs/TEST-RESULTS.md).
 
 ## Layout and development policy
 

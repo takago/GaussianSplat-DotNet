@@ -1,4 +1,4 @@
-# GaussianSplat Viewer / Quest (v0.1.0 experimental)
+# GaussianSplat Viewer / Quest (v0.1.3-dev1 experimental)
 
 Android ARM64 / OpenXR，StereoKit 0.3.11．MotionAI-DotNetやVoiceEngine-DotNetへの依存はない．
 
@@ -12,7 +12,7 @@ make quest-install
 make quest-start
 ```
 
-開発署名APK：`dist/GaussianSplat-Viewer-v0.1.0-arm64.apk`．アプリID：`jp.takago.gaussiansplat.viewer`．更新には同一署名が必要．モデルを残すため通常はアンインストールしない．ビルドログは `test-logs/`．
+開発署名APK：`dist/GaussianSplat-Viewer-v0.1.3-dev1-arm64.apk`．アプリID：`jp.takago.gaussiansplat.viewer`．更新には同一署名が必要．モデルを残すため通常はアンインストールしない．ビルドログは `test-logs/`．
 
 ## モデルの転送
 

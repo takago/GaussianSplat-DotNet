@@ -85,7 +85,7 @@ try {
         Console.WriteLine(FormattableString.Invariant($"Quality: radius={radius} sigma, alpha cutoff={alphaCutoff:G9}, tight bounds={tightBounds}, no draw={noDraw}; MSAA request={(xr?(msaa==0?"default":msaa.ToString()):"desktop fixed 8x")}"));
         if(reference!=null){
             Renderer.ClearColor=new Color(0,0,0,1);
-            ReferenceCapture.Run(render,reference,capturePath!,cpuCull);
+            ReferenceCapture.Run(render,reference,capturePath!,new(radius,alphaCutoff,tightBounds,variance,maxSigmaPx,minOpacity,splatScale),cpuCull);
             return 0;
         }
         if(sweepPath!=null){

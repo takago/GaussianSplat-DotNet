@@ -6,8 +6,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 
 internal static class ReferenceCapture {
-    public static void Run(GaussianRenderer renderer,ReferenceCamera camera,string path,bool cpuCull) {
-        if(cpuCull)throw new NotSupportedException("CPU culling arrives in stage 3.");
+    public static void Run(GaussianRenderer renderer,ReferenceCamera camera,string path,RenderQuality quality,bool cpuCull) {
         var output=Path.GetFullPath(path);Directory.CreateDirectory(Path.GetDirectoryName(output)!);
         if(File.Exists(output))throw new IOException("Capture already exists: "+output);
         var cam=camera.CameraToWorld;var proj=camera.Projection();
@@ -15,7 +14,7 @@ internal static class ReferenceCapture {
         var clock=Stopwatch.StartNew();
         while(pixels==null&&failure==null&&clock.Elapsed.TotalSeconds<15&&SK.Step(()=>{
             if(submitted)return;
-            submitted=true;renderer.DrawReference(camera.Forward);
+            submitted=true;renderer.DrawReference(camera,quality,cpuCull);
             Renderer.Screenshot((ptr,width,height)=>{
                 try { w=width;h=height;var data=new byte[checked(w*h*4)];Marshal.Copy(ptr,data,0,data.Length);pixels=data; }
                 catch(Exception e){failure=e;}
@@ -28,6 +27,6 @@ internal static class ReferenceCapture {
             var rgb=new byte[checked(w*3)];
             for(int y=0;y<h;y++){for(int x=0;x<w;x++){int i=(y*w+x)*4,j=x*3;rgb[j]=pixels[i];rgb[j+1]=pixels[i+1];rgb[j+2]=pixels[i+2];}fs.Write(rgb);}
         }
-        Console.WriteLine($"Reference {camera.Name}: {w}x{h} N={renderer.Count} sort={renderer.LastSortMilliseconds:F2} ms upload={renderer.LastUploadMilliseconds:F2} ms; {output}");
+        Console.WriteLine($"Reference {camera.Name}: {w}x{h} N={renderer.Count} submitted={renderer.LastReferenceDrawCount} cull={renderer.LastCullMilliseconds:F2} ms sort={renderer.LastSortMilliseconds:F2} ms upload={renderer.LastUploadMilliseconds:F2} ms; {output}");
     }
 }

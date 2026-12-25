@@ -12,13 +12,13 @@ public sealed class GaussianRenderer
     private readonly Mesh mesh;
     private readonly Material material;
     private readonly Tex dataTexture, paletteTexture;
-    private readonly GaussianModel model;
+    private GaussianModel model;
     private readonly int[] nodeIds;
     private readonly Color[] palettePixels;
     private readonly bool distanceSort;
     private readonly GltfScene? scene;
     private readonly DepthSorter sorter;
-    private readonly Color[] pixels;
+    private Color[]? framePixels;
     private readonly int height,capacity;
     private readonly bool linearize;
     private uint[] indices;
@@ -27,6 +27,8 @@ public sealed class GaussianRenderer
     private long lastSortTick;
     private Task<double>? pending;
     public int Count { get; private set; }
+    public int LastReferenceDrawCount { get; private set; }
+    public double LastCullMilliseconds { get; private set; }
     public double LastSortMilliseconds { get; private set; }
     public double LastUploadMilliseconds { get; private set; }
     public double LastFrameUploadMilliseconds { get; private set; }
@@ -49,7 +51,7 @@ public sealed class GaussianRenderer
     {
         if((scene==null)!=(player==null)||scene!=null&&!ReferenceEquals(model,scene.Model))throw new ArgumentException("Scene, model and player must match.");
         this.scene=scene; this.model=model; distanceSort=scene!=null;
-        nodeIds=scene?.NodeIds??new int[model.Splats.Length];
+        nodeIds=scene?.NodeIds??Array.Empty<int>();
         int paletteHeight=scene?.Nodes.Length??1; palettePixels=new Color[4*paletteHeight];
         this.capacity=Math.Max(capacity,model.Splats.Length);
         if(this.capacity>MaxGaussians) throw new ArgumentException("Maximum 2,097,152 Gaussians per renderer.");
@@ -57,7 +59,6 @@ public sealed class GaussianRenderer
         linearize=linearizeColors;
         sorter=new DepthSorter(model.Splats,this.capacity); indices=new uint[checked(model.Splats.Length*6)];
         height=(this.capacity+PerRow-1)/PerRow;
-        pixels=new Color[Width*height];
         var vertices=new Vertex[checked(this.capacity*4)];
         var corners=new[]{new Vec2(-3,-3),new Vec2(3,-3),new Vec2(3,3),new Vec2(-3,3)};
         for(int i=0;i<this.capacity;i++) {
@@ -121,12 +122,15 @@ public sealed class GaussianRenderer
     // Vertex buffer is immutable; centers packed into unused axis alpha channels.
     public void SetFrame(GaussianModel model) {
         if(distanceSort)throw new InvalidOperationException("Use SetPose for glTF scenes.");
-        UploadFrame(model);
+        UploadFrame(model,true);
     }
-    private void UploadFrame(GaussianModel model) {
+    private void UploadFrame(GaussianModel model,bool retainStaging=false) {
         FinishPending(false); // never mutate sorter/indices while worker owns them
         if(model.Splats.Length>capacity) throw new ArgumentException("Frame exceeds renderer capacity.");
         var start=Stopwatch.GetTimestamp();
+        var pixels=framePixels??new Color[checked(Width*height)];
+        if(retainStaging)framePixels=pixels;
+        this.model=model;
         Count=model.Splats.Length;
         if(indices.Length!=Count*6) indices=new uint[checked(Count*6)];
         sorter.SetData(model.Splats);
@@ -191,12 +195,33 @@ public sealed class GaussianRenderer
         }
         mesh.Draw(material,transform);
     }
-    /// <summary>Static model in original coordinates; explicit camera depth, not headset depth.</summary>
-    public void DrawReference(Vector3 forward) {
+    /// <summary>Reference capture: sort in camera direction and optionally upload only visible indices.
+    /// Culling is a diagnostic, not a stereo or interactive optimization.</summary>
+    public void DrawReference(ReferenceCamera camera,RenderQuality quality,bool cpuCull=false) {
         if(scene!=null)throw new InvalidOperationException("Reference capture supports static PLY/SPLAT only.");
-        FinishPending(false);SortAndUpload(Vector3.Normalize(forward));
+        FinishPending(false);
+        LastCullMilliseconds=0;LastReferenceDrawCount=Count;
+        if(!cpuCull)SortAndUpload(camera.Forward);
+        else {
+            if(!Matrix4x4.Invert(camera.CameraToWorld,out var view))throw new InvalidOperationException("Invalid camera matrix.");
+            var vp=view*camera.Projection();
+            var start=Stopwatch.GetTimestamp();
+            var order=sorter.Sort(camera.Forward);
+            LastSortMilliseconds=Stopwatch.GetElapsedTime(start).TotalMilliseconds;CompletedSorts++;
+            start=Stopwatch.GetTimestamp();
+            var visible=new List<int>(Math.Min(Count,65536));
+            foreach(int i in order)if(ReferenceVisibility.MayBeVisible(model.Splats[i],vp,quality,camera.Width,camera.Height))visible.Add(i);
+            LastReferenceDrawCount=visible.Count;
+            // Avoid submitting an empty index buffer to StereoKit; known no-draw issue on some drivers.
+            if(visible.Count==0)throw new InvalidOperationException("No visible Gaussians; use unculled reference capture to inspect this view.");
+            var subset=new uint[checked(visible.Count*6)];
+            DepthSorter.FillIndices(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(visible),subset);
+            LastCullMilliseconds=Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            start=Stopwatch.GetTimestamp();mesh.SetInds(subset);
+            LastUploadMilliseconds=Stopwatch.GetElapsedTime(start).TotalMilliseconds;IndexUploads++;
+        }
         mesh.Draw(material,new Matrix(Matrix4x4.Identity));
-        sorted=false;dirty=true;
+        sorted=false;dirty=true; // ordinary Draw restores the full index buffer
     }
     // Call before SK.Shutdown; no GPU API calls are made by worker threads.
     public void CompleteSort()=>FinishPending(false);

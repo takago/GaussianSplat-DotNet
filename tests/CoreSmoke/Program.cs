@@ -109,3 +109,13 @@ try {
     Check(Matrix4x4.Invert(c.CameraToWorld,out var cv)&&Vector3.Distance(Vector3.Transform(c.Position+c.Forward,cv),-Vector3.UnitZ)<1e-5f,"camera forward maps to local -Z");
     Check(Near(c.Projection().M11,1000f/640)&&Near(c.Projection().M22,1020f/480),"reference intrinsics");
 } finally {File.Delete(cameraFile);}
+
+var visibilityQuality=new RenderQuality(3,1f/255f,false,0,0,0,1);
+var visibilityCamera=new ReferenceCamera("test",640,480,500,500,Vector3.Zero,Vector3.UnitX,Vector3.UnitY,Vector3.UnitZ);
+Matrix4x4.Invert(visibilityCamera.CameraToWorld,out var visibilityView);
+var visibilityVp=visibilityView*visibilityCamera.Projection();
+Gaussian At(float x,float z,float scale=.01f)=>Gaussian.Create(new Vector3(x,0,z),new Vector3(scale),Quaternion.Identity,Vector4.One);
+Check(ReferenceVisibility.MayBeVisible(At(0,2),visibilityVp,visibilityQuality,640,480),"visible center retained");
+Check(!ReferenceVisibility.MayBeVisible(At(20,2),visibilityVp,visibilityQuality,640,480),"far offscreen splat rejected");
+Check(ReferenceVisibility.MayBeVisible(At(1.3f,2,.2f),visibilityVp,visibilityQuality,640,480),"ellipse overlaps screen despite center outside");
+Check(ReferenceVisibility.MayBeVisible(At(0,0),visibilityVp,visibilityQuality,640,480),"near-plane ambiguous splat retained");
