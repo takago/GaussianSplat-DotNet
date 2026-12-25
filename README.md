@@ -2,7 +2,7 @@
 
 Experimental 3D Gaussian Splatting library and viewer for .NET and StereoKit. Independent of MotionAI-DotNet, VoiceEngine-DotNet and Unity. No custom asset format or modified StereoKit runtime.
 
-**v0.1.3-dev1 — unvalidated development candidate based on v0.1.0.** See [development and regression instructions](docs/V013-DEVELOPMENT.md). Basic Linux and Meta Quest rendering have been observed on hardware. Large scenes remain a work in progress; this is not a production renderer or a full glTF conformance implementation.
+**v0.1.3-dev2 — unvalidated development candidate based on v0.1.0.** See [development and regression instructions](docs/V013-DEVELOPMENT.md). Basic Linux and Meta Quest rendering have been observed on hardware. Large scenes remain a work in progress; this is not a production renderer or a full glTF conformance implementation.
 
 ## Quick start: Linux
 
@@ -29,14 +29,14 @@ make quest-start
 make quest-push MODEL=/path/to/model.splat
 ```
 
-The development-signed ARM64 APK is `dist/GaussianSplat-Viewer-v0.1.3-dev1-arm64.apk`. Use the same signing key when updating. App ID: `jp.takago.gaussiansplat.viewer`. See [QUEST.md](QUEST.md) for controls and limitations.
+The development-signed ARM64 APK is `dist/GaussianSplat-Viewer-v0.1.3-dev2-arm64.apk`. Use the same signing key when updating. App ID: `jp.takago.gaussiansplat.viewer`. See [QUEST.md](QUEST.md) for controls and limitations.
 
 ## Features
 
 - Original 3DGS PLY and 32-byte SPLAT; a subset of uncompressed `KHR_gaussian_splatting` GLB/glTF (SH0).
 - glTF node TRS animation and hierarchical rigid parts; custom StereoKit HLSL anisotropic rendering.
 - Pure C# SIMD/radix sorting; asynchronous sorting for static models; quality controls and uniform/opacity-weighted sampling.
-- Desktop benchmarks and Quest viewer: model selection, direct hand manipulation, object/scene modes, independent panels, scene navigation and experimental train reference views.
+- Desktop benchmarks and Quest viewer: model selection, direct hand manipulation, object/scene modes, independent panels, scene navigation and reference camera sidecars (train fallback).
 - XR process lifecycle protection after relaunch; optional viewer-only panel-priority rendering and model visibility.
 
 ## Evidence and limits

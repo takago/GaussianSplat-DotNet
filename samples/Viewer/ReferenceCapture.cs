@@ -27,6 +27,6 @@ internal static class ReferenceCapture {
             var rgb=new byte[checked(w*3)];
             for(int y=0;y<h;y++){for(int x=0;x<w;x++){int i=(y*w+x)*4,j=x*3;rgb[j]=pixels[i];rgb[j+1]=pixels[i+1];rgb[j+2]=pixels[i+2];}fs.Write(rgb);}
         }
-        Console.WriteLine($"Reference {camera.Name}: {w}x{h} N={renderer.Count} submitted={renderer.LastReferenceDrawCount} cull={renderer.LastCullMilliseconds:F2} ms sort={renderer.LastSortMilliseconds:F2} ms upload={renderer.LastUploadMilliseconds:F2} ms; {output}");
+        Console.WriteLine(FormattableString.Invariant($"Reference {camera.Name}: {w}x{h} N={renderer.Count} submitted={renderer.LastReferenceDrawCount} cull={renderer.LastCullMilliseconds:F2} ms sort={renderer.LastSortMilliseconds:F2} ms upload={renderer.LastUploadMilliseconds:F2} ms; {output}"));
     }
 }

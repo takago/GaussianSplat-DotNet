@@ -1,8 +1,10 @@
-# v0.1.3-dev1 development candidate
+# v0.1.3-dev2 development candidate
 
-Base: v0.1.0. Three local commits; no tag, push or release. Do not use the old v0.1.0 publish.sh for this candidate.
+Base: v0.1.0. Four development commits plus version packaging; no tag, push or release. Do not use the old v0.1.0 publish.sh for this candidate.
 
 ## Scope
+
+This development archive is built from the exact v0.1.0 source tree (Git tree `5fe182a1793e803f25bfc3fda3501509f53aa32b`). Static preparation and Python fixture/metric checks passed. C#, HLSL and Android builds, GPU screenshots and device testing remain unverified. The original v0.1.0 publishing helper is retained for history only; it must not be used for dev2.
 - Shared normalization and quality application; extracted Quest loading and legacy camera data. Existing defaults retained.
 - Prefix selection is an experiment, not a guaranteed importance sort. Importance selects the largest alpha times absolute covariance-axis determinant using a bounded heap; not a view-dependent quality metric. It may select fewer than the budget due to existing alpha rejection. GLB selection is unchanged.
 - Original 3DGS camera JSON, static PLY/SPLAT reference capture in source coordinates (no fit), Quest sidecar `model.cameras.json`. Quest retains the HMD projection and 300k cap.
