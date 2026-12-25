@@ -188,3 +188,29 @@ foreach(double r in new[]{2d,3d}) foreach(double margin in new[]{0d,.15}) {
     var b=ScreenAreaSelector.Select(selectionFixture,selectionCamera,2,r,index:gridFixture,previousIds:[2],retention:.15,margin:margin);
     Check(a.EligibleCount==b.EligibleCount&&a.SourceIds.SequenceEqual(b.SourceIds),"Screen Area grid parity with margin and retention");
 }
+
+// Live preview: use the exact model transform for selection, including a nonzero origin and head yaw/roll.
+var liveReference = selectionCamera with {
+    Position=new Vector3(-3,2,4),
+    Right=Vector3.Normalize(new Vector3(1,0,-1)),
+    Down=Vector3.UnitY,
+    Forward=Vector3.Normalize(new Vector3(1,0,1))
+};
+var liveHeadPosition=new Vector3(.7f,1.6f,-.4f);
+var liveHead=Quaternion.CreateFromYawPitchRoll(.83f,-.28f,.37f);
+var liveMatrix=LiveViewTransform.Align(liveReference,liveHeadPosition,liveHead);
+Check(Matrix4x4.Invert(liveMatrix,out var liveInverse),"live model matrix invertible");
+ReferenceCamera LiveCamera(Vector3 pos,Quaternion q)=>LiveViewTransform.Camera(liveReference,liveInverse,pos,
+    Vector3.Transform(Vector3.UnitX,q),Vector3.Transform(-Vector3.UnitY,q),Vector3.Transform(-Vector3.UnitZ,q));
+var liveAligned=LiveCamera(liveHeadPosition,liveHead);
+Check(Vector3.Distance(liveAligned.Position,liveReference.Position)<1e-5f &&
+    Vector3.Distance(liveAligned.Forward,liveReference.Forward)<1e-5f &&
+    Vector3.Distance(liveAligned.Right,liveReference.Right)<1e-5f &&
+    Vector3.Distance(liveAligned.Down,liveReference.Down)<1e-5f,"live initial camera matches reference axes");
+var liveTurn=Quaternion.Normalize(liveHead*Quaternion.CreateFromAxisAngle(Vector3.UnitY,MathF.PI/2));
+var liveMoved=LiveCamera(liveHeadPosition,liveTurn);
+var liveForward=Vector3.Transform(-Vector3.UnitZ,liveTurn);
+Check(Math.Abs(LiveViewTransform.AngleDegrees(liveAligned.Forward,liveMoved.Forward)-90)<.01f &&
+    Vector3.Distance(Vector3.TransformNormal(liveMoved.Forward,liveMatrix),liveForward)<1e-5f,"live 90-degree head turn matches rendered direction");
+var liveTranslated=LiveCamera(liveHeadPosition+liveForward,liveTurn);
+Check(Vector3.Distance(Vector3.Transform(liveTranslated.Position-liveReference.Position,liveMatrix),liveHeadPosition+liveForward)<1e-5f,"live head translation matches rendered coordinates");

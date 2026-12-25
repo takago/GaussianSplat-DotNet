@@ -3,6 +3,7 @@ using GaussianSplat.StereoKit;
 using StereoKit;
 using System.Diagnostics;
 using Vector3 = System.Numerics.Vector3;
+using Matrix4x4 = System.Numerics.Matrix4x4;
 
 namespace GaussianSplat.Quest;
 
@@ -26,7 +27,11 @@ internal sealed class QuestLivePreview
     private GaussianRenderer? renderer;
     private int[] ids = [];
     private ReferenceCamera? lastRequest;
-    private Pose pose, panelPose;
+    private Pose panelPose;
+    private Matrix modelToWorld;
+    private Matrix4x4 worldToModel;
+    private ReferenceCamera? appliedCamera;
+    private double requestAgeMs;
     private int steps, width, height, updates, skipped;
     private double lastFrame, lastReport, lastLaunch, selectMs, keep=1, commitMs;
     private string stats = "Loading";
@@ -114,7 +119,7 @@ internal sealed class QuestLivePreview
         if(update)Update(now);
         if(panel)DrawPanel();
         if(firstDraw)Report("first Gaussian draw begin");
-        renderer.Draw(Matrix.TRS(pose.position,pose.orientation,1f));
+        renderer.Draw(modelToWorld);
         if(firstDraw){Report("first Gaussian draw returned");firstDraw=false;}
         if(now-lastReport>=2)
         {
@@ -123,7 +128,9 @@ internal sealed class QuestLivePreview
                 double fps=1000/intervals.Average();intervals.Sort();
                 double P(double p)=>intervals[Math.Clamp((int)Math.Ceiling(p*intervals.Count)-1,0,intervals.Count-1)];
                 stats=$"FPS {fps:F1} | P95 {P(.95):F1} ms | P99 {P(.99):F1} ms";
-                Report($"{stats} max_ms={intervals[^1]:F2} N={renderer.Count} select_ms={selectMs:F2} keep={keep:F3} commit_ms={commitMs:F2} sort_ms={renderer.LastSortMilliseconds:F2} index_ms={renderer.LastUploadMilliseconds:F2} updates={updates} skipped={skipped} texture_bytes_est={((budget+255)/256)*1024L*16} managed_bytes={GC.GetTotalMemory(false)}");
+                var current=Camera();
+                float viewError=appliedCamera==null?0:LiveViewTransform.AngleDegrees(current.Forward,appliedCamera.Forward);
+                Report($"{stats} max_ms={intervals[^1]:F2} N={renderer.Count} select_ms={selectMs:F2} keep={keep:F3} commit_ms={commitMs:F2} sort_ms={renderer.LastSortMilliseconds:F2} index_ms={renderer.LastUploadMilliseconds:F2} updates={updates} skipped={skipped} view_error_deg={viewError:F1} request_age_ms={requestAgeMs:F1} selecting={selecting!=null} texture_bytes_est={((budget+255)/256)*1024L*16} managed_bytes={GC.GetTotalMemory(false)}");
             }
             intervals.Clear();lastReport=now;
         }
@@ -136,17 +143,25 @@ internal sealed class QuestLivePreview
     private void Align()
     {
         var reference=data!.Reference;var head=Input.Head;
-        var source=Quat.LookAt(new Vec3(0,0,0),V(reference.Forward),V(reference.Up));
-        pose=new Pose(head.position,(head.orientation*source.Inverse).Normalized);
-        lastRequest=Camera();
+        // Construct the basis explicitly: OpenCV right/down/forward -> XR right/up/-Z.
+        // Derive selection's inverse from the exact matrix submitted to the renderer.
+        modelToWorld=new Matrix(LiveViewTransform.Align(reference,V(head.position),head.orientation));
+        var o=modelToWorld.Transform(new Vec3(0,0,0));
+        var x=modelToWorld.Transform(new Vec3(1,0,0))-o;
+        var y=modelToWorld.Transform(new Vec3(0,1,0))-o;
+        var z=modelToWorld.Transform(new Vec3(0,0,1))-o;
+        var actual=new Matrix4x4(x.x,x.y,x.z,0,y.x,y.y,y.z,0,z.x,z.y,z.z,0,o.x,o.y,o.z,1);
+        if(!Matrix4x4.Invert(actual,out worldToModel))throw new InvalidOperationException("Invalid live draw transform");
+        var aligned=Camera();
+        Report($"alignment forward_error_deg={LiveViewTransform.AngleDegrees(aligned.Forward,reference.Forward):F3} right_error_deg={LiveViewTransform.AngleDegrees(aligned.Right,reference.Right):F3} down_error_deg={LiveViewTransform.AngleDegrees(aligned.Down,reference.Down):F3} position_error={Vector3.Distance(aligned.Position,reference.Position):F6}");
+        appliedCamera=reference;lastRequest=reference;
         lastLaunch=clock.Elapsed.TotalSeconds;
     }
     private ReferenceCamera Camera()
     {
-        var head=Input.Head;var inverse=pose.orientation.Inverse;var reference=data!.Reference;
-        return reference with { Position=reference.Position+V(inverse*(head.position-pose.position)),
-            Forward=V(inverse*head.Forward),Right=V(inverse*(head.orientation*new Vec3(1,0,0))),
-            Down=V(inverse*(head.orientation*new Vec3(0,-1,0))) };
+        var head=Input.Head;
+        return LiveViewTransform.Camera(data!.Reference,worldToModel,V(head.position),
+            V(head.orientation*new Vec3(1,0,0)),V(head.orientation*new Vec3(0,-1,0)),V(head.Forward));
     }
     private void Update(double now)
     {
@@ -156,7 +171,8 @@ internal sealed class QuestLivePreview
             Selection result;
             try { result=done.GetAwaiter().GetResult(); }
             catch(Exception e) { Report("selection failed; retaining current frame: "+e.Message);return; }
-            selectMs=result.Milliseconds;keep=result.Keep;
+            selectMs=result.Milliseconds;keep=result.Keep;requestAgeMs=(now-lastLaunch)*1000;
+            if(result.Ids.Length>0)appliedCamera=result.Camera;
             if(result.Model!=null)
             {
                 var timer=Stopwatch.StartNew();renderer.SetFrame(result.Model);commitMs=timer.Elapsed.TotalMilliseconds;
@@ -177,6 +193,7 @@ internal sealed class QuestLivePreview
         UI.WindowBegin("Live experiment",ref panelPose,new Vec2(.32f,0));
         UI.Label($"N={renderer!.Count:N0} | Radius {radius:F1}");UI.Label(stats);
         UI.Label($"Select {selectMs:F1} ms | Keep {keep:P0}");
+        if(appliedCamera!=null)UI.Label($"View error {LiveViewTransform.AngleDegrees(Camera().Forward,appliedCamera.Forward):F1} deg | Age {requestAgeMs:F0} ms");
         if(UI.Button("Exit"))SK.Quit();
         UI.WindowEnd();
     }
