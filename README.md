@@ -61,3 +61,7 @@ Specification: [KHR_gaussian_splatting](https://github.com/KhronosGroup/glTF/tre
 StereoKit上で3DGSを表示・再生する実験用.NETライブラリ．LinuxとQuest 2で基本描画を確認した．Quest版は独立した操作パネル，手によるモデル操作，Object・Sceneモードを備える．大規模風景の品質と性能は今後の課題．MotionAI-DotNetとは統合しない．
 
 License: MIT. Third-party dependencies retain their respective licenses.
+
+### Experimental offline view selection (dev4 step 1 tools)
+
+Compare view-specific 25k/50k SPLAT subsets against the existing Importance baseline before changing the renderer. See [offline view-selection experiment](docs/VIEW-SELECTION-EXPERIMENT.md). The dev3 viewer and APK are unchanged.
