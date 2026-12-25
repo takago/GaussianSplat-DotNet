@@ -45,6 +45,10 @@ public sealed class DynamicGaussianRenderer : IDisposable
         ObjectDisposedException.ThrowIf(disposed,this);next.Validate();if(next.Budget>capacity)throw new ArgumentException("Budget exceeds startup capacity; restart with higher capacity.");
         if(next==quality)return;quality=next;version++;ApplyQuality();
     }
+    /// <summary>Discard outstanding requests after a discontinuous model/view change.</summary>
+    public void RefreshSelection() {
+        ObjectDisposedException.ThrowIf(disposed,this);version++;lastRequest=null;
+    }
     private void ApplyQuality() {
         if(renderer==null||width<=0||height<=0)return;
         renderer.ApplyQuality(new(quality.Radius,1f/255f,quality.TightBounds,0,0,0,1,new ProjectionGuard(OversizeMode.Reject,.2f)),width,height);

@@ -16,6 +16,22 @@ public static class LiveViewTransform
             Matrix4x4.CreateTranslation(headPosition);
     }
 
+    /// <summary>Align a normalized model with a captured camera at one world metre per source unit.
+    /// The headset stays tracked normally; only the model is transformed.</summary>
+    public static (Vector3 Position, Quaternion Rotation, float Scale) AlignNormalized(
+        ReferenceCamera reference, ModelNormalization normalization, Vector3 headPosition, Quaternion headOrientation)
+    {
+        if (normalization.FlipY)
+            throw new NotSupportedException("Reference alignment requires an unmirrored model (no --flip-y).");
+        float scale = 1f / normalization.Scale;
+        if (!float.IsFinite(scale) || scale <= 0) throw new InvalidDataException("Invalid reference scale.");
+        var rotation = Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(Align(reference, Vector3.Zero, headOrientation)));
+        var position = headPosition - Vector3.Transform(normalization.Point(reference.Position) * scale, rotation);
+        if (!float.IsFinite(position.X) || !float.IsFinite(position.Y) || !float.IsFinite(position.Z))
+            throw new InvalidDataException("Invalid reference position.");
+        return (position, rotation, scale);
+    }
+
     public static ReferenceCamera Camera(ReferenceCamera reference, Matrix4x4 worldToModel,
         Vector3 headPosition, Vector3 headRight, Vector3 headDown, Vector3 headForward)
     {

@@ -251,3 +251,15 @@ Check(Vector3.Distance(Vector3.Transform(liveTranslated.Position-liveReference.P
     try {ProjectedAreaSelector.Select(gs,Matrix4x4.Identity,new[]{view},q,token:canceled.Token);}catch(OperationCanceledException){threw=true;}
     Check(threw,"dynamic selection cancellation");
 }
+
+// Optional reference-camera start for a model normalized around arbitrary bounds.
+var referenceStart = new ReferenceCamera("start",640,480,500,500,new Vector3(5,-2,8),Vector3.UnitX,Vector3.UnitY,Vector3.UnitZ);
+var referenceFit = new ModelNormalization(new Vector3(2,3,-4),120,.8f,false);
+var referenceHead = new Vector3(.4f,1.6f,-.3f);
+var referenceHeadRotation = Quaternion.CreateFromYawPitchRoll(.4f,-.2f,.1f);
+var referencePlacement = LiveViewTransform.AlignNormalized(referenceStart,referenceFit,referenceHead,referenceHeadRotation);
+Vector3 StartPoint(Vector3 p) => Vector3.Transform(referenceFit.Point(p)*referencePlacement.Scale,referencePlacement.Rotation)+referencePlacement.Position;
+Check(Vector3.Distance(StartPoint(referenceStart.Position),referenceHead)<1e-5f,"reference start maps camera position to head");
+Check(Vector3.Distance(StartPoint(referenceStart.Position+referenceStart.Forward),referenceHead+Vector3.Transform(-Vector3.UnitZ,referenceHeadRotation))<1e-5f,"reference start maps forward at original scale");
+Check(Vector3.Distance(StartPoint(referenceStart.Position+referenceStart.Up),referenceHead+Vector3.Transform(Vector3.UnitY,referenceHeadRotation))<1e-5f,"reference start maps up");
+Check(Vector3.Distance(StartPoint(referenceStart.Position+referenceStart.Right),referenceHead+Vector3.Transform(Vector3.UnitX,referenceHeadRotation))<1e-5f,"reference start maps right");

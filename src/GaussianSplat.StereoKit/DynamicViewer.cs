@@ -23,7 +23,9 @@ public sealed class DynamicViewer : IDisposable
     private Task<DynamicGaussianSource>? loading;
     private CancellationTokenSource? loadCancel;
     private string? pendingPath,activePath;
-    private int capacity,steps,page;
+    private int capacity,steps,page,referenceIndex;
+    private ReferenceCamera[] references=[];
+    private ModelNormalization normalization;
     private string[] files=[];
     private Pose pose,mainPanel,movePanel,qualityPanel,modelsPanel;
     private bool placed,showMove,showQuality,showModels,sceneMode,draw=true,disposed;
@@ -46,6 +48,25 @@ public sealed class DynamicViewer : IDisposable
     }
     private void PlacePanels(){mainPanel=Panel(.47f,.18f,.78f);modelsPanel=Panel(-.48f,.18f,.78f);movePanel=Panel(-.48f,-.23f,.78f);qualityPanel=Panel(.48f,-.23f,.78f);}
     private void Place(){grab.Reset();var h=Input.Head;pose=new Pose(h.position+Forward()*(sceneMode?2f:Math.Max(1.4f,size*1.8f))-new Vec3(0,sceneMode?1f:0,0),Quat.Identity);scale=sceneMode?10:1;pitch=yaw=roll=0;}
+    private void LoadReferences(string path,ModelNormalization fit) {
+        references=[];referenceIndex=0;normalization=fit;
+        string sidecar=Path.ChangeExtension(path,".cameras.json");
+        if(!File.Exists(sidecar))return;
+        if(fit.FlipY){report("Reference cameras ignored: --flip-y mirrors the model");return;}
+        try { references=ReferenceCamera.Load(sidecar);report($"Reference cameras: {references.Length} ({sidecar})"); }
+        catch(Exception e){report("Reference cameras ignored: "+e.Message);}
+    }
+    private bool ApplyReference() {
+        if(references.Length==0||engine==null)return false;
+        try {
+            var head=Input.Head;
+            var t=LiveViewTransform.AlignNormalized(references[referenceIndex],normalization,head.position,head.orientation);
+            sceneMode=true;grab.Reset();pitch=yaw=roll=0;scale=t.Scale;pose=new Pose(t.Position,t.Rotation);
+            engine.RefreshSelection();
+            report($"Reference camera {referenceIndex+1}/{references.Length}: {references[referenceIndex].Name}, scale={scale:G6}");
+            return true;
+        }catch(Exception e){report("Reference alignment failed: "+e.Message);return false;}
+    }
     private void BeginLoad(string path) {
         if(loading!=null)return;
         loadCancel=new();var token=loadCancel.Token;activePath=path;status="Loading "+Path.GetFileName(path);report(status);
@@ -58,7 +79,7 @@ public sealed class DynamicViewer : IDisposable
             // Only replace the old model after successful CPU loading.
             engine?.Dispose();engine=null;capacity=quality.Budget;
             engine=new DynamicGaussianRenderer(source,shader,quality,capacity,panelPriority:true);
-            grab.SetBounds(source.Minimum,source.Maximum);Place();status=$"{Path.GetFileName(activePath)} | {source.Count:N0}/{source.SourceCount:N0}";report(status);draw=true;
+            grab.SetBounds(source.Minimum,source.Maximum);LoadReferences(activePath!,source.Normalization);if(!ApplyReference())Place();status=$"{Path.GetFileName(activePath)} | {source.Count:N0}/{source.SourceCount:N0}";report(status);draw=true;
         }catch(Exception e){status="Load error: "+e.Message;report(status);}
         finally{loading=null;loadCancel?.Dispose();loadCancel=null;}
     }
@@ -74,7 +95,8 @@ public sealed class DynamicViewer : IDisposable
         var stat=engine?.Statistics;
         if(stat!=null){UI.Label($"N {stat.SelectedCount:N0}/{stat.SourceCount:N0} | eligible {stat.EligibleCount:N0}");UI.Label($"Select {stat.SelectMilliseconds:F1} / commit {stat.CommitMilliseconds:F1} ms");if(stat.Selecting)UI.Label("Selecting...");if(stat.Error!=null)UI.Label(stat.Error);}
         if(modelDirectory!=null&&UI.Button("Models"))showModels=!showModels;
-        if(UI.Button(sceneMode?"Mode: Scene":"Mode: Object")){sceneMode=!sceneMode;Place();}
+        if(UI.Button(sceneMode?"Mode: Scene":"Mode: Object")){sceneMode=!sceneMode;if(!sceneMode||!ApplyReference()) {Place();engine?.RefreshSelection();}}
+        if(references.Length>0&&UI.Button("Return to camera"))ApplyReference();
         if(UI.Button("Move / rotate"))showMove=!showMove;
         UI.SameLine();if(UI.Button("Quality"))showQuality=!showQuality;
         if(UI.Button(draw?"Draw: ON":"Draw: OFF"))draw=!draw;
@@ -94,7 +116,22 @@ public sealed class DynamicViewer : IDisposable
             UI.WindowBegin(sceneMode?"Scene navigation":"Object transform",ref movePanel,new Vec2(.33f,0));
             if(!sceneMode&&xr){if(UI.Button(directGrab?"Hand grab: ON":"Hand grab: OFF")){directGrab=!directGrab;grab.Reset();}
                 if(UI.Button("Bring within reach")){var headPose=Input.Head;scale=GrabMath.ScaleForReach(scale,(pose.position-headPose.position).Length,.6f);pose.position=headPose.position+headPose.Forward*.6f;grab.Reset();}}
-            UI.Label($"Scale {scale:F2}");UI.HSlider("Scale",ref scale,.2f,sceneMode?50f:5f,.1f);
+            if(references.Length>0&&sceneMode){
+                UI.Label($"Camera {referenceIndex+1}/{references.Length}: {references[referenceIndex].Name}");
+                if(UI.Button("Previous view")){referenceIndex=(referenceIndex+references.Length-1)%references.Length;ApplyReference();}
+                UI.SameLine();if(UI.Button("Next view")){referenceIndex=(referenceIndex+1)%references.Length;ApplyReference();}
+                if(UI.Button("First view")){referenceIndex=0;ApplyReference();}
+                float nominal=1f/normalization.Scale;
+                float relative=scale/nominal;
+                UI.Label($"Scene scale {relative:F2} m/unit");
+                if(UI.HSlider("Scene scale",ref relative,.2f,5f,.05f)){
+                    // Preserve the viewer's current position in source coordinates while scaling.
+                    var headPosition=Input.Head.position;float nextScale=relative*nominal;
+                    pose.position=headPosition+(pose.position-headPosition)*(nextScale/scale);scale=nextScale;
+                }
+            }else{
+                UI.Label($"Scale {scale:F2}");UI.HSlider("Scale",ref scale,.2f,sceneMode?50f:5f,.1f);
+            }
             UI.Label($"Pitch {pitch:F0}");UI.HSlider("Pitch",ref pitch,-180,180,5);
             UI.Label($"Yaw {yaw:F0}");UI.HSlider("Yaw",ref yaw,-180,180,5);
             UI.Label($"Roll {roll:F0}");UI.HSlider("Roll",ref roll,-180,180,5);
@@ -106,7 +143,7 @@ public sealed class DynamicViewer : IDisposable
             UI.SameLine();if(UI.Button("Right"))pose.position+=r*step*sign;
             if(UI.Button("Up"))pose.position+=new Vec3(0,step*sign,0);
             UI.SameLine();if(UI.Button("Down"))pose.position-=new Vec3(0,step*sign,0);
-            if(UI.Button("Reset transform"))Place();UI.WindowEnd();
+            if(UI.Button("Reset transform")){if(!sceneMode||!ApplyReference()){Place();engine?.RefreshSelection();}}UI.WindowEnd();
         }
         if(showQuality)QualityPanel();
         if(!beforeTransform.Equals((pose.position,pose.orientation,scale,pitch,yaw,roll)))grab.Reset();

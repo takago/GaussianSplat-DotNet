@@ -21,6 +21,15 @@ make quest-log
 
 Android ARM64 / OpenXR，StereoKit 0.3.11．.NET 10 Android workload，Android SDK，JDK，ADBが必要．既定のSDK/JDKは `~/Android/Sdk` と `~/Android/jdk`．必要に応じて `ANDROID_HOME`，`JAVA_HOME`，`DOTNET` を設定する．
 
+### 任意の初期視点（参照カメラ）
+
+```sh
+make quest-push MODEL=samples/ViewCheck/train.cameras.json
+make quest-dynamic MODEL=train.splat
+```
+
+モデルと同名の `.cameras.json` があれば，読み込み後に最初の撮影視点へ自動配置する（Sceneモード，1 m/source unit）．`Return to camera` で現在の参照視点へ戻る．Move / rotate の `Previous view` / `Next view` / `First view` で撮影位置を選択できる．選択・描画には引き続き実際のビューワのカメラを使う．JSONは必須ではなく，モデル座標に対応する場合だけ利用する．Linuxではモデルと同じディレクトリに配置する．`--flip-y` のモデルでは参照配置を行わない．
+
 ## 通常ビューワ
 
 ```sh
