@@ -93,7 +93,7 @@ public sealed class DynamicViewer : IDisposable
         UI.WindowBegin("Dynamic Gaussian viewer",ref mainPanel,new Vec2(.36f,0));
         UI.Label(status);UI.Label(fps);UI.Label(camera.Mode);
         var stat=engine?.Statistics;
-        if(stat!=null){UI.Label($"N {stat.SelectedCount:N0}/{stat.SourceCount:N0} | eligible {stat.EligibleCount:N0}");UI.Label($"Select {stat.SelectMilliseconds:F1} / commit {stat.CommitMilliseconds:F1} ms");if(stat.Selecting)UI.Label("Selecting...");if(stat.Error!=null)UI.Label(stat.Error);}
+        if(stat!=null){UI.Label($"N {stat.SelectedCount:N0}/{stat.SourceCount:N0} | eligible {stat.EligibleCount:N0}");UI.Label($"Select {stat.SelectMilliseconds:F1} / commit {stat.CommitMilliseconds:F1} ms");if(stat.Selecting)UI.Label($"Selecting... {stat.PendingAgeMilliseconds:F0} ms");if(stat.HoldingPrevious)UI.Label("Empty result: keeping previous set");UI.Label($"View error {stat.ViewErrorDegrees:F1} deg | empty {stat.EmptyResults}");if(stat.Error!=null)UI.Label(stat.Error);}
         if(modelDirectory!=null&&UI.Button("Models"))showModels=!showModels;
         if(UI.Button(sceneMode?"Mode: Scene":"Mode: Object")){sceneMode=!sceneMode;if(!sceneMode||!ApplyReference()) {Place();engine?.RefreshSelection();}}
         if(references.Length>0&&UI.Button("Return to camera"))ApplyReference();
@@ -155,7 +155,7 @@ public sealed class DynamicViewer : IDisposable
         }
         if(now-lastReport>=2&&intervals.Count>0){intervals.Sort();double P(double p)=>intervals[Math.Clamp((int)Math.Ceiling(p*intervals.Count)-1,0,intervals.Count-1)];
             fps=$"FPS {1000/intervals.Average():F1} | P95 {P(.95):F1} ms | P99 {P(.99):F1} ms";
-            if(engine!=null){var s=engine.Statistics;report($"v0.1.5 {fps} N={s.SelectedCount} budget={quality.Budget} camera={camera.Mode} display={w}x{h} scale={startupScale:F2} select_ms={s.SelectMilliseconds:F2} prepare_ms={s.PrepareMilliseconds:F2} commit_ms={s.CommitMilliseconds:F2} sort_ms={s.SortMilliseconds:F2} keep={s.Retention:F3} updates={s.Updates} discarded={s.Discarded} request_age_ms={s.RequestAgeMilliseconds:F1} selecting={s.Selecting} managed_bytes={GC.GetTotalMemory(false)}");}
+            if(engine!=null){var s=engine.Statistics;report($"v0.1.5 {fps} N={s.SelectedCount} budget={quality.Budget} camera={camera.Mode} display={w}x{h} scale={startupScale:F2} select_ms={s.SelectMilliseconds:F2} prepare_ms={s.PrepareMilliseconds:F2} commit_ms={s.CommitMilliseconds:F2} sort_ms={s.SortMilliseconds:F2} keep={s.Retention:F3} updates={s.Updates} discarded={s.Discarded} request_age_ms={s.RequestAgeMilliseconds:F1} selecting={s.Selecting} pending_age_ms={s.PendingAgeMilliseconds:F1} view_error_deg={s.ViewErrorDegrees:F1} eligible={s.EligibleCount} empty_results={s.EmptyResults} holding_previous={s.HoldingPrevious} managed_bytes={GC.GetTotalMemory(false)}");}
             intervals.Clear();lastReport=now;}
     }
     private void QualityPanel() {

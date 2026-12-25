@@ -25,6 +25,31 @@ public readonly record struct PerspectiveView(Matrix4x4 View, float Left, float 
     }
 }
 
+/// <summary>Motion measured relative to the model, in degrees and approximate world metres
+/// (the viewer uses a rigid, uniformly scaled model transform).</summary>
+public readonly record struct SelectionMotion(float AngleDegrees,float DistanceMetres)
+{
+    public bool IsLarge=>AngleDegrees>=12f||DistanceMetres>=.20f;
+    public static SelectionMotion Between(Matrix4x4 oldModel,PerspectiveView[] oldViews,Matrix4x4 model,PerspectiveView[] views) {
+        if(oldViews.Length!=views.Length||views.Length==0)return new(180,float.PositiveInfinity);
+        float angle=0,distance=0;
+        float scale=new Vector3(model.M11,model.M12,model.M13).Length();
+        if(!(scale>0)||!float.IsFinite(scale))return new(180,float.PositiveInfinity);
+        static float Angle(Vector3 a,Vector3 b)=>MathF.Acos(Math.Clamp(Vector3.Dot(Vector3.Normalize(a),Vector3.Normalize(b)),-1f,1f))*180f/MathF.PI;
+        for(int i=0;i<views.Length;i++) {
+            if(!Matrix4x4.Invert(oldModel*oldViews[i].View,out var a)||!Matrix4x4.Invert(model*views[i].View,out var b))return new(180,float.PositiveInfinity);
+            angle=Math.Max(angle,Math.Max(Angle(new(a.M31,a.M32,a.M33),new(b.M31,b.M32,b.M33)),Angle(new(a.M11,a.M12,a.M13),new(b.M11,b.M12,b.M13))));
+            distance=Math.Max(distance,Vector3.Distance(a.Translation,b.Translation)*scale);
+        }
+        return new(angle,distance);
+    }
+    // Respect the regular interval for small movements; do not add a full interval
+    // after large movements or explicit requests. Only one worker is allowed by the caller.
+    public static bool Ready(double elapsed,float interval,bool force,bool live,bool large)=>
+        force||elapsed>=interval||(live&&large&&elapsed>=.2);
+    public static bool RetainOnEmpty(int previousCount,int budget)=>previousCount>0&&previousCount<=budget;
+}
+
 public sealed record DynamicQuality(int Budget=50000, float Radius=2, float IntervalSeconds=.5f,
     float Retention=.15f, float Margin=.15f, float CostPenalty=1, float RenderScale=.75f,
     bool TightBounds=true, bool StaticShader=true, bool Enabled=true, int SchemaVersion=1)

@@ -32,3 +32,20 @@ Host controls actual projection and clip range; the example assumes a 60-degree 
 - Model switching cancels/waits workers before replacement. StereoKit managed asset wrappers retain their existing GC-based lifetime; repeated load memory and long-term thermal behavior need measurement. CPU source limit is not a promise that every file fits Quest memory.
 - Full scan per request and two-eye calculation may cost more than v0.1.4; no new performance claim. Use the documented head/stereo comparisons before changing defaults. UI and settings write are sample-level and not part of host-required engine API.
 - No changes to remote repository; release after local build and tests. In this preparation environment .NET SDK and XR devices are unavailable. Python mathematical tests and mock adb do not substitute for a C# build or real rendering.
+
+
+### RC1 fix3: intermittent blank views
+
+The legacy train preview kept its last valid GPU frame on empty selection. The
+first generic renderer instead set its displayed ID list to empty. Restore the
+legacy continuity behavior for the same loaded model, unless the previous count
+exceeds the new budget. The current shader/camera still clips off-screen geometry;
+this is not a guarantee that the old subset covers a new viewpoint. A large
+relative turn (12 degrees) or translation (0.20 m) can bypass the regular request
+interval after 0.2 s; explicit refreshes bypass it immediately. The worker remains
+single-flight, and GPU updates remain on the frame thread. No shader or XR lifecycle
+change. Log `eligible`, `empty_results`, `holding_previous`, `pending_age_ms`, and
+`view_error_deg` to distinguish empty selection from delayed coverage. Compare head
+and stereo modes; if the scene is still blank with N>0 and low view error, investigate
+projection/culling mismatch rather than assuming selection latency. Actual frame
+continuity, build and device performance remain to be verified.

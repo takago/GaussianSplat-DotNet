@@ -7,7 +7,13 @@ namespace GaussianSplat.StereoKit;
 
 public sealed record GaussianRenderStatistics(int SourceCount,int SelectedCount,int EligibleCount,bool Selecting,
     double SelectMilliseconds,double PrepareMilliseconds,double CommitMilliseconds,double SortMilliseconds,
-    double RequestAgeMilliseconds,double Retention,int Updates,int Discarded,string? Error);
+    double RequestAgeMilliseconds,double Retention,int Updates,int Discarded,string? Error)
+{
+    public int EmptyResults {get;init;}
+    public bool HoldingPrevious {get;init;}
+    public double PendingAgeMilliseconds {get;init;}
+    public double ViewErrorDegrees {get;init;}
+}
 
 /// <summary>Host-owned dynamic renderer. Construct, Update, Draw and Dispose on the SK frame thread.
 /// Source loading and selection are CPU-only. Does not initialize/shutdown SK or change camera state.
@@ -25,17 +31,22 @@ public sealed class DynamicGaussianRenderer : IDisposable
     private Task<Result>? worker;
     private Color[]? staging;
     private int[] ids=[];
-    private Request? lastRequest;
+    private Request? lastRequest,appliedRequest,activeRequest;
     private DynamicQuality quality;
     private int version,appliedVersion=-1,eligible,updates,discarded,width,height;
-    private double selectMs,prepareMs,commitMs,age,keep=1;
+    private double selectMs,prepareMs,commitMs,age,keep=1,viewError;
+    private int emptyResults;
+    private bool holdingPrevious;
     private string? error;
     private bool disposed;
     private Matrix transform;
     public DynamicQuality Quality=>quality;
     public int Capacity=>capacity;
     public GaussianRenderStatistics Statistics=>new(source.SourceCount,ids.Length,eligible,worker!=null,selectMs,prepareMs,commitMs,
-        renderer?.LastSortMilliseconds??0,age,keep,updates,discarded,error);
+        renderer?.LastSortMilliseconds??0,age,keep,updates,discarded,error) {
+        EmptyResults=emptyResults,HoldingPrevious=holdingPrevious,ViewErrorDegrees=viewError,
+        PendingAgeMilliseconds=worker!=null&&activeRequest!=null?Stopwatch.GetElapsedTime(activeRequest.Started).TotalMilliseconds:0
+    };
     public DynamicGaussianRenderer(DynamicGaussianSource source,Shader shader,DynamicQuality quality,int capacity=0,bool linearize=true,bool panelPriority=false) {
         quality.Validate();this.capacity=capacity==0?quality.Budget:capacity;
         if(this.capacity<quality.Budget||this.capacity>DynamicQuality.MaxBudget)throw new ArgumentOutOfRangeException(nameof(capacity));
@@ -84,7 +95,7 @@ public sealed class DynamicGaussianRenderer : IDisposable
         transform=modelToWorld;var model=Numerics(modelToWorld);
         if(width!=views[0].Width||height!=views[0].Height){width=views[0].Width;height=views[0].Height;version++;ApplyQuality();}
         if(worker?.IsCompleted==true&&(renderer==null||renderer.CanSetFrameWithoutWaiting)) {
-            var done=worker;worker=null;
+            var done=worker;worker=null;activeRequest=null;
             try {
                 var r=done.GetAwaiter().GetResult();
                 if(r.Request.Version!=version)discarded++;
@@ -96,16 +107,28 @@ public sealed class DynamicGaussianRenderer : IDisposable
                         else renderer.SetPreparedFrame(r.Frame!);
                         commitMs=timer.Elapsed.TotalMilliseconds;updates++;
                     }
-                    // Empty selection: never draw stale geometry; reuse allocation when it becomes visible again.
-                    ids=r.Ids;appliedVersion=version;error=null;
+                    // A delayed empty result must not erase the last valid GPU frame.
+                    // Its geometry is still clipped by the CURRENT rendering camera.
+                    // Do not retain more Gaussians than the user's new budget permits.
+                    if(r.Ids.Length==0) {
+                        emptyResults++;holdingPrevious=SelectionMotion.RetainOnEmpty(ids.Length,quality.Budget);
+                        if(!holdingPrevious){ids=[];appliedRequest=null;}
+                    } else {
+                        ids=r.Ids;appliedRequest=r.Request;holdingPrevious=false;
+                    }
+                    appliedVersion=version;error=null;
                 }
             } catch(Exception e){error=e.Message;lastRequest=null;}
         }
+        viewError=appliedRequest==null?0:SelectionMotion.Between(appliedRequest.Transform,appliedRequest.Views,model,views).AngleDegrees;
         if(worker!=null)return;
         bool force=appliedVersion!=version;
-        if(lastRequest!=null&&Stopwatch.GetElapsedTime(lastRequest.Started).TotalSeconds<quality.IntervalSeconds)return;
         if(!force&&(!quality.Enabled||lastRequest!=null&&!Changed(lastRequest,model,views)))return;
-        var request=new Request(model,(PerspectiveView[])views.Clone(),quality,version,Stopwatch.GetTimestamp());lastRequest=request;
+        if(lastRequest!=null) {
+            bool large=SelectionMotion.Between(lastRequest.Transform,lastRequest.Views,model,views).IsLarge;
+            if(!SelectionMotion.Ready(Stopwatch.GetElapsedTime(lastRequest.Started).TotalSeconds,quality.IntervalSeconds,force,quality.Enabled,large))return;
+        }
+        var request=new Request(model,(PerspectiveView[])views.Clone(),quality,version,Stopwatch.GetTimestamp());lastRequest=request;activeRequest=request;
         int[] prior=ids;worker=Task.Run(()=>Select(request,prior));
     }
     public void Draw(){ObjectDisposedException.ThrowIf(disposed,this);if(ids.Length>0)renderer?.Draw(transform);}

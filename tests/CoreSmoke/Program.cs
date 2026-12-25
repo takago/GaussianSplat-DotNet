@@ -263,3 +263,20 @@ Check(Vector3.Distance(StartPoint(referenceStart.Position),referenceHead)<1e-5f,
 Check(Vector3.Distance(StartPoint(referenceStart.Position+referenceStart.Forward),referenceHead+Vector3.Transform(-Vector3.UnitZ,referenceHeadRotation))<1e-5f,"reference start maps forward at original scale");
 Check(Vector3.Distance(StartPoint(referenceStart.Position+referenceStart.Up),referenceHead+Vector3.Transform(Vector3.UnitY,referenceHeadRotation))<1e-5f,"reference start maps up");
 Check(Vector3.Distance(StartPoint(referenceStart.Position+referenceStart.Right),referenceHead+Vector3.Transform(Vector3.UnitX,referenceHeadRotation))<1e-5f,"reference start maps right");
+
+// Dynamic continuity: motion is relative to the model, not merely the head.
+{
+    var start=PerspectiveView.Symmetric(Matrix4x4.Identity,90,1000,1000);
+    var turn=start with {View=Matrix4x4.CreateRotationY(MathF.PI/2)};
+    var still=SelectionMotion.Between(Matrix4x4.Identity,[start],Matrix4x4.Identity,[start]);
+    Check(!still.IsLarge,"dynamic still view is not urgent");
+    var headTurn=SelectionMotion.Between(Matrix4x4.Identity,[start],Matrix4x4.Identity,[turn]);
+    Check(Math.Abs(headTurn.AngleDegrees-90)<.01f&&headTurn.IsLarge,"dynamic large head turn");
+    var modelTurn=SelectionMotion.Between(Matrix4x4.Identity,[start],Matrix4x4.CreateRotationY(MathF.PI/2),[start]);
+    Check(Math.Abs(modelTurn.AngleDegrees-90)<.01f&&modelTurn.IsLarge,"dynamic large model turn");
+    var moved=SelectionMotion.Between(Matrix4x4.CreateScale(10),[start],Matrix4x4.CreateScale(10)*Matrix4x4.CreateTranslation(.3f,0,0),[start]);
+    Check(Math.Abs(moved.DistanceMetres-.3f)<1e-5f&&moved.IsLarge,"dynamic model displacement measured in world units");
+    Check(!SelectionMotion.Ready(.25,.5f,false,true,false)&&SelectionMotion.Ready(.25,.5f,false,true,true),"dynamic urgent interval bypass");
+    Check(!SelectionMotion.Ready(.1,.5f,false,true,true)&&SelectionMotion.Ready(0,.5f,true,false,false),"dynamic urgent minimum and explicit refresh");
+    Check(SelectionMotion.RetainOnEmpty(50000,50000)&&!SelectionMotion.RetainOnEmpty(50000,25000)&&!SelectionMotion.RetainOnEmpty(0,50000),"dynamic empty result continuity respects budget");
+}
