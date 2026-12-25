@@ -5,11 +5,12 @@ using System.Globalization;
 using System.Diagnostics;
 
 try {
-    string? path=null,camerasPath=null,capturePath=null; int cameraIndex=0; bool cpuCull=false; int max=100_000,clipIndex=0; float size=.8f; double rate=1; bool xr=false,flip=false,spin=false,raw=false,sync=false,still=false,inspect=false,once=false;
+    string? path=null,camerasPath=null,capturePath=null; int cameraIndex=0; bool cpuCull=false,sceneView=false; int max=100_000,clipIndex=0; float size=.8f; double rate=1; bool xr=false,flip=false,spin=false,raw=false,sync=false,still=false,inspect=false,once=false;
     string? sweepPath=null; double warmup=2,measure=4; int width=1280,height=800,msaa=0; float radius=3f,alphaCutoff=1f/255f; bool tightBounds=false,noDraw=false;
     float variance=-1,fitTrim=0,maxSigmaPx=0,minOpacity=0,splatScale=1; var guard=new ProjectionGuard(); bool controls=false; GaussianSampling sampling=GaussianSampling.Uniform;
     for(int i=0;i<args.Length;i++) switch(args[i]) {
-        case "--help": Console.WriteLine("Viewer [model.glb|model.gltf|model.ply|model.splat] [--clip N] [--static] [--once] [--rate X] [--inspect] [--max N] [--size meters] [--flip-y] [--xr] [--spin] [--raw-colors] [--sync-sort] [--sweep CSV] [--warmup SEC] [--measure SEC] [--width PX] [--height PX] [--radius 1..3] [--variance 0..4] [--max-sigma-px PX | --max-sigma-fraction F] [--oversize reject|clamp] [--center-margin 0|1..4] [--near-sigma 0..3] [--min-opacity 0..1] [--splat-scale X] [--fit-trim 0..0.24] [--sampling uniform|opacity|prefix|importance] [--controls] [--alpha-cutoff X] [--tight-bounds] [--no-draw (sweep only)] [--msaa 1|2|4|8 (XR only)] [--cameras FILE --camera-index N --capture FILE.ppm [--cpu-cull]]"); return 0;
+        case "--help": Console.WriteLine("Viewer [model.glb|model.gltf|model.ply|model.splat] [--clip N] [--static] [--once] [--rate X] [--inspect] [--max N] [--size meters] [--flip-y] [--xr] [--spin] [--raw-colors] [--sync-sort] [--sweep CSV] [--warmup SEC] [--measure SEC] [--width PX] [--height PX] [--radius 1..3] [--variance 0..4] [--max-sigma-px PX | --max-sigma-fraction F] [--oversize reject|clamp] [--center-margin 0|1..4] [--near-sigma 0..3] [--min-opacity 0..1] [--splat-scale X] [--fit-trim 0..0.24] [--sampling uniform|opacity|prefix|importance] [--controls] [--alpha-cutoff X] [--tight-bounds] [--no-draw (sweep only)] [--msaa 1|2|4|8 (XR only)] [--cameras FILE --camera-index N --capture FILE.ppm [--cpu-cull] | --scene-view --cameras FILE --camera-index N]"); return 0;
+        case "--scene-view":sceneView=true;break;
         case "--cameras":camerasPath=args[++i];break;
         case "--camera-index":cameraIndex=int.Parse(args[++i],CultureInfo.InvariantCulture);break;
         case "--capture":capturePath=args[++i];break;
@@ -50,11 +51,14 @@ try {
     if(!float.IsFinite(radius)||radius<1||radius>3||!float.IsFinite(alphaCutoff)||alphaCutoff<=0||alphaCutoff>.25f)throw new ArgumentException("Radius must be 1..3; alpha cutoff must be >0 and <=0.25.");
     bool external=path!=null&&(Path.GetExtension(path).ToLowerInvariant() is ".splat" or ".ply");
     ReferenceCamera? reference=null;
-    if(camerasPath!=null||capturePath!=null||cpuCull||cameraIndex!=0) {
-        if(camerasPath==null||capturePath==null||!external||xr||sweepPath!=null||controls||spin||flip||fitTrim!=0||inspect||!Path.GetExtension(capturePath).Equals(".ppm",StringComparison.OrdinalIgnoreCase))throw new ArgumentException("Reference capture requires PLY/SPLAT, --cameras FILE --capture FILE.ppm; no XR, sweep, controls, spin, flip, trim or inspect.");
+    if(sceneView||camerasPath!=null||capturePath!=null||cpuCull||cameraIndex!=0) {
+        if(sceneView) {
+            if(camerasPath==null||capturePath!=null||!external||xr||sweepPath!=null||cpuCull||spin||flip||fitTrim!=0||inspect)
+                throw new ArgumentException("Scene preview requires PLY/SPLAT and --cameras FILE; no capture, XR, sweep, CPU culling, spin, flip, trim or inspect.");
+        } else if(camerasPath==null||capturePath==null||!external||xr||sweepPath!=null||controls||spin||flip||fitTrim!=0||inspect||!Path.GetExtension(capturePath).Equals(".ppm",StringComparison.OrdinalIgnoreCase))throw new ArgumentException("Reference capture requires PLY/SPLAT, --cameras FILE --capture FILE.ppm; no XR, sweep, controls, spin, flip, trim or inspect.");
         var cameras=ReferenceCamera.Load(camerasPath);if((uint)cameraIndex>=(uint)cameras.Length)throw new ArgumentOutOfRangeException(nameof(cameraIndex));reference=cameras[cameraIndex];
         if(reference.Width>7680||reference.Height>4320)throw new ArgumentException("Reference output exceeds 7680x4320.");
-        width=reference.Width;height=reference.Height;sync=true;still=true;
+        width=reference.Width;height=reference.Height;still=true;if(!sceneView)sync=true;
     }
     // Preserve test3's synthetic sweep settings; use classic 0.3 pixel^2 filter for desktop external-model viewing.
     if(variance==-1)variance=external && !xr && sweepPath==null && reference==null ? .3f : 0f;
@@ -88,7 +92,8 @@ try {
         render.ApplyQuality(new(radius,alphaCutoff,tightBounds,variance,maxSigmaPx,minOpacity,splatScale,guard),width,height);
         Console.WriteLine(FormattableString.Invariant($"Projection: variance={variance} px^2, max sigma={guard.ResolveSigma(maxSigmaPx,width,height)} px (0=off), mode={guard.Mode}, fraction={guard.SigmaFraction}, center margin={guard.CenterMargin}, near sigma={guard.NearSigma}, min opacity={minOpacity}, scale={splatScale}"));
         Console.WriteLine(FormattableString.Invariant($"Quality: radius={radius} sigma, alpha cutoff={alphaCutoff:G9}, tight bounds={tightBounds}, no draw={noDraw}; MSAA request={(xr?(msaa==0?"default":msaa.ToString()):"desktop fixed 8x")}"));
-        if(reference!=null){
+        if(sceneView)Renderer.ClearColor=new Color(0,0,0,1);
+        if(reference!=null&&!sceneView){
             Renderer.ClearColor=new Color(0,0,0,1);
             ReferenceCapture.Run(render,reference,capturePath!,new(radius,alphaCutoff,tightBounds,variance,maxSigmaPx,minOpacity,splatScale,guard),cpuCull);
             return 0;
@@ -102,12 +107,24 @@ try {
         var head=Input.Head;var center=head.position+head.Forward*Math.Max(1.4f,size*1.8f);var pose=new Pose(center,Quat.Identity);
         var panelPos=head.position+head.Forward*.75f+new Vec3(.32f,.12f,0);
         var panel=new Pose(panelPos,Quat.LookAt(panelPos,head.position));
-        float yaw=0;long frames=0;double last=0,prev=-1;watch.Restart();
+        float yaw=0;long frames=0;double last=0,prev=-1;bool scenePlaced=false;watch.Restart();
         SK.Run(()=>{
             double now=watch.Elapsed.TotalSeconds;
             if(animated){double time=now*rate;if(once)time=Math.Min(time,scene!.Clips[clipIndex].Duration);if(time!=prev){player!.Evaluate(clipIndex,time,!once);render.SetPose(player);prev=time;}}
             if(spin)yaw+=Time.Stepf*20;
-            UI.HandleBegin("GaussianSplat model",ref pose,render.Bounds);UI.HandleEnd();
+            if(sceneView) {
+                // Match the source camera pose to the simulator head at startup.
+                // Raw source units remain intact; navigation then uses the simulator camera.
+                if(!scenePlaced) {
+                    var c=reference!;var h=Input.Head;
+                    static Vec3 V(System.Numerics.Vector3 v)=>new(v.X,v.Y,v.Z);
+                    var source=Quat.LookAt(new Vec3(0,0,0),V(c.Forward),V(c.Up));
+                    pose.orientation=(h.orientation*source.Inverse).Normalized;
+                    pose.position=h.position-pose.orientation*V(c.Position);
+                    scenePlaced=true;
+                    Console.WriteLine($"Scene preview: camera {cameraIndex} ({c.Name}), raw coordinates, 1 m/source unit; simulator FOV may differ from reference capture.");
+                }
+            } else {UI.HandleBegin("GaussianSplat model",ref pose,render.Bounds);UI.HandleEnd();}
             if(controls){
                 var old=(radius,variance,maxSigmaPx,minOpacity,splatScale,alphaCutoff,guard);
                 UI.WindowBegin("Gaussian quality",ref panel,new Vec2(.30f,0));
