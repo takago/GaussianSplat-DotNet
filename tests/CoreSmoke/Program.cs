@@ -1,0 +1,74 @@
+using System.Numerics;
+using System.Text;
+using GSplat.Core;
+
+static void Check(bool ok,string name) { if(!ok) throw new Exception("FAIL: "+name); Console.WriteLine("PASS: "+name); }
+static bool Near(float a,float b)=>Math.Abs(a-b)<1e-5f;
+string[] fields={"x","y","z","f_dc_0","f_dc_1","f_dc_2","opacity","scale_0","scale_1","scale_2","rot_0","rot_1","rot_2","rot_3","f_rest_0"};
+string Header(string format)=>"ply\nformat "+format+" 1.0\nelement vertex 2\n"+string.Concat(fields.Select(x=>"property float "+x+"\n"))+"end_header\n";
+float[] row1={0,0,-2,0,0,0,0,0,MathF.Log(2),MathF.Log(.5f),1,0,0,0,123};
+float[] row2=(float[])row1.Clone(); row2[2]=-1;
+using var bin=new MemoryStream(); using(var bw=new BinaryWriter(bin,Encoding.ASCII,true)) { bw.Write(Encoding.ASCII.GetBytes(Header("binary_little_endian"))); foreach(var row in new[]{row1,row2}) foreach(float x in row) bw.Write(x); }
+bin.Position=0; var m=GaussianLoader.ReadPly(bin);
+Check(m.Splats.Length==2 && m.SourceCount==2,"binary PLY");
+Check(Near(m.Splats[0].AxisY.Length(),2) && Near(m.Splats[0].AxisZ.Length(),.5f),"log scale");
+Check(Near(m.Splats[0].Rgba.X,.5f) && Near(m.Splats[0].Rgba.W,.5f),"SH0 and sigmoid");
+bin.Position=0; Check(GaussianLoader.ReadPly(bin,1).Splats.Length==1,"sampling limit");
+string ascii=Header("ascii")+string.Join('\n',new[]{row1,row2}.Select(row=>string.Join(' ',row.Select(x=>x.ToString(System.Globalization.CultureInfo.InvariantCulture)))))+"\n";
+using var txt=new MemoryStream(Encoding.ASCII.GetBytes(ascii));
+Check(GaussianLoader.ReadPly(txt).Splats[1].Center.Z==-1,"ASCII PLY");
+var sorted=new DepthSorter(m.Splats).Sort(-Vector3.UnitZ);
+Check(sorted.SequenceEqual(new[]{0,1}),"back-to-front order");
+uint[] inds=new uint[12]; DepthSorter.FillIndices(sorted,inds);
+Check(inds.SequenceEqual(new uint[]{0,1,2,0,2,3,4,5,6,4,6,7}),"quad indices");
+Check(Near(m.Fit(2).Splats[1].Center.Z,1),"model normalization");
+var rotated=Gaussian.Create(Vector3.Zero,new Vector3(1,2,3),Quaternion.CreateFromAxisAngle(Vector3.UnitZ,MathF.PI/2),Vector4.One);
+Check(Near(rotated.AxisX.Y,1) && Near(rotated.AxisY.X,-2),"quaternion orientation");
+using var splat=new MemoryStream(); using(var bw=new BinaryWriter(splat,Encoding.ASCII,true)) { foreach(float f in new float[]{1,2,3,.1f,.2f,.3f}) bw.Write(f); bw.Write(new byte[]{255,128,0,200,255,128,128,128}); }
+splat.Position=0; var s=GaussianLoader.ReadSplat(splat).Splats[0];
+Check(s.Center==new Vector3(1,2,3) && Near(s.AxisZ.Length(),.3f) && Near(s.Rgba.W,200f/255),"32-byte SPLAT");
+Check(GaussianModel.Demo(100).Splats.Length==100,"procedural demo");
+Console.WriteLine("CoreSmoke complete.");
+// Radix sort comparison including equal depths and negative coordinates.
+var random=GaussianModel.Demo(10003); var dir=Vector3.Normalize(new Vector3(.4f,-.6f,.8f));
+var radix=new DepthSorter(random.Splats); var order=radix.Sort(dir).ToArray();
+float D(int i) { var p=random.Splats[i].Center; return -(p.X*dir.X+p.Y*dir.Y+p.Z*dir.Z); }
+Check(order.Distinct().Count()==order.Length && Enumerable.Range(1,order.Length-1).All(i=>D(order[i-1])<=D(order[i])+1e-6f),"radix permutation and depth order");
+radix.SetData(m.Splats); Check(radix.Sort(-Vector3.UnitZ).SequenceEqual(new[]{0,1}),"reuse sorter with smaller frame");
+var bindings=new[]{new SkinBinding(0,0,0,0,new Vector4(1,0,0,0))}; var deformed=new Gaussian[1];
+GaussianSkinning.Deform(new[]{rotated},bindings,new[]{Matrix4x4.CreateTranslation(1,2,3)},deformed);
+Check(deformed[0].Center==new Vector3(1,2,3) && deformed[0].AxisX==rotated.AxisX,"skinning transforms center and covariance axes");
+Console.WriteLine("Core tests complete.");
+
+// Standard GLB fixtures, generated independently by Python.
+string sampleDir=Path.Combine(AppContext.BaseDirectory,"GLB");
+var torus=GltfScene.Load(Path.Combine(sampleDir,"torus-static.glb"));
+Check(torus.Model.Splats.Length==5000&&torus.Clips.Length==0&&torus.ColorSpace=="lin_rec709_display","static GLB and SH0");
+var anim=GltfScene.Load(Path.Combine(sampleDir,"torus-animated.glb"));var player=anim.CreatePlayer();
+var original=player.Snapshot();player.Evaluate(0,1,false);var moving=player.Snapshot();
+Check(anim.Clips[0].Duration==4&&Near(player.Palette[0].M42,.15f)&&moving.Splats[0].Center!=original.Splats[0].Center,"TRS animation");
+player.Evaluate(0,4);Check(Vector3.Distance(player.Snapshot().Splats[0].Center,original.Splats[0].Center)<1e-5f,"glTF looping");
+var robot=GltfScene.Load(Path.Combine(sampleDir,"robot-animated.glb"));var rp=robot.CreatePlayer();var rp0=rp.Snapshot();rp.Evaluate(0,1,false);var rp1=rp.Snapshot();
+int fore=Array.FindIndex(robot.Nodes,n=>n.Name=="LForearm"),idx=Array.IndexOf(robot.NodeIds,fore);
+Check(robot.Model.Splats.Length==6000&&idx>=0&&Vector3.Distance(rp0.Splats[idx].Center,rp1.Splats[idx].Center)>.01f,"hierarchy and articulated animation");
+Check(Vector3.Distance(rp1.Splats[idx].Center,Vector3.Transform(robot.Model.Splats[idx].Center,rp.Palette[fore]))<1e-6f,"palette equals transformed center");
+Check(GltfScene.Load(Path.Combine(sampleDir,"robot-animated.glb"),123).Model.Splats.Length==123,"global sampling budget");
+var dist=new DepthSorter(new[]{Gaussian.Create(new Vector3(3,0,0),Vector3.One,Quaternion.Identity,Vector4.One),Gaussian.Create(new Vector3(0,0,2),Vector3.One,Quaternion.Identity,Vector4.One)});
+Check(dist.SortDistance(Vector3.Zero).SequenceEqual(new[]{0,1})&&dist.SortDistance(new Vector3(4,0,0)).SequenceEqual(new[]{1,0}),"camera-distance sort");
+var cubic=new GltfTrack(0,"translation","CUBICSPLINE",new[]{0f,1f},new[]{Vector4.Zero,Vector4.Zero,Vector4.Zero,Vector4.Zero,Vector4.One,Vector4.Zero});
+Check(Near(cubic.Sample(.5f).X,.5f),"cubic spline interpolation");
+var step=new GltfTrack(0,"translation","STEP",new[]{0f,1f},new[]{Vector4.Zero,Vector4.One});Check(step.Sample(.9f)==Vector4.Zero,"STEP interpolation");
+Console.WriteLine("dev3 GLB tests complete.");
+
+// Test4: bounded deterministic sampling, no thinning below budget, robust fit.
+using var weighted=new MemoryStream();
+using(var bw=new BinaryWriter(weighted,Encoding.ASCII,true)) {
+    for(int i=0;i<1000;i++) {foreach(float f in new float[]{i,0,0,.01f,.02f,.03f})bw.Write(f);bw.Write(new byte[]{100,100,100,(byte)(i<500?8:240),255,128,128,128});}
+}
+weighted.Position=0;var ws=GaussianLoader.ReadSplat(weighted,100,GaussianSampling.Opacity);
+weighted.Position=0;var ws2=GaussianLoader.ReadSplat(weighted,100,GaussianSampling.Opacity);
+Check(ws.Splats.Length==100&&ws.Splats.SequenceEqual(ws2.Splats)&&ws.Splats.Count(g=>g.Rgba.W>.5f)>80,"opacity-weighted deterministic selection");
+weighted.Position=0;Check(GaussianLoader.ReadSplat(weighted,2000,GaussianSampling.Opacity).Splats.Length==1000,"no thinning below capacity");
+var fitFixture=new GaussianModel(Enumerable.Range(0,101).Select(i=>Gaussian.Create(new Vector3(i==100?10000:i,0,0),new Vector3(.1f),Quaternion.Identity,Vector4.One)).ToArray());
+var fitRobust=fitFixture.Fit(1,false,.02f);
+Check(fitRobust.Splats.Length==101&&fitRobust.Splats[100].Center.X>10&&fitRobust.Splats[97].Center.X-fitRobust.Splats[2].Center.X>.98f,"robust fit retains outliers but scales central object");

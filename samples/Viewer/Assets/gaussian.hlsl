@@ -1,0 +1,121 @@
+#include "stereokit.hlsli"
+//--name = GSplat/Anisotropic
+//--splat_data = white
+//--node_palette = white
+//--splat_radius = 3.0
+//--splat_alpha_cutoff = 0.00392156862745
+//--splat_tight_bounds = 0.0
+//--splat_texel = 0.0009765625
+//--splat_pixel_x = 0.0015625
+//--splat_pixel_y = 0.0025
+//--splat_variance = 0.0
+//--splat_max_sigma_px = 0.0
+//--splat_min_opacity = 0.0
+//--splat_scale = 1.0
+float splat_texel;
+float splat_pixel_x;
+float splat_pixel_y;
+float splat_variance;
+float splat_max_sigma_px;
+float splat_min_opacity;
+float splat_scale;
+float splat_radius;
+float splat_alpha_cutoff;
+float splat_tight_bounds;
+Texture2D splat_data : register(t0);
+SamplerState splat_data_s : register(s0);
+Texture2D node_palette : register(t1);
+SamplerState node_palette_s : register(s1);
+
+struct VertexIn {
+    float4 position : SV_POSITION;
+    float3 address : NORMAL0;
+    float2 gaussian : TEXCOORD0;
+    float4 color : COLOR0;
+};
+struct VertexOut {
+    float4 position : SV_POSITION;
+    float2 gaussian : TEXCOORD0;
+    float4 color : COLOR0;
+    uint view_id : SV_RenderTargetArrayIndex;
+};
+
+// Derivative of the homogeneous perspective divide, evaluated at the center.
+float2 projectAxis(float3 axis, float4 centerClip, float4x4 world, float4x4 viewProjection) {
+    float4 d = mul(mul(float4(axis,0),world),viewProjection);
+    return (d.xy - (centerClip.xy/centerClip.w)*d.w)/centerClip.w;
+}
+
+VertexOut vs(VertexIn input, uint instance : SV_InstanceID) {
+    VertexOut o;
+    o.view_id = instance % sk_view_count;
+    uint id = instance / sk_view_count;
+    float row=input.address.z;
+    float4 r0=node_palette.SampleLevel(node_palette_s,float2(.125,row),0);
+    float4 r1=node_palette.SampleLevel(node_palette_s,float2(.375,row),0);
+    float4 r2=node_palette.SampleLevel(node_palette_s,float2(.625,row),0);
+    float4 r3=node_palette.SampleLevel(node_palette_s,float2(.875,row),0);
+    float4x4 nodeMatrix=float4x4(r0,r1,r2,r3);
+    float4x4 world = mul(nodeMatrix,sk_inst[id].world);
+    float4x4 vp = sk_viewproj[o.view_id];
+    float2 addr=input.address.xy;
+    float2 stepUV=float2(splat_texel,0);
+    float4 pa=splat_data.SampleLevel(splat_data_s,addr,0);
+    float4 pb=splat_data.SampleLevel(splat_data_s,addr+stepUV,0);
+    float4 pc=splat_data.SampleLevel(splat_data_s,addr+2*stepUV,0);
+    float4 clipPos = mul(mul(float4(pa.w,pb.w,pc.w,1),world),vp);
+    o.gaussian=input.gaussian;
+    o.color=float4(0,0,0,0);
+    o.position=clipPos;
+    // All four vertices take the same branch. Near-plane intersecting Gaussians are approximate.
+    if(clipPos.w <= 0.0001) {
+        o.position=float4(2,2,2,1);
+        return o;
+    }
+    float3 a=pa.xyz*splat_scale;
+    float3 b=pb.xyz*splat_scale;
+    float3 c=pc.xyz*splat_scale;
+    o.color=splat_data.SampleLevel(splat_data_s,addr+3*stepUV,0)*sk_inst[id].color;
+    float2 u=projectAxis(a,clipPos,world,vp);
+    float2 v=projectAxis(b,clipPos,world,vp);
+    float2 w=projectAxis(c,clipPos,world,vp);
+    // C = J A A^T J^T; its Cholesky factor maps a unit Gaussian to the screen ellipse.
+    float xx=dot(float3(u.x,v.x,w.x),float3(u.x,v.x,w.x));
+    float xy=dot(float3(u.x,v.x,w.x),float3(u.y,v.y,w.y));
+    float yy=dot(float3(u.y,v.y,w.y),float3(u.y,v.y,w.y));
+    // Reference-style low-pass: C_pixel += variance * I. NDC units differ by axis.
+    // Keep opacity unchanged (classic 3DGS dilation, not mass-compensated antialiasing).
+    xx+=splat_variance*splat_pixel_x*splat_pixel_x;
+    yy+=splat_variance*splat_pixel_y*splat_pixel_y;
+    if(splat_max_sigma_px>0) {
+        float px=xx/(splat_pixel_x*splat_pixel_x);
+        float py=yy/(splat_pixel_y*splat_pixel_y);
+        float pxy=xy/(splat_pixel_x*splat_pixel_y);
+        float largest=0.5*(px+py+sqrt(max(0.0,(px-py)*(px-py)+4.0*pxy*pxy)));
+        if(largest>splat_max_sigma_px*splat_max_sigma_px) {o.position=float4(2,2,2,1);return o;}
+    }
+    // Optional opacity-aware bound: alpha below cutoff would be discarded anyway.
+    // Defaults retain the test2 geometry and pixel cutoff.
+    float radius=splat_radius;
+    if (splat_tight_bounds>0.5) {
+        radius=min(radius,sqrt(max(0.0,2.0*log(max(o.color.a/splat_alpha_cutoff,1.0)))));
+    }
+    float2 extent=radius*sqrt(max(float2(xx,yy),float2(0,0)));
+    if(any(abs(clipPos.xy/clipPos.w)-extent>1.0) || o.color.a<max(splat_alpha_cutoff,splat_min_opacity)) {
+        o.position=float4(2,2,2,1); return o;
+    }
+    float l00=sqrt(max(xx,1e-12));
+    float l10=xy/l00;
+    float l11=sqrt(max(yy-l10*l10,1e-12));
+    o.gaussian=input.gaussian*(radius/3.0);
+    float2 offset=float2(l00*o.gaussian.x,l10*o.gaussian.x+l11*o.gaussian.y);
+    o.position.xy += offset * clipPos.w;
+    return o;
+}
+float4 ps(VertexOut input) : SV_TARGET {
+    float radius2=dot(input.gaussian,input.gaussian);
+    clip(splat_radius*splat_radius-radius2);
+    float alpha=min(0.99,input.color.a*exp(-0.5*radius2));
+    clip(alpha-splat_alpha_cutoff);
+    return float4(input.color.rgb,alpha); // straight alpha; StereoKit Transparency.Blend
+}

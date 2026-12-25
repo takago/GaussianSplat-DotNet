@@ -1,0 +1,26 @@
+.PHONY: build run test clean
+build:
+	./tools/build.sh
+run: build
+	./run.sh --spin
+test:
+	@d=$${DOTNET:-dotnet}; if ! command -v "$$d" >/dev/null; then d="$$HOME/.dotnet/dotnet"; fi; "$$d" run -c Release --project tests/CoreSmoke/CoreSmoke.csproj
+clean:
+	dotnet clean samples/Viewer/Viewer.csproj
+.PHONY: bench
+bench:
+	@d=$${DOTNET:-dotnet}; if ! command -v "$$d" >/dev/null; then d="$$HOME/.dotnet/dotnet"; fi; "$$d" run -c Release --project tests/SortBench/SortBench.csproj
+
+.PHONY: quest-apk quest-install quest-start quest-push quest-log quest-stop
+quest-apk:
+	./tools/quest.sh build
+quest-install:
+	./tools/quest.sh install
+quest-start:
+	./tools/quest.sh start
+quest-push:
+	./tools/quest.sh push "$(MODEL)"
+quest-log:
+	./tools/quest.sh log
+quest-stop:
+	./tools/quest.sh stop

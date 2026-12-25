@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-android</TargetFramework><OutputType>Exe</OutputType>
+    <AssemblyName>GSplat.Viewer.Android</AssemblyName>
+    <RuntimeIdentifier>android-arm64</RuntimeIdentifier><SupportedOSPlatformVersion>29</SupportedOSPlatformVersion>
+    <ApplicationId>jp.takago.gsplat.viewer</ApplicationId><ApplicationTitle>GSplat Viewer</ApplicationTitle>
+    <ApplicationVersion>1</ApplicationVersion><ApplicationDisplayVersion>0.1.0-quest1</ApplicationDisplayVersion>
+    <AndroidManifest>Properties/AndroidManifest.xml</AndroidManifest>
+    <AndroidPackageFormats>apk</AndroidPackageFormats><PublishTrimmed>false</PublishTrimmed><RunAOTCompilation>false</RunAOTCompilation>
+    <SKOpenXRLoader>Standard</SKOpenXRLoader><AndroidEnableMarshalMethods>false</AndroidEnableMarshalMethods>
+    <GSplatShaderPath Condition="'$(GSplatShaderPath)' == ''">$(MSBuildProjectDirectory)/Generated/gaussian.hlsl.sks</GSplatShaderPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="StereoKit" Version="0.3.11" />
+    <ProjectReference Include="../../src/GSplat.StereoKit/GSplat.StereoKit.csproj" />
+    <AndroidAsset Include="$(GSplatShaderPath)" Link="gaussian.hlsl.sks" LogicalName="gaussian.hlsl.sks" />
+    <AndroidAsset Include="../ViewCheck/torus-face-on.glb" Link="torus-face-on.glb" LogicalName="torus-face-on.glb" />
+    <AndroidAsset Include="../ViewCheck/torus-pitch.glb" Link="torus-pitch.glb" LogicalName="torus-pitch.glb" />
+    <AndroidAsset Include="../GLB/robot-animated.glb" Link="robot-animated.glb" LogicalName="robot-animated.glb" />
+  </ItemGroup>
+  <Target Name="CheckGaussianShader" BeforeTargets="PrepareForBuild" Condition="'$(DesignTimeBuild)' != 'true'">
+    <Error Condition="!Exists('$(GSplatShaderPath)')" Text="Compiled Gaussian shader missing. Run make quest-apk from the repository root." />
+  </Target>
+</Project>

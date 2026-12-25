@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/GSplat.StereoKit/GSplat.StereoKit.csproj" />
+    <PackageReference Include="StereoKit" Version="0.3.11" />
+  </ItemGroup>
+</Project>

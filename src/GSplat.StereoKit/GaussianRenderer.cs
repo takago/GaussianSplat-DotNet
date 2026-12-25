@@ -1,0 +1,186 @@
+using GSplat.Core;
+using StereoKit;
+using System.Numerics;
+using System.Diagnostics;
+namespace GSplat.StereoKit;
+
+/// <summary>All StereoKit calls must be on the frame thread. Static sorts may run on a worker.</summary>
+public sealed class GaussianRenderer
+{
+    public const int MaxGaussians=2_097_152;
+    private readonly int Width,PerRow;
+    private readonly Mesh mesh;
+    private readonly Material material;
+    private readonly Tex dataTexture, paletteTexture;
+    private readonly GaussianModel model;
+    private readonly int[] nodeIds;
+    private readonly Color[] palettePixels;
+    private readonly bool distanceSort;
+    private readonly GltfScene? scene;
+    private readonly DepthSorter sorter;
+    private readonly Color[] pixels;
+    private readonly int height,capacity;
+    private readonly bool linearize;
+    private uint[] indices;
+    private Vector3 lastDirection;
+    private bool sorted,dirty=true;
+    private long lastSortTick;
+    private Task<double>? pending;
+    public int Count { get; private set; }
+    public double LastSortMilliseconds { get; private set; }
+    public double LastUploadMilliseconds { get; private set; }
+    public double LastFrameUploadMilliseconds { get; private set; }
+    public long CompletedSorts { get; private set; }
+    public long IndexUploads { get; private set; }
+    public bool AsyncSort { get; set; } = true;
+    public bool SortPending => pending!=null;
+    public float SortIntervalSeconds { get; set; } = 0.033f;
+    public float SortAngleDegrees { get; set; } = 0.5f;
+    public Bounds Bounds => mesh.Bounds;
+    private static Vec3 SKVec(Vector3 v)=>new(v.X,v.Y,v.Z);
+    private static Color Axis(Vector3 v,float p)=>new(v.X,v.Y,v.Z,p);
+    private static float Linear(float c)=>c<=.04045f?c/12.92f:MathF.Pow((c+.055f)/1.055f,2.4f);
+
+    public GaussianRenderer(GaussianModel model, Shader shader, bool linearizeColors=true,int capacity=0,GltfScene? scene=null,GltfPlayer? player=null)
+    {
+        if((scene==null)!=(player==null)||scene!=null&&!ReferenceEquals(model,scene.Model))throw new ArgumentException("Scene, model and player must match.");
+        this.scene=scene; this.model=model; distanceSort=scene!=null;
+        nodeIds=scene?.NodeIds??new int[model.Splats.Length];
+        int paletteHeight=scene?.Nodes.Length??1; palettePixels=new Color[4*paletteHeight];
+        this.capacity=Math.Max(capacity,model.Splats.Length);
+        if(this.capacity>MaxGaussians) throw new ArgumentException("Maximum 2,097,152 Gaussians per renderer.");
+        Width=this.capacity>1_048_576?2048:1024;PerRow=Width/4;
+        linearize=linearizeColors;
+        sorter=new DepthSorter(model.Splats,this.capacity); indices=new uint[checked(model.Splats.Length*6)];
+        height=(this.capacity+PerRow-1)/PerRow;
+        pixels=new Color[Width*height];
+        var vertices=new Vertex[checked(this.capacity*4)];
+        var corners=new[]{new Vec2(-3,-3),new Vec2(3,-3),new Vec2(3,3),new Vec2(-3,3)};
+        for(int i=0;i<this.capacity;i++) {
+            int x=(i%PerRow)*4,y=i/PerRow;
+            var addr=new Vec3((x+.5f)/Width,(y+.5f)/height,((i<nodeIds.Length?nodeIds[i]:0)+.5f)/paletteHeight);
+            for(int j=0;j<4;j++) vertices[i*4+j]=new Vertex(new Vec3(0,0,0),addr,corners[j],Color32.White);
+        }
+        dataTexture=new Tex(TexType.ImageNomips,TexFormat.Rgba128);
+        dataTexture.SampleMode=TexSample.Point;
+        material=new Material(shader) { Transparency=Transparency.Blend,DepthWrite=false,FaceCull=Cull.None };
+        material.SetTexture("splat_data",dataTexture);
+        material.SetFloat("splat_texel",1f/Width);
+        SetQuality();
+        SetProjection();
+        paletteTexture=new Tex(TexType.ImageNomips,TexFormat.Rgba128);
+        paletteTexture.SampleMode=TexSample.Point; material.SetTexture("node_palette",paletteTexture);
+        mesh=new Mesh { KeepData=false };
+        mesh.SetVerts(vertices,false);
+        UploadFrame(model);
+        if(player!=null) SetPose(player); else UploadPalette(new[]{Matrix4x4.Identity});
+        SortAndUpload(Vector3.UnitZ); // valid mesh before first Draw
+        sorted=false; dirty=true;
+    }
+    // Frame-thread only. The mesh's fixed +/-3 sigma coordinates are rescaled in HLSL.
+    public void SetQuality(float radius=3f,float alphaCutoff=1f/255f,bool tightBounds=false) {
+        if(!float.IsFinite(radius)||radius<1||radius>3||!float.IsFinite(alphaCutoff)||alphaCutoff<=0||alphaCutoff>.25f)
+            throw new ArgumentOutOfRangeException(nameof(radius),"Radius must be 1..3; alpha cutoff must be >0 and <=0.25.");
+        material.SetFloat("splat_radius",radius);
+        material.SetFloat("splat_alpha_cutoff",alphaCutoff);
+        material.SetFloat("splat_tight_bounds",tightBounds?1f:0f);
+        if(MathF.Abs(material.GetFloat("splat_radius")-radius)>1e-6f||MathF.Abs(material.GetFloat("splat_alpha_cutoff")-alphaCutoff)>1e-7f||MathF.Abs(material.GetFloat("splat_tight_bounds")-(tightBounds?1f:0f))>1e-6f)
+            throw new InvalidOperationException("Quality shader parameters missing or stale. Rebuild the test3 shader.");
+    }
+    // Pixel-space low-pass filter for known render target dimensions. Zero disables it.
+    // Optional maximum projected sigma rejects whole splats, not a change to source data.
+    public void SetProjection(int width=1280,int height=800,float variance=0,float maxSigmaPixels=0,float minAlpha=0,float scale=1) {
+        if(width<=0||height<=0||!float.IsFinite(variance)||variance<0||variance>4||!float.IsFinite(maxSigmaPixels)||maxSigmaPixels<0||!float.IsFinite(minAlpha)||minAlpha<0||minAlpha>1||!float.IsFinite(scale)||scale<=0||scale>4)throw new ArgumentOutOfRangeException(nameof(variance));
+        material.SetFloat("splat_pixel_x",2f/width);material.SetFloat("splat_pixel_y",2f/height);
+        material.SetFloat("splat_variance",variance);material.SetFloat("splat_max_sigma_px",maxSigmaPixels);
+        material.SetFloat("splat_min_opacity",minAlpha);material.SetFloat("splat_scale",scale);
+    }
+    private void UploadPalette(Matrix4x4[] matrices) {
+        if(matrices.Length*4!=palettePixels.Length)throw new ArgumentException("Palette count mismatch.");
+        for(int i=0;i<matrices.Length;i++){var m=matrices[i];int p=i*4;palettePixels[p]=new Color(m.M11,m.M12,m.M13,m.M14);palettePixels[p+1]=new Color(m.M21,m.M22,m.M23,m.M24);palettePixels[p+2]=new Color(m.M31,m.M32,m.M33,m.M34);palettePixels[p+3]=new Color(m.M41,m.M42,m.M43,m.M44);}
+        paletteTexture.SetColors(4,matrices.Length,palettePixels);
+    }
+    // Gaussian data remains resident. Only pose palette and sort indices change.
+    public void SetPose(GltfPlayer player){
+        if(!distanceSort||!ReferenceEquals(scene,player.Scene))throw new InvalidOperationException("Player does not match glTF scene renderer.");
+        FinishPending(false);var start=Stopwatch.GetTimestamp();
+        UploadPalette(player.Palette);sorter.SetTransformedCenters(model.Splats,nodeIds,player.Palette);
+        var (lo,hi)=player.Bounds();mesh.Bounds=new Bounds(SKVec((lo+hi)*.5f),SKVec(hi-lo));dirty=true;
+        LastFrameUploadMilliseconds=Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+    }
+    // Vertex buffer is immutable; centers packed into unused axis alpha channels.
+    public void SetFrame(GaussianModel model) {
+        if(distanceSort)throw new InvalidOperationException("Use SetPose for glTF scenes.");
+        UploadFrame(model);
+    }
+    private void UploadFrame(GaussianModel model) {
+        FinishPending(false); // never mutate sorter/indices while worker owns them
+        if(model.Splats.Length>capacity) throw new ArgumentException("Frame exceeds renderer capacity.");
+        var start=Stopwatch.GetTimestamp();
+        Count=model.Splats.Length;
+        if(indices.Length!=Count*6) indices=new uint[checked(Count*6)];
+        sorter.SetData(model.Splats);
+        Vector3 lo=new(float.PositiveInfinity),hi=new(float.NegativeInfinity);
+        for(int i=0;i<Count;i++) {
+            var g=model.Splats[i]; int p=i*4;
+            pixels[p]=Axis(g.AxisX,g.Center.X); pixels[p+1]=Axis(g.AxisY,g.Center.Y); pixels[p+2]=Axis(g.AxisZ,g.Center.Z);
+            var c=g.Rgba;
+            pixels[p+3]=linearize?new Color(Linear(c.X),Linear(c.Y),Linear(c.Z),c.W):new Color(c.X,c.Y,c.Z,c.W);
+            var r=3*new Vector3(
+                MathF.Sqrt(g.AxisX.X*g.AxisX.X+g.AxisY.X*g.AxisY.X+g.AxisZ.X*g.AxisZ.X),
+                MathF.Sqrt(g.AxisX.Y*g.AxisX.Y+g.AxisY.Y*g.AxisY.Y+g.AxisZ.Y*g.AxisZ.Y),
+                MathF.Sqrt(g.AxisX.Z*g.AxisX.Z+g.AxisY.Z*g.AxisY.Z+g.AxisZ.Z*g.AxisZ.Z));
+            lo=Vector3.Min(lo,g.Center-r); hi=Vector3.Max(hi,g.Center+r);
+        }
+        dataTexture.SetColors(Width,height,pixels);
+        mesh.Bounds=new Bounds(SKVec((lo+hi)*.5f),SKVec(hi-lo));
+        dirty=true;
+        LastFrameUploadMilliseconds=Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+    }
+    private double Sort(Vector3 direction) {
+        var start=Stopwatch.GetTimestamp();
+        DepthSorter.FillIndices(distanceSort?sorter.SortDistance(direction):sorter.Sort(direction),indices);
+        return Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+    }
+    private void Upload() {
+        var start=Stopwatch.GetTimestamp(); mesh.SetInds(indices);
+        LastUploadMilliseconds=Stopwatch.GetElapsedTime(start).TotalMilliseconds; IndexUploads++;
+    }
+    private void SortAndUpload(Vector3 direction) { LastSortMilliseconds=Sort(direction); CompletedSorts++; Upload(); }
+    private void FinishPending(bool upload) {
+        if(pending==null) return;
+        var work=pending; pending=null;
+        LastSortMilliseconds=work.GetAwaiter().GetResult(); CompletedSorts++;
+        if(upload) Upload();
+    }
+    public void Draw(Matrix transform)
+    {
+        var head=Input.Head.Forward;
+        var origin=transform.Transform(new Vec3(0,0,0));
+        var x=transform.Transform(new Vec3(1,0,0))-origin;
+        var y=transform.Transform(new Vec3(0,1,0))-origin;
+        var z=transform.Transform(new Vec3(0,0,1))-origin;
+        static float Dot(Vec3 a,Vec3 b)=>a.x*b.x+a.y*b.y+a.z*b.z;
+        var direction=new Vector3(Dot(x,head),Dot(y,head),Dot(z,head));
+        if(direction.LengthSquared()<1e-20f) return;
+        direction=Vector3.Normalize(direction);
+        if(distanceSort){
+            // Convert the camera into scene coordinates. Exact for rigid/uniform root transforms.
+            var world=new Matrix4x4(x.x,x.y,x.z,0,y.x,y.y,y.z,0,z.x,z.y,z.z,0,origin.x,origin.y,origin.z,1);
+            if(!Matrix4x4.Invert(world,out var inv))return;
+            var h=Input.Head.position;direction=Vector3.Transform(new Vector3(h.x,h.y,h.z),inv);
+        }
+        if(pending?.IsCompleted==true) FinishPending(true);
+        var now=Stopwatch.GetTimestamp();
+        float threshold=MathF.Cos(Math.Clamp(SortAngleDegrees,0,180)*MathF.PI/180);
+        bool changed=distanceSort?Vector3.DistanceSquared(direction,lastDirection)>0.000004f:Vector3.Dot(direction,lastDirection)<threshold;
+        if(dirty||!sorted||(pending==null&&changed&&(now-lastSortTick)/(double)Stopwatch.Frequency>=SortIntervalSeconds)) {
+            if(dirty||!sorted||!AsyncSort) { FinishPending(false); SortAndUpload(direction); }
+            else pending=Task.Run(()=>Sort(direction));
+            lastDirection=direction; lastSortTick=now; sorted=true; dirty=false;
+        }
+        mesh.Draw(material,transform);
+    }
+    // Call before SK.Shutdown; no GPU API calls are made by worker threads.
+    public void CompleteSort()=>FinishPending(false);
+}
