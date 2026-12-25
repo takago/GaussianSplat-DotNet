@@ -10,7 +10,7 @@ ADB=${ADB:-$ANDROID_HOME/platform-tools/adb}
 if [[ ! -x "$ADB" ]]; then ADB=adb; fi
 pkg=jp.takago.gaussiansplat.viewer
 remote=/sdcard/Android/data/$pkg/files/models
-apk="$root/dist/GaussianSplat-Viewer-v0.1.3-dev4-quest-fix1-arm64.apk"
+apk="$root/dist/GaussianSplat-Viewer-v0.1.3-arm64.apk"
 project=samples/Viewer.Android/Viewer.Android.csproj
 case "${1:-}" in
  build)
@@ -40,7 +40,7 @@ case "${1:-}" in
    "$ADB" shell am start -W -n "$pkg/.MainActivity"
    ;;
  preview-start)
-   count=${2:-50000}; radius=${3:-3}; panel=${4:-false}
+   count=${2:-50000}; radius=${3:-2}; panel=${4:-false}
    case "$count" in 25000|50000) ;; *) echo 'Preview count must be 25000 or 50000.' >&2; exit 2;; esac
    case "$radius" in 2|2.0|2.5|3|3.0) ;; *) echo 'Preview radius must be 2, 2.5 or 3.' >&2; exit 2;; esac
    case "$panel" in true|false) ;; *) exit 2;; esac

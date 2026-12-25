@@ -2,7 +2,7 @@
 # Push the exact offline-selected model and camera sidecar; launch the opt-in preset.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-count=${1:-50000}; radius=${2:-3}; panel=${3:-false}
+count=${1:-50000}; radius=${2:-2}; panel=${3:-false}
 case "$count" in 25000|50000) ;; *) echo 'Usage: tools/train-quest-preview.sh [25000|50000] [2|2.5|3] [true|false (panel)]' >&2; exit 2;; esac
 case "$radius" in 2|2.0|2.5|3|3.0) ;; *) echo 'Invalid radius' >&2; exit 2;; esac
 case "$panel" in true|false) ;; *) echo 'Panel must be true or false' >&2; exit 2;; esac

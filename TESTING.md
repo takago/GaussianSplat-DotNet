@@ -1,5 +1,7 @@
 # GaussianSplat-DotNet dev3 テスト手順（Linux）
 
+> Historical development notes below. For current release commands and hardware evidence, see [v0.1.3 release notes](RELEASE_NOTES.md) and [README](README.md).
+
 test3では描画シェーダとビューワに品質調整機能を追加した．ローダとソートは変更していない．MotionAI への依存や統合はない．.NET 10 SDK，StereoKit 0.3.11，make，Python 3，bash を使用する．
 
 ```bash
@@ -79,3 +81,7 @@ StereoKit v0.3.11の `StereoKitC/xr_backends/window.cpp` の `window_surface_res
 デスクトップでは `--msaa` を拒否し，変更できたように見せない．XRの手動起動では `--xr --msaa 1` 等を初期化時に要求可能（実際に適用されるかはランタイム依存）．今回の自動sweepはデスクトップ専用で，MSAA比較は未実施．StereoKit本体は改造しない．
 
 今回追加したC#・HLSLは配布側で未コンパイル．prepare後，まず通常の静止・アニメーション表示も再確認する．GPU時間の直接計測・画質の自動評価は未対応．
+
+## v0.1.3 release regression
+
+Run `./test.sh prepare`, `python3 tools/check-projection-math.py`, `python3 tools/check-view-selection.py` and `make quest-apk`. Check normal Linux static/animated GLB, normal Quest model and panel interaction, Exit/relaunch and system-menu resume, and fixed-view Quest preview at 50k/2σ. A build or static check does not replace these hardware checks. See README.md for generating preview subsets. The view-selection experiment supports verified reference reuse and resume; generic reference-matrix captures do not automatically ignore process failures.

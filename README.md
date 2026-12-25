@@ -1,67 +1,69 @@
 # GaussianSplat-DotNet
 
-Experimental 3D Gaussian Splatting library and viewer for .NET and StereoKit. Independent of MotionAI-DotNet, VoiceEngine-DotNet and Unity. No custom asset format or modified StereoKit runtime.
+A .NET library and experimental 3D Gaussian Splatting viewer for Linux and Meta Quest, built on StereoKit 0.3.11. Pure C# model processing and CPU sorting, with a custom HLSL renderer. Independent of MotionAI-DotNet, VoiceEngine-DotNet and Unity; no modified StereoKit runtime.
 
-**v0.1.3-dev3 — unvalidated development candidate based on v0.1.0.** See [projection guard tests](docs/PROJECTION-GUARDS.md) and [dev2 development history](docs/V013-DEVELOPMENT.md). Basic Linux and Meta Quest rendering have been observed on hardware. Large scenes remain a work in progress; this is not a production renderer or a full glTF conformance implementation.
+**v0.1.3 (experimental pre-release).** View-dependent offline selection makes large scenes recognizable with a much smaller rendering budget. A 50,000-splat train preview at 2σ was observed to run smoothly on Quest 2. Sustained FPS and general multi-view quality are not yet established.
 
-## Quick start: Linux
+## Quick start — Linux
 
-Install .NET 10 SDK, bash, make, Python 3 and a working graphics environment. StereoKit 0.3.11 is restored by NuGet.
+Install .NET 10 SDK, make, bash, Python 3 and working graphics drivers. NumPy is needed only for offline selection and its tests (`sudo apt install python3-numpy` on Ubuntu/Mint).
 
 ```sh
 ./test.sh prepare
-./test.sh model samples/ViewCheck/torus-face-on.glb
+./test.sh static
 ./test.sh robot
-./test.sh model /path/to/model.splat --max 300000 --controls
+./run.sh /path/to/model.splat --max 50000 --sampling importance --controls
 ```
 
-Use `--flip-y` if needed, `--inspect` for metadata without GPU initialization, and `./test.sh help` for tests. Generated GLB fixtures are included; external scans are not.
+Use `--inspect` for metadata without initializing graphics, `--flip-y` if needed, or `./run.sh --help` for options. PLY/SPLAT sampling modes are uniform, opacity, prefix and importance. GLB supports a limited uncompressed Gaussian extension and node TRS animation.
 
-## Quick start: Meta Quest
+## Quick start — Quest
 
-Requires the .NET 10 Android workload, Android SDK/JDK, ADB and developer mode on Quest.
+With .NET 10 Android workload, Android SDK/JDK, ADB and Quest developer mode:
 
 ```sh
 make quest-apk
 make quest-install
 make quest-start
-# After first launch, transfer a local model:
 make quest-push MODEL=/path/to/model.splat
 ```
 
-The development-signed ARM64 APK is `dist/GaussianSplat-Viewer-v0.1.3-dev3-arm64.apk`. Use the same signing key when updating. App ID: `jp.takago.gaussiansplat.viewer`. See [QUEST.md](QUEST.md) for controls and limitations.
+Refresh the model list in the viewer after transfer. APK: `dist/GaussianSplat-Viewer-v0.1.3-arm64.apk` (development-signed ARM64). App ID: `jp.takago.gaussiansplat.viewer`. Keep the same signing key to update without uninstalling. See [QUEST.md](QUEST.md).
 
-## Features
+## Large-scene experiment (train)
 
-- Original 3DGS PLY and 32-byte SPLAT; a subset of uncompressed `KHR_gaussian_splatting` GLB/glTF (SH0).
-- glTF node TRS animation and hierarchical rigid parts; custom StereoKit HLSL anisotropic rendering.
-- Pure C# SIMD/radix sorting; asynchronous sorting for static models; quality controls and uniform/opacity-weighted sampling.
-- Desktop benchmarks and Quest viewer: model selection, direct hand manipulation, object/scene modes, independent panels, scene navigation and reference camera sidecars (train fallback).
-- XR process lifecycle protection after relaunch; optional viewer-only panel-priority rendering and model visibility.
+Obtain the original compatible `train.splat` separately from [antimatter15/splat](https://github.com/antimatter15/splat); external scans are not bundled. The supplied reference camera JSON must match that dataset. Generate fixed-view subsets without rendering:
+
+```sh
+python3 tools/view-selection.py ~/Downloads/train.splat \
+  --cameras samples/ViewCheck/train.cameras.json \
+  --counts 25000 50000 --select-only
+./tools/train-preview.sh 50000
+# Build/install the Quest APK first, then put on the headset:
+./tools/train-quest-preview.sh 50000 2 false
+```
+
+The scripts use camera 0 and the newest matching subset by default; set `TRAIN_PREVIEW_DIR` to the exact output directory to avoid mixing experiments. Use only subsets generated for camera 0 with the bundled cameras and default guard settings. The selection experiment defaults to 3σ and 20% relative rejection; Quest preview uses 2σ for lower draw cost. Add `true` as the last Quest argument for a small control/FPS panel. For normal viewer mode: `make quest-stop` then `make quest-start`.
+
+This is **offline, single-view selection**, not live LOD. Large viewpoint changes can expose missing geometry. For evaluation, omit `--select-only` to capture reference images; see [experiment guide](docs/VIEW-SELECTION-EXPERIMENT.md) for verified reference reuse and resume.
+
+## Library and renderer
+
+- `src/GaussianSplat.Core`: PLY/SPLAT, limited uncompressed Gaussian GLB/glTF (SH0), normalization, camera JSON, sampling and CPU depth sort.
+- `src/GaussianSplat.StereoKit`: anisotropic splat rendering adapter and quality settings.
+- `samples/Viewer`, `samples/Viewer.Android`: Linux and Quest viewers, object manipulation and experimental scene preview.
+- `tests`, `tools`: smoke tests, sort benchmark, reference captures, projection comparisons and offline view selection.
+
+Projection guards are opt-in: reject or clamp oversized screen-space covariance, relative/fixed sigma, center and approximate eye-plane guards. Legacy defaults remain for the general viewer. CPU frustum filtering is reference-capture-only and is not enabled for live Quest rendering. Panel priority is an optional viewer overlay, not general mixed-geometry occlusion.
 
 ## Evidence and limits
 
-The developer observed the torus and `plush.splat` on Quest 2, with roughly 71 FPS at 50,000 Gaussians in the latter test. The double-image relaunch issue was resolved in the developer's test. The train became recognizable from reference views, but remained visually cluttered. These are earlier interactive observations, not a benchmark of every feature in the final release. Actual refresh rate/MSAA and GPU timings were not independently measured. The final panel-priority change needs headset regression testing.
+At Linux camera 0, 50k Screen Area yielded 21.29 dB PSNR against the guarded full-count image (1,026,282 loaded splats), versus 14.67 dB for 50k static Importance at 3σ. This is relative image similarity, not ground truth. Quest 2 displayed the 50k subset smoothly at 2σ in a developer observation; 3σ flickered. No measured 72 FPS claim. See [release notes](RELEASE_NOTES.md) for scope and regression requirements.
 
-At present the Quest viewer selects at most 300,000 splats; uniform or opacity-weighted selection is not a true LOD. Large scene quality/performance, accurate camera alignment, memory use, stereo sort order and repeated model changes need further evaluation. Higher SH, GPU sorting, SPZ/SOG/ASOG, VRMA, Gaussian skeletal skinning, MR passthrough are not implemented. Panel priority is a viewer-only overlay option, not a solution for correct mixed-geometry occlusion. See [TESTING.md](TESTING.md) and [desktop measurements](docs/TEST-RESULTS.md).
-
-## Layout and development policy
-
-- `src/GaussianSplat.Core`: model loading, animation and CPU sorting.
-- `src/GaussianSplat.StereoKit`: rendering adapter.
-- `samples/Viewer`, `samples/Viewer.Android`: desktop and Quest viewers.
-- `tests`, `tools`: smoke tests, benchmarks and build tools.
-
-Prefer official StereoKit rendering support when available. Keep the backend replaceable; evaluate benefit, feasibility, complexity and maintenance cost before adding features.
-
-Specification: [KHR_gaussian_splatting](https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Khronos/KHR_gaussian_splatting). Dependency: [StereoKit](https://github.com/StereoKit/StereoKit). Train camera data attribution: [third-party notices](docs/THIRD-PARTY-NOTICES.md).
+Live view-dependent selection, GPU sorting, hierarchy/LOD, higher SH, compressed SPZ/SOG/ASOG and general Gaussian skinning are not implemented. Large-scene memory, stereo sorting and temporal stability need evaluation. External scenes are excluded from release archives.
 
 ## 日本語の概要
 
-StereoKit上で3DGSを表示・再生する実験用.NETライブラリ．LinuxとQuest 2で基本描画を確認した．Quest版は独立した操作パネル，手によるモデル操作，Object・Sceneモードを備える．大規模風景の品質と性能は今後の課題．MotionAI-DotNetとは統合しない．
+Linux・Quest向けの実験的な3D Gaussian Splattingライブラリ．通常のビューワに加え，特定視点向けにGaussianを事前選択する実験機能を備える．Quest 2では5万Gaussian・2σの列車プレビューが滑らかに見えることを確認した．リアルタイムの視点依存選択は今後の課題．[Quest操作手順](QUEST.md)．
 
-License: MIT. Third-party dependencies retain their respective licenses.
-
-### Experimental offline view selection (dev4 step 1 tools)
-
-Compare view-specific 25k/50k SPLAT subsets against the existing Importance baseline before changing the renderer. See [offline view-selection experiment](docs/VIEW-SELECTION-EXPERIMENT.md). The dev3 viewer and APK are unchanged.
+MIT license. [Third-party notices](docs/THIRD-PARTY-NOTICES.md). [KHR_gaussian_splatting](https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Khronos/KHR_gaussian_splatting) · [StereoKit](https://github.com/StereoKit/StereoKit).

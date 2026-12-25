@@ -1,5 +1,7 @@
 # v0.1.3-dev3: experimental projected Gaussian safeguards
 
+> Historical development notes below. For current release commands and hardware evidence, see [v0.1.3 release notes](../RELEASE_NOTES.md) and [README](../README.md).
+
 Dev2 device logs: train.splat, camera 0, 1959x1090, 1,026,282 retained of 1,026,508 source records. The unbounded image was obscured; fixed sigma rejection at 128–256 px produced recognizable detail. This establishes the importance of oversized projected splats, not the ultimate cause or equivalence to other renderers. The previous CPU visibility experiment reduced the submitted count by about 10.5%; it stays off by default and is not used on Quest.
 
 ## Controls

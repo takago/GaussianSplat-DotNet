@@ -1,5 +1,7 @@
 # v0.1.3-dev4 step 1: offline view selection (experimental tools only)
 
+> Historical development notes below. For current release commands and hardware evidence, see [v0.1.3 release notes](../RELEASE_NOTES.md) and [README](../README.md).
+
 Goal: determine whether 25k–50k static splats can reproduce a full scene better than the existing alpha×volume Importance method before changing the Quest renderer. The v0.1.3-dev3 C# / HLSL / APK are unchanged. No live LOD, model merging, or FPS improvement is claimed.
 
 Requirements: Python 3 with NumPy (`sudo apt install python3-numpy` on Ubuntu/Mint), existing working dev3 desktop viewer. No rebuild required if dev3 is already built. Only 32-byte SPLAT, not PLY/GLB.

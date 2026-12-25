@@ -1,23 +1,25 @@
-# v0.1.3-dev3 — local development candidate (not released)
+# v0.1.3 — experimental pre-release
 
-- Optional screen-space covariance clamp, legacy whole-splat rejection, resolution-relative limit, center and eye-plane guards.
-- Quest Projection panel with explicit scene presets; unchanged legacy default and XR process lifecycle.
-- Projection comparison tool and guarded sampling matrix; mathematical checks and regression tests.
-- No claim of GPU speedup or correct rendering of every scene. Device/compiler tests pending; see docs/PROJECTION-GUARDS.md.
+## Changes since v0.1.0
 
-Historical v0.1.0 release notes follow.
+- Shared model normalization and render quality settings; refactored Quest model loading and reference views.
+- Original-coordinate reference-camera captures and Quest model camera sidecars. Prefix and static Importance sampling for PLY/SPLAT.
+- Opt-in projected covariance rejection/clamping, relative sigma and center/eye-plane safeguards; separate Quest Projection panel.
+- Experimental offline Screen Area, Screen Detail and Screen Balanced selection (Python/NumPy); comparison tools, validated reference reuse and resume for the view-selection experiment. Optional recorded acceptance of post-capture SIGSEGV only with validated output; not a crash fix.
+- Dedicated opt-in desktop and Quest train previews. Quest preview frame loop is isolated and waits for valid eye dimensions before loading; earlier Mono ARM64 assertion was no longer observed in the developer's subsequent successful preview test. Exact JIT cause remains unknown.
+- Quest preview script defaults to 50k/2σ; normal viewer defaults and XR lifecycle logic retained.
 
-# v0.1.0 — experimental pre-release
+## Observed results (development builds)
 
-First numbered release of GaussianSplat-DotNet after the initial GSplat-DotNet preview and repository rename.
+Linux train, camera 0, 1959×1090, Reject 20% of short edge, radius 3σ; relative PSNR against full guarded render (1,026,282 retained of 1,026,508 records):
 
-- Independent .NET core, StereoKit renderer, Linux viewer, Android ARM64/OpenXR Quest viewer.
-- PLY/SPLAT and limited Gaussian glTF/GLB support, node TRS animation, CPU radix sorting and quality controls.
-- Quest lifecycle/relaunch fix, direct one-/two-hand manipulation, reach scaling and live distance adjustment.
-- Object/Scene modes, separate control panels, train reference views, opacity-weighted sampling and optional panel-priority rendering/model visibility.
+| Count | Importance | Screen Area | Screen Detail | Screen Balanced |
+|---:|---:|---:|---:|---:|
+| 25,000 | 12.63 | 18.75 | 18.48 | 18.66 |
+| 50,000 | 14.67 | 21.29 | 21.17 | 21.24 |
 
-Earlier hardware observations: Linux desktop synthetic and scanned models; Quest 2 torus and plush, approximately 71 FPS at 50,000 splats; relaunch duplicate image resolved. Train can be recognized but its visual quality remains inadequate. Final panel-priority behavior and full release regression have not been confirmed on device. Builds and static tests are required before publication; they do not replace headset tests.
+Static Importance: 100k 17.15 dB; 300k 23.09 dB. Single view, not ground truth or an FPS benchmark. Individual CPU culling was not beneficial in the single-capture tests and remains off for live rendering. No live selection, GPU storage reduction or LOD is claimed.
 
-Experimental limitations: higher SH, true view-dependent LOD/culling, generic camera import, large-scene quality, GPU sorting, compressed formats and MR passthrough. No external scans are redistributed. The source archives are available; an ARM64 development-signed APK may be attached separately if explicitly selected.
+Quest 2: developer confirmed train preview visible with fix1; 3σ flickered, 2σ looked smooth. No sustained FPS measurement or multi-view validation. Earlier plush test (~71 FPS at 50k) is a different scene and is not a train benchmark. Full release build/device regression is required separately. The release changes metadata, documentation and shell preview defaults, not the validated renderer or XR loop.
 
-See README.md, QUEST.md, TESTING.md and docs/THIRD-PARTY-NOTICES.md.
+External scans and generated subsets/test logs are not distributed. The optional development-signed APK is ARM64. See README.md, QUEST.md, and docs/THIRD-PARTY-NOTICES.md.

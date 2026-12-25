@@ -1,5 +1,7 @@
 # v0.1.3-dev2 development candidate (historical)
 
+> Historical development notes below. For current release commands and hardware evidence, see [v0.1.3 release notes](../RELEASE_NOTES.md) and [README](../README.md).
+
 For dev3 see [PROJECTION-GUARDS.md](PROJECTION-GUARDS.md).
 
 Base: v0.1.0. Four development commits plus version packaging; no tag, push or release. Do not use the old v0.1.0 publish.sh for this candidate.

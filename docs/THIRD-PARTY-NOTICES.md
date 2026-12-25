@@ -1,6 +1,6 @@
 # Third-party notices
 
-The train reference camera data in `samples/Viewer.Android/QuestReferenceViews.cs and samples/ViewCheck/train.cameras.json` is adapted from [antimatter15/splat, main.js](https://github.com/antimatter15/splat/blob/main/main.js). The upstream MIT license is reproduced below. External Gaussian scene files are not redistributed.
+The train reference camera data in `samples/Viewer.Android/QuestReferenceViews.cs` and `samples/ViewCheck/train.cameras.json` is adapted from [antimatter15/splat, main.js](https://github.com/antimatter15/splat/blob/main/main.js). The upstream MIT license is reproduced below. External Gaussian scene files are not redistributed.
 
 ## antimatter15/splat
 
