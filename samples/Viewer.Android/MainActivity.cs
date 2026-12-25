@@ -21,6 +21,9 @@ public sealed class MainActivity : Activity
         string modelDir=Path.Combine(GetExternalFilesDir(null)?.AbsolutePath??root,"models");
         string? requested=Intent?.GetStringExtra("model");
         int max=Math.Clamp(Intent?.GetIntExtra("max_gaussians",50000)??50000,1000,300000);
+        bool trainPreview=Intent?.GetBooleanExtra("train_preview",false)??false;
+        bool previewPanel=Intent?.GetBooleanExtra("preview_panel",false)??false;
+        float previewRadius=Intent?.GetFloatExtra("preview_radius",3f)??3f;
         xr=AndroidXrProcess.Start(this,shouldStop=>{
             Directory.CreateDirectory(assetDir); Directory.CreateDirectory(demoDir); Directory.CreateDirectory(modelDir);
             void Copy(string name,string dir) {
@@ -32,7 +35,7 @@ public sealed class MainActivity : Activity
             }
             Copy("gaussian.hlsl.sks",assetDir);
             foreach(var name in new[]{"torus-face-on.glb","torus-pitch.glb","robot-animated.glb"}) Copy(name,demoDir);
-            if(!shouldStop())QuestViewer.Run(assetDir,demoDir,modelDir,requested,max,shouldStop);
+            if(!shouldStop())QuestViewer.Run(assetDir,demoDir,modelDir,requested,max,shouldStop,trainPreview,previewRadius,previewPanel);
         },()=>Toast.MakeText(this,"GaussianSplat: see adb logcat",ToastLength.Long)?.Show());
     }
     protected override void OnResume(){base.OnResume();AndroidXrProcess.Trace(this,"OnResume");}
