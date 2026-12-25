@@ -12,7 +12,7 @@ internal sealed class QuestLivePreview
 {
     private static void Report(string text) => global::Android.Util.Log.Info("GaussianSplatViewer", "Live preview: "+text);
     private sealed record Dataset(SplatSelectionSource Source, ReferenceCamera Reference, ScreenAreaIndex? Index, Selection Initial);
-    private sealed record Selection(ReferenceCamera Camera, int[] Ids, GaussianModel? Model, double Milliseconds, double Keep, int Version, int Budget);
+    private sealed record Selection(ReferenceCamera Camera, int[] Ids, GaussianModel? Model, double Milliseconds, double Keep, int Version, int Budget, GaussianRenderer.PreparedFrame? Prepared, double PrepareMilliseconds);
     private readonly string path;
     private int budget;
     private float radius;
@@ -20,7 +20,10 @@ internal sealed class QuestLivePreview
     private readonly float renderScale;
     private readonly bool grid, stable, panel;
     private bool update, draw, freezeSort, tight, fast, forceSelection;
-    private float period;
+    private float period, costPenalty;
+    private bool projectFast;
+    private Color[]? workerPixels;
+    private double prepareMs;
     private int selectionVersion, discarded, appliedBudget;
     private long reportSorts, reportUploads;
     private double drawCpuSum;
@@ -46,19 +49,20 @@ internal sealed class QuestLivePreview
     private string stats = "Loading";
     private bool firstDraw = true;
 
-    private QuestLivePreview(string path,int budget,float radius,bool grid,bool stable,bool update,bool panel,Shader shader,float renderScale,bool draw,bool freezeSort,bool tight,bool fast,float period)
+    private QuestLivePreview(string path,int budget,float radius,bool grid,bool stable,bool update,bool panel,Shader shader,float renderScale,bool draw,bool freezeSort,bool tight,bool fast,float period,float costPenalty,bool projectFast)
     { this.path=path;this.budget=budget;this.radius=radius;this.grid=grid;this.stable=stable;this.update=update;this.panel=panel;this.shader=shader;
-      this.capacity=panel?50000:budget;this.renderScale=renderScale;this.draw=draw;this.freezeSort=freezeSort;this.tight=tight;this.fast=fast;this.period=period; }
+      this.capacity=panel?50000:budget;this.renderScale=renderScale;this.draw=draw;this.freezeSort=freezeSort;this.tight=tight;this.fast=fast;this.period=period;this.costPenalty=costPenalty;this.projectFast=projectFast; }
     private static Vec3 V(Vector3 v)=>new(v.X,v.Y,v.Z);
     private static Vector3 V(Vec3 v)=>new(v.x,v.y,v.z);
 
     public static void Run(string assetDir,string modelDir,string? requested,int budget,Func<bool> stopping,float radius,bool panel,bool grid,bool stable,bool update,
-        float renderScale,bool draw,bool freezeSort,bool tight,bool fast,float period)
+        float renderScale,bool draw,bool freezeSort,bool tight,bool fast,float period,float costPenalty,bool projectFast)
     {
         if(requested!="train.splat" || budget is not (25000 or 50000) || !float.IsFinite(radius) || radius<1 || radius>3)
             throw new ArgumentException("Live preview requires train.splat, 25000/50000 budget and radius 1..3.");
         if(!float.IsFinite(renderScale)||renderScale<.5f||renderScale>1f||!float.IsFinite(period)||period<.2f||period>3f)
             throw new ArgumentException("Render scale must be .5..1; selection interval .2..3 seconds.");
+        if(!float.IsFinite(costPenalty)||costPenalty<0||costPenalty>4)throw new ArgumentOutOfRangeException(nameof(costPenalty));
         var path=Path.Combine(modelDir,requested);
         if(!File.Exists(path)||!File.Exists(Path.ChangeExtension(path,".cameras.json"))) throw new FileNotFoundException("Full model or camera sidecar missing: "+path);
         if(!SK.Initialize(new SKSettings {appName="GaussianSplat Viewer",assetsFolder=assetDir,mode=AppMode.XR,origin=OriginMode.Local,noFlatscreenFallback=true,renderMultisample=1,renderScaling=renderScale}))
@@ -68,8 +72,8 @@ internal sealed class QuestLivePreview
         {
             var shader=Shader.FromFile("gaussian.hlsl.sks")??throw new InvalidOperationException("Gaussian shader missing");
             Renderer.EnableSky=false;Renderer.ClearColor=new Color(0,0,0,1);
-            state=new(path,budget,radius,grid,stable,update,panel,shader,renderScale,draw,freezeSort,tight,fast,period);
-            Report($"DEV6 XR initialized grid={grid} stable={stable} update={update} radius={radius} budget={budget} scale={renderScale:F2} draw={draw} freeze_sort={freezeSort} tight={tight} static_path={fast} interval_s={period:F2} panel={panel}");
+            state=new(path,budget,radius,grid,stable,update,panel,shader,renderScale,draw,freezeSort,tight,fast,period,costPenalty,projectFast);
+            Report($"DEV7 XR initialized grid={grid} stable={stable} update={update} radius={radius} budget={budget} scale={renderScale:F2} draw={draw} freeze_sort={freezeSort} tight={tight} static_path={fast} interval_s={period:F2} panel={panel} cost_penalty={costPenalty:F2} project_fast={projectFast}");
             while(!stopping()&&SK.Step(state.Step)) { }
         }
         finally
@@ -93,22 +97,31 @@ internal sealed class QuestLivePreview
         double load=timer.Elapsed.TotalMilliseconds;timer.Restart();
         var index=grid?new ScreenAreaIndex(source.Splats,token:cancel.Token):null;
         Report($"CPU load {load:F1} ms index {timer.Elapsed.TotalMilliseconds:F1} ms cells={index?.CellCount??0} source={source.Count}");
-        var initial=Select(source,reference,index,reference,[],budget,radius,0,false);
+        var initial=Select(source,reference,index,reference,[],budget,radius,0,false,costPenalty,false);
         if(initial.Model==null) throw new InvalidDataException("Initial view has no eligible splats.");
         return new(source,reference,index,initial);
     }
-    private Selection Select(SplatSelectionSource source,ReferenceCamera origin,ScreenAreaIndex? index,ReferenceCamera camera,int[] prior,int requestedBudget,float requestedRadius,int version,bool allowStability)
+    private Selection Select(SplatSelectionSource source,ReferenceCamera origin,ScreenAreaIndex? index,ReferenceCamera camera,int[] prior,int requestedBudget,float requestedRadius,int version,bool allowStability,float requestedPenalty,bool prepare)
     {
         var timer=Stopwatch.StartNew();
         // No margin/retention on the initial reference view, for parity with the offline file.
         bool stabilize=allowStability&&stable&&prior.Length>0;
-        var result=ScreenAreaSelector.Select(source.Splats,camera,requestedBudget,requestedRadius,.2,cancel.Token,index,prior,stabilize ? .15 : 0,stabilize ? .15 : 0);
+        var result=ScreenAreaSelector.Select(source.Splats,camera,requestedBudget,requestedRadius,.2,cancel.Token,index,prior,stabilize ? .15 : 0,stabilize ? .15 : 0,requestedPenalty);
         int[] next=result.SourceIds;
         int common=0,a=0,b=0;
         while(a<prior.Length&&b<next.Length) { if(prior[a]==next[b]){common++;a++;b++;}else if(prior[a]<next[b])a++;else b++; }
         bool changed=next.Length>0&&!prior.AsSpan().SequenceEqual(next);
         var model=changed?source.CreateModel(next,origin.Position):null;
-        return new(camera,next,model,timer.Elapsed.TotalMilliseconds,prior.Length==0?1:(double)common/prior.Length,version,requestedBudget);
+        double selectionMs=timer.Elapsed.TotalMilliseconds;
+        timer.Restart();
+        GaussianRenderer.PreparedFrame? prepared=null;
+        // A single worker owns this staging buffer. The next worker starts only
+        // after the current result has been committed/discarded on the XR thread.
+        if(prepare&&model!=null) {
+            prepared=GaussianRenderer.PrepareFrame(model,capacity,true,workerPixels,cancel.Token);
+            workerPixels=prepared.Pixels;
+        }
+        return new(camera,next,model,selectionMs,prior.Length==0?1:(double)common/prior.Length,version,requestedBudget,prepared,prepared==null?0:timer.Elapsed.TotalMilliseconds);
     }
     private void Step()
     {
@@ -124,6 +137,7 @@ internal sealed class QuestLivePreview
             // No draw occurs between these writes.
             renderer.SetStaticShaderPath(true);
             if(!fast)renderer.SetStaticShaderPath(false);
+            renderer.SetFastProjection(projectFast);
             ids=data.Initial.Ids;selectMs=data.Initial.Milliseconds;appliedBudget=data.Initial.Budget;
             Align();renderer.SetPanelPriority(panel);ApplyProjection(w,h);
             var head=Input.Head;var pos=head.position+head.Forward*.8f+head.orientation*new Vec3(.35f,-.15f,0);
@@ -154,7 +168,7 @@ internal sealed class QuestLivePreview
                 stats=$"FPS {fps:F1} | P95 {P(.95):F1} ms | P99 {P(.99):F1} ms";
                 var current=Camera();
                 float viewError=appliedCamera==null?0:LiveViewTransform.AngleDegrees(current.Forward,appliedCamera.Forward);
-                Report($"DEV6 {stats} max_ms={intervals[^1]:F2} N={renderer.Count} budget={budget} capacity={capacity} radius={radius:F2} scale={renderScale:F2} display={w}x{h} draw={draw} freeze_sort={freezeSort} update={update} tight={tight} static_path={fast} interval_s={period:F2} draw_cpu_ms={(drawCalls>0?drawCpuSum/drawCalls:0):F2} sort_delta={renderer.CompletedSorts-reportSorts} index_delta={renderer.IndexUploads-reportUploads} discarded={discarded} select_ms={selectMs:F2} keep={keep:F3} commit_ms={commitMs:F2} sort_ms={renderer.LastSortMilliseconds:F2} index_ms={renderer.LastUploadMilliseconds:F2} updates={updates} skipped={skipped} view_error_deg={viewError:F1} request_age_ms={requestAgeMs:F1} selecting={selecting!=null} texture_bytes_est={((capacity+255)/256)*1024L*16} managed_bytes={GC.GetTotalMemory(false)}");
+                Report($"DEV7 {stats} max_ms={intervals[^1]:F2} N={renderer.Count} budget={budget} capacity={capacity} radius={radius:F2} scale={renderScale:F2} display={w}x{h} draw={draw} freeze_sort={freezeSort} update={update} tight={tight} static_path={fast} project_fast={projectFast} cost_penalty={costPenalty:F2} prepare_ms={prepareMs:F2} interval_s={period:F2} draw_cpu_ms={(drawCalls>0?drawCpuSum/drawCalls:0):F2} sort_delta={renderer.CompletedSorts-reportSorts} index_delta={renderer.IndexUploads-reportUploads} discarded={discarded} select_ms={selectMs:F2} keep={keep:F3} commit_ms={commitMs:F2} sort_ms={renderer.LastSortMilliseconds:F2} index_ms={renderer.LastUploadMilliseconds:F2} updates={updates} skipped={skipped} view_error_deg={viewError:F1} request_age_ms={requestAgeMs:F1} selecting={selecting!=null} texture_bytes_est={((capacity+255)/256)*1024L*16} managed_bytes={GC.GetTotalMemory(false)}");
             }
             intervals.Clear();lastReport=now;drawCpuSum=0;drawCalls=0;reportSorts=renderer.CompletedSorts;reportUploads=renderer.IndexUploads;
         }
@@ -197,11 +211,13 @@ internal sealed class QuestLivePreview
             catch(Exception e) { Report("selection failed; retaining current frame: "+e.Message);return; }
             if(result.Version!=selectionVersion) { discarded++; }
             else {
-                selectMs=result.Milliseconds;keep=result.Keep;requestAgeMs=(now-lastLaunch)*1000;
+                selectMs=result.Milliseconds;prepareMs=result.PrepareMilliseconds;keep=result.Keep;requestAgeMs=(now-lastLaunch)*1000;
                 if(result.Ids.Length>0) { appliedCamera=result.Camera;appliedBudget=result.Budget; }
                 if(result.Model!=null)
                 {
-                    var timer=Stopwatch.StartNew();renderer.SetFrame(result.Model);commitMs=timer.Elapsed.TotalMilliseconds;
+                    var timer=Stopwatch.StartNew();
+                    if(result.Prepared!=null)renderer.SetPreparedFrame(result.Prepared);else renderer.SetFrame(result.Model);
+                    commitMs=timer.Elapsed.TotalMilliseconds;
                     ids=result.Ids;updates++;
                 }
                 else skipped++;
@@ -216,8 +232,8 @@ internal sealed class QuestLivePreview
         bool explicitRequest=forceSelection;forceSelection=false;
         lastRequest=camera;lastLaunch=now;
         var d=data!;var prior=ids;
-        int requestedBudget=budget,version=selectionVersion;float requestedRadius=radius;
-        selecting=Task.Run(()=>Select(d.Source,d.Reference,d.Index,camera,prior,requestedBudget,requestedRadius,version,!explicitRequest));
+        int requestedBudget=budget,version=selectionVersion;float requestedRadius=radius,requestedPenalty=costPenalty;
+        selecting=Task.Run(()=>Select(d.Source,d.Reference,d.Index,camera,prior,requestedBudget,requestedRadius,version,!explicitRequest,requestedPenalty,true));
     }
     private void ChangeSelection(bool request)
     {
@@ -225,7 +241,7 @@ internal sealed class QuestLivePreview
     }
     private void DrawPanel()
     {
-        UI.WindowBegin("DEV6 Performance",ref panelPose,new Vec2(.34f,0));
+        UI.WindowBegin("DEV7 Performance",ref panelPose,new Vec2(.34f,0));
         UI.Label($"N={renderer!.Count:N0} / {budget:N0} | Scale {renderScale:P0}");UI.Label(stats);
         UI.Label($"Select {selectMs:F1} ms | Commit {commitMs:F1} ms");
         UI.Label($"Sort {renderer.LastSortMilliseconds:F1} ms | Keep {keep:P0}");
@@ -238,6 +254,8 @@ internal sealed class QuestLivePreview
         if(UI.HSlider("Radius",ref radius,1f,3f,.25f)) { ApplyProjection(width,height);if(update||budget!=appliedBudget)ChangeSelection(true);else resetWindow=true; }
         if(UI.Button($"Tight bounds: {(tight?"ON":"OFF")}")) { tight=!tight;ApplyProjection(width,height);resetWindow=true; }
         if(UI.Button($"Static shader: {(fast?"ON":"OFF")}")) { fast=!fast;renderer.SetStaticShaderPath(fast);resetWindow=true; }
+        if(UI.Button($"Fast projection: {(projectFast?"ON":"OFF")}")) { projectFast=!projectFast;renderer.SetFastProjection(projectFast);resetWindow=true; }
+        if(UI.Button($"Cost penalty: {costPenalty:F0}")) { costPenalty=costPenalty==0?1:costPenalty==1?4:0;ChangeSelection(true); }
         if(UI.Button($"Select interval: {period:F2}s")) { period=period<.4f?.5f:period<.9f?1f:.2f;resetWindow=true; }
         if(UI.Button("Exit"))SK.Quit();
         UI.WindowEnd();

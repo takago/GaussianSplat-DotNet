@@ -51,3 +51,7 @@ continue to use their existing modes.
 See [DEV6 test guide](docs/V014-DEV6.md) for resolution, draw/sort, shader and
 live selection comparisons. `perf-start live true` enables the in-headset panel.
 Verify the `DEV6` startup banner and swapchain size before comparing FPS.
+
+## Experimental DEV7 comparison
+
+See [DEV7](docs/V014-DEV7.md). Compare `perf-start combined`, `project75`, `cost75`, `live75` and `live75cost`; `combined60` is a lower-resolution fallback. All profiles use the existing full train.splat and camera sidecar. `DEV7` logs distinguish selection, worker preparation, XR-thread commit and view lag. The new projection and cost-aware ranking are opt-in.

@@ -15,12 +15,18 @@ with tempfile.TemporaryDirectory() as tmp:
     defaults = dict(max_gaussians='50000', preview_radius='2', preview_panel='false',
                     live_grid='false', live_stable='true', live_update='false',
                     live_scale='1', live_draw='true', live_freeze_sort='false',
-                    live_tight='false', live_fast='false', live_period='0.2')
+                    live_tight='false', live_fast='false', live_period='0.2', live_cost='0', live_project_fast='false')
     profiles = {
         'baseline': {}, 'empty': {'live_draw':'false'}, 'frozen': {'live_freeze_sort':'true'},
         'scale75': {'live_scale':'0.75'}, 'scale60': {'live_scale':'0.60'},
         'radius175': {'preview_radius':'1.75'}, 'static': {'live_fast':'true'},
         'tight': {'live_tight':'true'}, 'combined': {'live_scale':'0.75','live_tight':'true','live_fast':'true'},
+        'combined60': {'live_scale':'0.60','live_tight':'true','live_fast':'true'},
+        'project75': {'live_scale':'0.75','live_tight':'true','live_fast':'true','live_project_fast':'true'},
+        'cost75': {'live_scale':'0.75','live_tight':'true','live_fast':'true','live_cost':'1'},
+        'cost75strong': {'live_scale':'0.75','live_tight':'true','live_fast':'true','live_cost':'4'},
+        'live75': {'live_update':'true','live_scale':'0.75','live_tight':'true','live_fast':'true','live_period':'0.5'},
+        'live75cost': {'live_update':'true','live_scale':'0.75','live_tight':'true','live_fast':'true','live_period':'0.5','live_cost':'1'},
         'live': {'live_update':'true','live_scale':'0.75','live_tight':'true','live_fast':'true','live_period':'0.5'},
     }
     def run(*args, ok=True):
@@ -43,4 +49,4 @@ with tempfile.TemporaryDirectory() as tmp:
     run('perf-start','invalid',ok=False)
     run('live-start','50000','2','false','false','true','false','0.1',ok=False)
     run('live-start','50000','2','false','false','true','false','1','wrong',ok=False)
-print('PASS: 10 DEV6 profiles, panel, legacy flags and invalid settings (mock adb only)')
+print('PASS: 16 DEV7 profiles, panel, legacy flags and invalid settings (mock adb only)')

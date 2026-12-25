@@ -4,12 +4,12 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using GaussianSplat.Core;
 
-const string usage = "ViewSelect MODEL.splat --cameras cameras.json --output subset.splat [--camera-index 0] [--count 50000] [--radius 3] [--max-sigma-fraction 0.2] [--include-ids true]";
+const string usage = "ViewSelect MODEL.splat --cameras cameras.json --output subset.splat [--camera-index 0] [--count 50000] [--radius 3] [--max-sigma-fraction 0.2] [--include-ids true] [--cost-penalty 0]";
 if (args.Length == 0 || args is ["--help"] or ["-h"]) { Console.WriteLine(usage); return args.Length == 0 ? 2 : 0; }
 try
 {
     var options = new Dictionary<string, string>(StringComparer.Ordinal);
-    string[] allowed = ["--cameras", "--output", "--camera-index", "--count", "--radius", "--max-sigma-fraction", "--include-ids"];
+    string[] allowed = ["--cameras", "--output", "--camera-index", "--count", "--radius", "--max-sigma-fraction", "--include-ids", "--cost-penalty"];
     for (int i = 1; i < args.Length; i += 2)
     {
         if (!allowed.Contains(args[i]) || i + 1 >= args.Length || !options.TryAdd(args[i], args[i + 1]))
@@ -23,6 +23,7 @@ try
     if (File.Exists(output) || Directory.Exists(output)) throw new IOException("Output already exists; choose a new path.");
     int cameraIndex = Int("--camera-index", "0"), count = Int("--count", "50000");
     double radius = Double("--radius", "3"), fraction = Double("--max-sigma-fraction", "0.2");
+    double costPenalty = Double("--cost-penalty", "0");
     bool includeIds = bool.Parse(options.GetValueOrDefault("--include-ids", "false"));
     var cameras = ReferenceCamera.Load(cameraPath);
     if (cameraIndex < 0 || cameraIndex >= cameras.Length) throw new ArgumentOutOfRangeException(nameof(cameraIndex));
@@ -31,9 +32,10 @@ try
     var source = SplatSelectionSource.Load(input);
     double loadMs = timer.Elapsed.TotalMilliseconds;
     timer.Restart();
-    var result = ScreenAreaSelector.Select(source.Splats, cameras[cameraIndex], count, radius, fraction);
+    var result = ScreenAreaSelector.Select(source.Splats, cameras[cameraIndex], count, radius, fraction, costPenalty:costPenalty);
     double selectMs = timer.Elapsed.TotalMilliseconds;
     if (result.SourceIds.Length == 0) throw new InvalidDataException("No eligible visible splats.");
+    double quadPixels = ScreenAreaSelector.EstimateQuadPixels(source.Splats, cameras[cameraIndex], result.SourceIds, radius, fraction);
     timer.Restart();
     Directory.CreateDirectory(Path.GetDirectoryName(output)!);
     string temporary = output + "." + Guid.NewGuid().ToString("N") + ".tmp";
@@ -49,7 +51,7 @@ try
     for (int i = 0; i < result.SourceIds.Length; i++)
         System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(idBytes.AsSpan(i * sizeof(int)), result.SourceIds[i]);
     Console.WriteLine(JsonSerializer.Serialize(new {
-        algorithm = "screen-area-csharp-v1", camera_index = cameraIndex, radius, fraction,
+        algorithm = costPenalty == 0 ? "screen-area-csharp-v1" : "screen-area-cost-experimental", cost_penalty = costPenalty, estimated_quad_pixels = quadPixels, camera_index = cameraIndex, radius, fraction,
         source_count = source.Count, requested_count = count, eligible_count = result.EligibleCount,
         selected_count = result.SourceIds.Length, load_ms = loadMs, select_ms = selectMs, export_ms = exportMs,
         id_sha256 = Convert.ToHexStringLower(SHA256.HashData(idBytes)), output,

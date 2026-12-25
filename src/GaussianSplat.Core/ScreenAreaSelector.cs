@@ -11,7 +11,7 @@ public static class ScreenAreaSelector
     public static ViewSelectionResult Select(ReadOnlySpan<Gaussian> splats, ReferenceCamera camera,
         int count, double radius = 3, double maxSigmaFraction = .2,
         CancellationToken cancellationToken = default, ScreenAreaIndex? index = null,
-        int[]? previousIds = null, double retention = 0, double margin = 0)
+        int[]? previousIds = null, double retention = 0, double margin = 0, double costPenalty = 0)
     {
         if (count < 1) throw new ArgumentOutOfRangeException(nameof(count));
         if (!double.IsFinite(radius) || radius < 1 || radius > 3)
@@ -23,6 +23,8 @@ public static class ScreenAreaSelector
             throw new ArgumentException("Invalid camera intrinsics.", nameof(camera));
         if (!double.IsFinite(retention) || retention < 0 || retention > 1 ||
             !double.IsFinite(margin) || margin < 0 || margin > .5) throw new ArgumentOutOfRangeException(nameof(retention));
+        if (!double.IsFinite(costPenalty) || costPenalty < 0 || costPenalty > 4)
+            throw new ArgumentOutOfRangeException(nameof(costPenalty));
         if (index != null && index.Count != splats.Length) throw new ArgumentException("Index/source mismatch.");
         // A dense bitset avoids hashing every eligible Gaussian on the ARM worker.
         // Unsorted, duplicate or out-of-range previous IDs retain HashSet semantics.
@@ -36,11 +38,14 @@ public static class ScreenAreaSelector
         var heap = new PriorityQueue<int, (double Score, int NegativeId)>(Math.Min(count, splats.Length));
         int capacity = Math.Min(count, splats.Length), eligible = 0;
         double limit = maxSigmaFraction * Math.Min(camera.Width, camera.Height);
+        double maxExtent = radius * limit + 1e-6;
         void Consider(int i, in Gaussian g)
         {
-            double score = Score(g, camera, radius, limit * limit, margin);
+            double score = Score(g, camera, radius, limit * limit, margin, maxExtent, out double footprint);
             if (!(score > 0) || !double.IsFinite(score)) return;
             eligible++;
+            // Optional diminishing return for large projected quads. Not a measured GPU cost.
+            if (costPenalty > 0) score /= 1 + costPenalty * footprint / (.0005 * camera.Width * camera.Height);
             if (previous != null && (previous[i >> 5] & (1u << (i & 31))) != 0) score *= 1 + retention;
             var priority = (score, -i);
             if (heap.Count < capacity) heap.Enqueue(i, priority);
@@ -78,8 +83,19 @@ public static class ScreenAreaSelector
     private static double Dot(Vector3 a, Vector3 b) =>
         (double)a.X * b.X + (double)a.Y * b.Y + (double)a.Z * b.Z;
 
-    private static double Score(in Gaussian g, ReferenceCamera c, double radius, double cap, double margin)
+    /// <summary>Sum of full projected quad areas, before clipping/alpha tests; not GPU time.
+    /// Uses the selection camera, not the actual stereo eye projections.</summary>
+    public static double EstimateQuadPixels(ReadOnlySpan<Gaussian> splats, ReferenceCamera camera,
+        ReadOnlySpan<int> ids, double radius, double maxSigmaFraction = .2, double margin = 0)
     {
+        double cap = maxSigmaFraction * Math.Min(camera.Width, camera.Height), total = 0;
+        foreach (int id in ids) { Score(splats[id], camera, radius, cap * cap, margin, radius * cap + 1e-6, out double area); total += area; }
+        return total;
+    }
+
+    private static double Score(in Gaussian g, ReferenceCamera c, double radius, double cap, double margin, double maxExtent, out double footprint)
+    {
+        footprint = 0;
         if (!(g.Rgba.W >= 1f / 255)) return 0;
         // Subtract in double precision rather than rounding the relative position to float.
         double x = (double)g.Center.X - c.Position.X, y = (double)g.Center.Y - c.Position.Y,
@@ -89,6 +105,12 @@ public static class ScreenAreaSelector
         double rx = (x * c.Right.X + y * c.Right.Y + z * c.Right.Z) / depth;
         double ry = (x * c.Down.X + y * c.Down.Y + z * c.Down.Z) / depth;
         double fx = c.Fx / depth, fy = c.Fy / depth;
+        // All accepted ellipses have axis extents <= radius * sqrt(cap).
+        // Conservative center rejection avoids projecting three axes for distant offscreen splats.
+        double cx = c.Fx * rx + c.Width * .5, cy = c.Fy * ry + c.Height * .5;
+        double mx = c.Width * margin, my = c.Height * margin;
+        if (cx + maxExtent < -mx || cx - maxExtent > c.Width + mx ||
+            cy + maxExtent < -my || cy - maxExtent > c.Height + my) return 0;
         double xx = 0, yy = 0, xy = 0;
         void Axis(Vector3 axis)
         {
@@ -101,12 +123,12 @@ public static class ScreenAreaSelector
         double diff = xx - yy;
         double largest = .5 * (xx + yy + Math.Sqrt(diff * diff + 4 * xy * xy));
         if (!double.IsFinite(largest) || largest > cap) return 0;
-        double cx = c.Fx * rx + c.Width * .5, cy = c.Fy * ry + c.Height * .5;
         double ex = radius * Math.Sqrt(xx), ey = radius * Math.Sqrt(yy);
-        double mx = c.Width * margin, my = c.Height * margin;
         double ix = Math.Max(0, Math.Min(c.Width + mx, cx + ex) - Math.Max(-mx, cx - ex));
         double iy = Math.Max(0, Math.Min(c.Height + my, cy + ey) - Math.Max(-my, cy - ey));
         double overlap = ix / Math.Max(2 * ex, 1e-20) * (iy / Math.Max(2 * ey, 1e-20));
-        return g.Rgba.W * Math.Sqrt(Math.Max(0, xx * yy - xy * xy)) * overlap;
+        double determinantRoot = Math.Sqrt(Math.Max(0, xx * yy - xy * xy));
+        if (overlap > 0) footprint = 4 * radius * radius * determinantRoot;
+        return g.Rgba.W * determinantRoot * overlap;
     }
 }

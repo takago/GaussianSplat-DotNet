@@ -37,3 +37,7 @@ view-select-bench:
 .PHONY: dev6-launch-test
 dev6-launch-test:
 	python3 tools/check-dev6-launch.py
+
+.PHONY: dev7-test
+dev7-test: dev6-launch-test
+	python3 tools/check-dev7-math.py

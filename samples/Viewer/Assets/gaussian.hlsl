@@ -6,6 +6,7 @@
 //--splat_alpha_cutoff = 0.00392156862745
 //--splat_tight_bounds = 0.0
 //--splat_static_path = 0.0
+//--splat_project_fast = 0.0
 //--splat_texel = 0.0009765625
 //--splat_pixel_x = 0.0015625
 //--splat_pixel_y = 0.0025
@@ -30,6 +31,7 @@ float splat_radius;
 float splat_alpha_cutoff;
 float splat_tight_bounds;
 float splat_static_path;
+float splat_project_fast;
 Texture2D splat_data : register(t0);
 SamplerState splat_data_s : register(s0);
 Texture2D node_palette : register(t1);
@@ -103,9 +105,24 @@ VertexOut vs(VertexIn input, uint instance : SV_InstanceID) {
         if(clipPos.w<=splat_near_sigma*length(dw)) {o.position=float4(2,2,2,1);return o;}
     }
     o.color=splat_data.SampleLevel(splat_data_s,addr+3*stepUV,0)*sk_inst[id].color;
-    float2 u=projectAxis(a,clipPos,world,vp);
-    float2 v=projectAxis(b,clipPos,world,vp);
-    float2 w=projectAxis(c,clipPos,world,vp);
+    float2 u,v,w;
+    if (splat_project_fast>0.5) {
+        // Form the two model-space perspective-Jacobian rows once.
+        // Same derivative as projectAxis; floating-point reassociation is experimental.
+        float4x4 m=mul(world,vp);
+        float invW=rcp(clipPos.w);
+        float2 ndc=clipPos.xy*invW;
+        float3 dw=float3(m[0][3],m[1][3],m[2][3]);
+        float3 jx=(float3(m[0][0],m[1][0],m[2][0])-ndc.x*dw)*invW;
+        float3 jy=(float3(m[0][1],m[1][1],m[2][1])-ndc.y*dw)*invW;
+        u=float2(dot(a,jx),dot(a,jy));
+        v=float2(dot(b,jx),dot(b,jy));
+        w=float2(dot(c,jx),dot(c,jy));
+    } else {
+        u=projectAxis(a,clipPos,world,vp);
+        v=projectAxis(b,clipPos,world,vp);
+        w=projectAxis(c,clipPos,world,vp);
+    }
     // C = J A A^T J^T; its Cholesky factor maps a unit Gaussian to the screen ellipse.
     float xx=dot(float3(u.x,v.x,w.x),float3(u.x,v.x,w.x));
     float xy=dot(float3(u.x,v.x,w.x),float3(u.y,v.y,w.y));

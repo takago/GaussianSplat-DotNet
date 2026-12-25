@@ -96,6 +96,11 @@ public sealed class GaussianRenderer
         if(!(MathF.Abs(material.GetFloat("splat_static_path")-(enabled?1f:0f))<=1e-6f))
             throw new InvalidOperationException("Static shader parameter missing. Rebuild the shader and APK.");
     }
+    public void SetFastProjection(bool enabled) {
+        material.SetFloat("splat_project_fast",enabled?1f:0f);
+        if(!(MathF.Abs(material.GetFloat("splat_project_fast")-(enabled?1f:0f))<=1e-6f))
+            throw new InvalidOperationException("Projection shader parameter missing. Rebuild the shader and APK.");
+    }
     // Frame-thread only. The mesh's fixed +/-3 sigma coordinates are rescaled in HLSL.
     public void SetQuality(float radius=3f,float alphaCutoff=1f/255f,bool tightBounds=false) {
         if(!float.IsFinite(radius)||radius<1||radius>3||!float.IsFinite(alphaCutoff)||alphaCutoff<=0||alphaCutoff>.25f)
@@ -141,31 +146,54 @@ public sealed class GaussianRenderer
         if(distanceSort)throw new InvalidOperationException("Use SetPose for glTF scenes.");
         UploadFrame(model,true);
     }
-    private void UploadFrame(GaussianModel model,bool retainStaging=false) {
-        FinishPending(false); // never mutate sorter/indices while worker owns them
-        if(model.Splats.Length>capacity) throw new ArgumentException("Frame exceeds renderer capacity.");
-        var start=Stopwatch.GetTimestamp();
-        var pixels=framePixels??new Color[checked(Width*height)];
-        if(retainStaging)framePixels=pixels;
-        this.model=model;
-        Count=model.Splats.Length;
-        if(indices.Length!=Count*6) indices=new uint[checked(Count*6)];
-        sorter.SetData(model.Splats);
+    // CPU-only preparation. The caller owns the staging array and must not write it
+    // between preparation and the synchronous SetPreparedFrame call returning.
+    public sealed record PreparedFrame(GaussianModel Model, Color[] Pixels, Vector3 Lo, Vector3 Hi,
+        int Capacity, bool Linearized);
+    public static PreparedFrame PrepareFrame(GaussianModel model,int capacity,bool linearizeColors,
+        Color[]? reuse=null,CancellationToken cancellationToken=default) {
+        if(capacity<model.Splats.Length||capacity>MaxGaussians)throw new ArgumentException("Frame exceeds renderer capacity.");
+        int width=capacity>1_048_576?2048:1024, height=(capacity+width/4-1)/(width/4);
+        var pixels=reuse??new Color[checked(width*height)];
+        if(pixels.Length!=width*height)throw new ArgumentException("Invalid staging size.");
         Vector3 lo=new(float.PositiveInfinity),hi=new(float.NegativeInfinity);
-        for(int i=0;i<Count;i++) {
+        for(int i=0;i<model.Splats.Length;i++) {
+            if((i&4095)==0)cancellationToken.ThrowIfCancellationRequested();
             var g=model.Splats[i]; int p=i*4;
             pixels[p]=Axis(g.AxisX,g.Center.X); pixels[p+1]=Axis(g.AxisY,g.Center.Y); pixels[p+2]=Axis(g.AxisZ,g.Center.Z);
             var c=g.Rgba;
-            pixels[p+3]=linearize?new Color(Linear(c.X),Linear(c.Y),Linear(c.Z),c.W):new Color(c.X,c.Y,c.Z,c.W);
+            pixels[p+3]=linearizeColors?new Color(Linear(c.X),Linear(c.Y),Linear(c.Z),c.W):new Color(c.X,c.Y,c.Z,c.W);
             var r=3*new Vector3(
                 MathF.Sqrt(g.AxisX.X*g.AxisX.X+g.AxisY.X*g.AxisY.X+g.AxisZ.X*g.AxisZ.X),
                 MathF.Sqrt(g.AxisX.Y*g.AxisX.Y+g.AxisY.Y*g.AxisY.Y+g.AxisZ.Y*g.AxisZ.Y),
                 MathF.Sqrt(g.AxisX.Z*g.AxisX.Z+g.AxisY.Z*g.AxisY.Z+g.AxisZ.Z*g.AxisZ.Z));
             lo=Vector3.Min(lo,g.Center-r); hi=Vector3.Max(hi,g.Center+r);
         }
-        dataTexture.SetColors(Width,height,pixels);
-        mesh.Bounds=new Bounds(SKVec((lo+hi)*.5f),SKVec(hi-lo));
+        return new(model,pixels,lo,hi,capacity,linearizeColors);
+    }
+    private void CommitPrepared(PreparedFrame frame) {
+        if(frame.Capacity!=capacity||frame.Linearized!=linearize||frame.Pixels.Length!=Width*height||frame.Model.Splats.Length>capacity)
+            throw new ArgumentException("Prepared frame does not match renderer.");
+        model=frame.Model; Count=model.Splats.Length;
+        if(indices.Length!=Count*6) indices=new uint[checked(Count*6)];
+        sorter.SetData(model.Splats);
+        dataTexture.SetColors(Width,height,frame.Pixels);
+        mesh.Bounds=new Bounds(SKVec((frame.Lo+frame.Hi)*.5f),SKVec(frame.Hi-frame.Lo));
         dirty=true;
+    }
+    public void SetPreparedFrame(PreparedFrame frame) {
+        if(distanceSort)throw new InvalidOperationException("Use SetPose for glTF scenes.");
+        FinishPending(false);
+        var start=Stopwatch.GetTimestamp();
+        CommitPrepared(frame);
+        LastFrameUploadMilliseconds=Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+    }
+    private void UploadFrame(GaussianModel model,bool retainStaging=false) {
+        FinishPending(false); // never mutate sorter/indices while worker owns them
+        var start=Stopwatch.GetTimestamp();
+        var frame=PrepareFrame(model,capacity,linearize,framePixels);
+        if(retainStaging)framePixels=frame.Pixels;
+        CommitPrepared(frame);
         LastFrameUploadMilliseconds=Stopwatch.GetElapsedTime(start).TotalMilliseconds;
     }
     private double Sort(Vector3 direction) {

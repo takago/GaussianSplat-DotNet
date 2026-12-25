@@ -82,3 +82,7 @@ and fixed preview remain available. No new measured performance claims.
 fixed/empty/frozen-sort profiles, optional static shader and tight bounds,
 interactive live budget and radius controls, and richer diagnostic logging.
 Full scan remains the default; no measured dev6 speedup is claimed yet.
+
+### Experimental v0.1.4-dev7 (development only)
+
+[DEV7 performance experiments](docs/V014-DEV7.md): asynchronous texture staging, conservative Screen Area early culling, opt-in cost-aware ranking and an alternative projection shader. The standard comparison remains 50k / 2 sigma / 75% render scale. Run `make dev7-test` for mock launch and mathematical checks; device tests are still required.

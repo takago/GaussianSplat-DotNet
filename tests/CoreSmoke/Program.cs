@@ -163,6 +163,13 @@ Gaussian[] selectionFixture = [SelectionSplat(0,2,.1f),SelectionSplat(0,2,.1f),
 var selectionAll = ScreenAreaSelector.Select(selectionFixture,selectionCamera,20);
 Check(selectionAll.EligibleCount==3&&selectionAll.SourceIds.SequenceEqual(new[]{0,1,2}),"Screen Area visibility and guards");
 Check(ScreenAreaSelector.Select(selectionFixture,selectionCamera,1).SourceIds.SequenceEqual(new[]{0}),"Screen Area stable tie");
+// Cost-aware ranking is strictly opt-in. A large faint quad can lose to a small opaque one.
+Gaussian[] costFixture = [SelectionSplat(0,2,.1f,.1f),SelectionSplat(0,2,.02f,1)];
+var plainCost=ScreenAreaSelector.Select(costFixture,selectionCamera,1,2);
+var penalizedCost=ScreenAreaSelector.Select(costFixture,selectionCamera,1,2,costPenalty:1);
+Check(plainCost.SourceIds.SequenceEqual(new[]{0})&&penalizedCost.SourceIds.SequenceEqual(new[]{1})&&plainCost.EligibleCount==penalizedCost.EligibleCount,"Cost-aware Screen Area opt-in");
+Check(ScreenAreaSelector.EstimateQuadPixels(costFixture,selectionCamera,penalizedCost.SourceIds,2)<ScreenAreaSelector.EstimateQuadPixels(costFixture,selectionCamera,plainCost.SourceIds,2),"Cost-aware projected area reduction");
+Check(ScreenAreaSelector.Select(costFixture,selectionCamera,1,2,index:new ScreenAreaIndex(costFixture,4),costPenalty:1).SourceIds.SequenceEqual(penalizedCost.SourceIds),"Cost-aware grid parity");
 // Retention must prefer the previous member even when IDs are unordered, repeated
 // or invalid. Exercise a second bitset word as well as the stable tie.
 var retentionFixture=Enumerable.Repeat(selectionFixture[0],70).ToArray();
