@@ -93,7 +93,7 @@ public sealed class DynamicViewer : IDisposable
         if(showMove) {
             UI.WindowBegin(sceneMode?"Scene navigation":"Object transform",ref movePanel,new Vec2(.33f,0));
             if(!sceneMode&&xr){if(UI.Button(directGrab?"Hand grab: ON":"Hand grab: OFF")){directGrab=!directGrab;grab.Reset();}
-                if(UI.Button("Bring within reach")){var h=Input.Head;scale=GrabMath.ScaleForReach(scale,(pose.position-h.position).Length,.6f);pose.position=h.position+h.Forward*.6f;grab.Reset();}}
+                if(UI.Button("Bring within reach")){var headPose=Input.Head;scale=GrabMath.ScaleForReach(scale,(pose.position-headPose.position).Length,.6f);pose.position=headPose.position+headPose.Forward*.6f;grab.Reset();}}
             UI.Label($"Scale {scale:F2}");UI.HSlider("Scale",ref scale,.2f,sceneMode?50f:5f,.1f);
             UI.Label($"Pitch {pitch:F0}");UI.HSlider("Pitch",ref pitch,-180,180,5);
             UI.Label($"Yaw {yaw:F0}");UI.HSlider("Yaw",ref yaw,-180,180,5);
