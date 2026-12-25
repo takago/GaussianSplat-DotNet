@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Diagnostics;
 
 try {
+    if(args.Contains("--dynamic"))return DynamicDesktop.Run(args);
     string? path=null,camerasPath=null,capturePath=null; int cameraIndex=0; bool cpuCull=false,sceneView=false; int max=100_000,clipIndex=0; float size=.8f; double rate=1; bool xr=false,flip=false,spin=false,raw=false,sync=false,still=false,inspect=false,once=false;
     string? sweepPath=null; double warmup=2,measure=4; int width=1280,height=800,msaa=0; float radius=3f,alphaCutoff=1f/255f; bool tightBounds=false,noDraw=false;
     float variance=-1,fitTrim=0,maxSigmaPx=0,minOpacity=0,splatScale=1; var guard=new ProjectionGuard(); bool controls=false; GaussianSampling sampling=GaussianSampling.Uniform;

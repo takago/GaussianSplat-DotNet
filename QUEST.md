@@ -1,4 +1,23 @@
-# Quest viewer — v0.1.4（実験版）
+# Quest viewer — v0.1.5（開発候補版）
+
+## 汎用動的ビューワ（新規）
+
+```sh
+make quest-apk
+make quest-install
+make quest-push MODEL=~/Downloads/train.splat
+make quest-dynamic MODEL=train.splat
+# モデル選択画面から開始
+make quest-dynamic
+# 明示的に近似カメラを使う場合
+make quest-dynamic MODEL=train.splat CAMERA=head
+# 起動時の上書き（省略時は保存済み設定）
+make quest-dynamic MODEL=train.splat COUNT=50000 RADIUS=2 SCALE=0.75
+make quest-log
+```
+
+任意の対応SPLAT・3DGS PLYに使用可能．カメラJSONは不要．`Camera: OpenXR stereo` は左右眼取得に成功した場合，`Head approximation` は近似時．前者の描画との座標・時刻の一致は実機で要検証．Modelsで別モデル，ModeでObject/Scene，Move / rotateで移動・回転・拡縮（Objectモードでは片手・両手grabも利用可能），Qualityで品質調整・保存・読込．GPU容量を超える予算は起動時のCOUNTで指定する．解像度の変更も再起動時に反映．通常のQuest起動・終了処理とv0.1.4比較用 `quest-live` は維持．新エンジンの性能は未測定．[実機チェック](docs/V015-RELEASE-CHECK.md)を参照．
+
 
 Android ARM64 / OpenXR，StereoKit 0.3.11．.NET 10 Android workload，Android SDK，JDK，ADBが必要．既定のSDK/JDKは `~/Android/Sdk` と `~/Android/jdk`．必要に応じて `ANDROID_HOME`，`JAVA_HOME`，`DOTNET` を設定する．
 
@@ -11,7 +30,7 @@ make quest-push MODEL=/path/to/model.splat
 make quest-start
 ```
 
-APK：`dist/GaussianSplat-Viewer-v0.1.4-arm64.apk`．アプリIDは `jp.takago.gaussiansplat.viewer`．開発署名を維持して更新する．通常はアンインストールしない（転送済みモデルを保持するため）．モデルは `/sdcard/Android/data/jp.takago.gaussiansplat.viewer/files/models/` に転送される．ModelsのRefresh model listで選択．PLY，SPLAT，対応する自己完結GLBを使用する．
+APK：`dist/GaussianSplat-Viewer-v0.1.5-arm64.apk`．アプリIDは `jp.takago.gaussiansplat.viewer`．開発署名を維持して更新する．通常はアンインストールしない（転送済みモデルを保持するため）．モデルは `/sdcard/Android/data/jp.takago.gaussiansplat.viewer/files/models/` に転送される．ModelsのRefresh model listで選択．PLY，SPLAT，対応する自己完結GLBを使用する．
 
 Models，Move，Rotation，Quality，Projectionは独立したパネル．Recenter panelsで再配置．Panels in front / Model visibleで視認性を調整する．Modelsは25k/50k/100k/300k上限とUniform/Opacity/Prefix/Importanceを選べる．Objectモードは片手・両手操作，Sceneモードは移動・スケールと参照カメラを備える．モデルと同じベース名の `.cameras.json` を転送すると参照情報を利用できる（座標系が一致する必要がある）．ProjectionパネルはReject/Clamp，固定・相対sigma，Center/Eye guardを設定する．Legacyは新ガードを無効化．通常の起動時設定は従来のまま．
 

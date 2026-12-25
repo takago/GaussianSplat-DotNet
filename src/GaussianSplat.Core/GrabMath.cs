@@ -1,15 +1,15 @@
 using System.Numerics;
 
-namespace GaussianSplat.Quest;
+namespace GaussianSplat.Core;
 
 // No Android or StereoKit dependencies: also compiled by CoreSmoke.
-internal static class GrabMath
+public static class GrabMath
 {
-    internal readonly record struct Transform(Vector3 Position, Quaternion Rotation, float Scale);
+    public readonly record struct Transform(Vector3 Position, Quaternion Rotation, float Scale);
 
     // Reduce the world-space model size when bringing it closer, keeping
     // size / distance approximately constant. Never enlarge on this action.
-    internal static float ScaleForReach(float scale, float currentDistance, float targetDistance)
+    public static float ScaleForReach(float scale, float currentDistance, float targetDistance)
     {
         if(!float.IsFinite(currentDistance)||!float.IsFinite(targetDistance)||
             currentDistance<=0||targetDistance<=0)return scale;
@@ -17,7 +17,7 @@ internal static class GrabMath
         return Math.Clamp(scale*ratio,.2f,3f);
     }
 
-    internal static Transform One(Transform start, Vector3 pivot, Quaternion palm,
+    public static Transform One(Transform start, Vector3 pivot, Quaternion palm,
         Vector3 current, Quaternion currentPalm)
     {
         var delta = Quaternion.Normalize(currentPalm * Quaternion.Inverse(palm));
@@ -25,7 +25,7 @@ internal static class GrabMath
             Quaternion.Normalize(delta*start.Rotation),start.Scale);
     }
 
-    internal static Quaternion FromTo(Vector3 from, Vector3 to)
+    public static Quaternion FromTo(Vector3 from, Vector3 to)
     {
         if(from.LengthSquared()<1e-10f || to.LengthSquared()<1e-10f) return Quaternion.Identity;
         from=Vector3.Normalize(from);to=Vector3.Normalize(to);
@@ -38,7 +38,7 @@ internal static class GrabMath
         return Quaternion.Normalize(new Quaternion(Vector3.Cross(from,to),1f+dot));
     }
 
-    internal static Transform Two(Transform start, Vector3 left, Vector3 right,
+    public static Transform Two(Transform start, Vector3 left, Vector3 right,
         Vector3 currentLeft, Vector3 currentRight)
     {
         var before=right-left;var after=currentRight-currentLeft;

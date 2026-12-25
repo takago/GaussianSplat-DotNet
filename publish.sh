@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# v0.1.4 release: build/verify locally, then explicitly publish. No force push.
+# v0.1.5 release: build/verify locally, then explicitly publish. No force push.
 set -Eeuo pipefail
 repo=takago/GaussianSplat-DotNet
-tag=v0.1.4
-base=689a0b51ddbf92603e7daa993d21896a66a4b6ed
-apk=dist/GaussianSplat-Viewer-v0.1.4-arm64.apk
-state=test-logs/release-v0.1.4.state
+tag=v0.1.5
+base=9ee25be87b91946ab14a24bb18e0393aa6c51213
+apk=dist/GaussianSplat-Viewer-v0.1.5-arm64.apk
+state=test-logs/release-v0.1.5.state
 fail(){ printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 usage(){ cat <<'HELP'
-From the v0.1.4 candidate repository root:
+From the v0.1.5 candidate repository root:
   bash publish.sh --check-origin
   bash publish.sh prepare
   bash publish.sh publish --with-apk --device-verified
@@ -25,7 +25,7 @@ with_apk=false; device_verified=false
 case "$mode" in
   prepare|--check-origin) [[ $# == 0 ]] || fail 'Unexpected arguments';;
   publish) for arg in "$@"; do case "$arg" in --with-apk) [[ $with_apk == false ]] || fail 'Duplicate flag'; with_apk=true;; --device-verified) [[ $device_verified == false ]] || fail 'Duplicate flag'; device_verified=true;; *) fail 'Unknown option';; esac; done
-    [[ $device_verified == true ]] || fail 'Complete docs/V014-RELEASE-CHECK.md and pass --device-verified';;
+    [[ $device_verified == true ]] || fail 'Complete docs/V015-RELEASE-CHECK.md and pass --device-verified';;
   *) usage; exit 2;;
 esac
 for cmd in git python3 sha256sum; do command -v "$cmd" >/dev/null || fail "$cmd required"; done
@@ -52,14 +52,14 @@ check_tree(){
   [[ -n $(git branch --show-current) ]] || fail 'Expected a named branch'
   for x in rebase-apply rebase-merge MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD; do [[ ! -e $(git rev-parse --git-path "$x") ]] || fail 'Finish pending Git operation'; done
   [[ -z $(git status --porcelain) ]] || fail 'Commit/review working-tree changes before release'
-  [[ $(git rev-parse 'refs/tags/v0.1.3^{commit}') == "$base" ]] || fail 'Unexpected v0.1.3 tag'
-  git merge-base --is-ancestor "$base" HEAD || fail 'HEAD not based on v0.1.3'
+  [[ $(git rev-parse 'refs/tags/v0.1.4^{commit}') == "$base" ]] || fail 'Unexpected v0.1.4 tag'
+  git merge-base --is-ancestor "$base" HEAD || fail 'HEAD not based on v0.1.4'
   git diff --check "$base" HEAD
   python3 - <<'PY'
 import xml.etree.ElementTree as E, subprocess, sys
-assert E.parse('Directory.Build.props').findtext('.//Version')=='0.1.4'
+assert E.parse('Directory.Build.props').findtext('.//Version')=='0.1.5'
 p=E.parse('samples/Viewer.Android/Viewer.Android.csproj')
-assert p.findtext('.//ApplicationDisplayVersion')=='0.1.4' and int(p.findtext('.//ApplicationVersion'))>=12
+assert p.findtext('.//ApplicationDisplayVersion')=='0.1.5' and int(p.findtext('.//ApplicationVersion'))>=13
 assert p.findtext('.//ApplicationId')=='jp.takago.gaussiansplat.viewer'
 files=subprocess.check_output(['git','ls-files','-z']).decode().split('\0')
 for f in files:
@@ -85,7 +85,7 @@ if [[ $mode == prepare ]]; then
   printf '%s\n%s\n' "$head" "$hash" > "$state.tmp"
   mv "$state.tmp" "$state"
   printf 'Prepared locally; nothing pushed.\nCommit: %s\nAPK: %s\nSHA256: %s\n' "$head" "$apk" "$hash"
-  echo 'Install this APK and complete docs/V014-RELEASE-CHECK.md before publishing.'
+  echo 'Install this APK and complete docs/V015-RELEASE-CHECK.md before publishing.'
   echo 'Publish: bash publish.sh publish --with-apk --device-verified'
   exit 0
 fi

@@ -24,6 +24,11 @@ public sealed class MainActivity : Activity
         bool trainPreview=Intent?.GetBooleanExtra("train_preview",false)??false;
         bool previewPanel=Intent?.GetBooleanExtra("preview_panel",false)??false;
         float previewRadius=Intent?.GetFloatExtra("preview_radius",3f)??3f;
+        bool dynamicViewer=Intent?.GetBooleanExtra("dynamic_viewer",false)??false;
+        bool dynamicStereo=Intent?.GetBooleanExtra("dynamic_stereo",true)??true;
+        int? dynamicBudget=Intent?.HasExtra("max_gaussians")==true?Intent.GetIntExtra("max_gaussians",50000):null;
+        float? dynamicRadius=Intent?.HasExtra("preview_radius")==true?previewRadius:null;
+        float? dynamicScale=Intent?.HasExtra("live_scale")==true?Intent.GetFloatExtra("live_scale",.75f):null;
         bool livePreview=Intent?.GetBooleanExtra("live_preview",false)??false;
         bool liveGrid=Intent?.GetBooleanExtra("live_grid",false)??false;
         bool liveStable=Intent?.GetBooleanExtra("live_stable",true)??true;
@@ -48,7 +53,8 @@ public sealed class MainActivity : Activity
             Copy("gaussian.hlsl.sks",assetDir);
             foreach(var name in new[]{"torus-face-on.glb","torus-pitch.glb","robot-animated.glb"}) Copy(name,demoDir);
             if(shouldStop())return;
-            if(livePreview)QuestLivePreview.Run(assetDir,modelDir,requested,max,shouldStop,previewRadius,previewPanel,liveGrid,liveStable,liveUpdate,liveScale,liveDraw,liveFreezeSort,liveTight,liveFast,livePeriod,liveCost,liveProjectFast);
+            if(dynamicViewer)QuestDynamicViewer.Run(assetDir,modelDir,Path.Combine(root,"dynamic-quality.json"),requested,dynamicBudget,dynamicRadius,dynamicScale,dynamicStereo,shouldStop);
+            else if(livePreview)QuestLivePreview.Run(assetDir,modelDir,requested,max,shouldStop,previewRadius,previewPanel,liveGrid,liveStable,liveUpdate,liveScale,liveDraw,liveFreezeSort,liveTight,liveFast,livePeriod,liveCost,liveProjectFast);
             else QuestViewer.Run(assetDir,demoDir,modelDir,requested,max,shouldStop,trainPreview,previewRadius,previewPanel);
         },()=>Toast.MakeText(this,"GaussianSplat: see adb logcat",ToastLength.Long)?.Show());
     }

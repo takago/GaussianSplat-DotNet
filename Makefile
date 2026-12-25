@@ -49,3 +49,13 @@ quest-live:
 release-check: test view-select-test dev7-test
 	python3 tools/check-projection-math.py
 	python3 samples/GLB/validate.py
+
+.PHONY: quest-dynamic dynamic-test
+quest-dynamic:
+	./tools/quest.sh dynamic-start "$(notdir $(MODEL))" "$(COUNT)" "$(RADIUS)" "$(SCALE)" "$(or $(CAMERA),stereo)"
+
+dynamic-test:
+	python3 tools/check-dynamic-launch.py
+	python3 tools/check-dynamic-math.py
+
+release-check: dynamic-test

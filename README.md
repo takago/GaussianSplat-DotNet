@@ -2,7 +2,7 @@
 
 Pure C# model processing and CPU sorting, HLSL Gaussian rendering, and StereoKit 0.3.11 viewers for Linux and Meta Quest. No custom native runtime or dependency on MotionAI, VoiceEngine or Unity.
 
-**v0.1.4 — experimental release.** New: Pure C# Screen Area selection, opt-in live view-dependent train preview on Quest, temporal retention, asynchronous texture preparation, and performance diagnostics. The ordinary viewer and fixed reference preview remain available. The live preview is a dataset-specific experiment, not general automatic LOD.
+**v0.1.5 — general dynamic viewer candidate.** Opt-in view-dependent Gaussian selection for SPLAT/PLY without a camera sidecar. Shared Linux/Quest engine, asymmetric stereo selection, transform/navigation and quality settings. Original static and train-reference paths remain available. Actual performance and XR projection fidelity require device testing; see [release checklist](docs/V015-RELEASE-CHECK.md).
 
 ## Quick start — Linux
 
@@ -29,7 +29,32 @@ make quest-push MODEL=/path/to/model.splat
 make quest-start
 ```
 
-Refresh the model list in the viewer after transfer. APK: `dist/GaussianSplat-Viewer-v0.1.4-arm64.apk` (development-signed ARM64). App ID: `jp.takago.gaussiansplat.viewer`. Keep the same signing key to update without uninstalling. See [QUEST.md](QUEST.md).
+Refresh the model list in the viewer after transfer. APK: `dist/GaussianSplat-Viewer-v0.1.5-arm64.apk` (development-signed ARM64). App ID: `jp.takago.gaussiansplat.viewer`. Keep the same signing key to update without uninstalling. See [QUEST.md](QUEST.md).
+
+## General dynamic viewer (Linux / Quest)
+
+```sh
+make build
+./run.sh /path/to/model.splat --dynamic --max 50000 --radius 2
+# Original 3DGS PLY also works; no cameras.json required.
+./run.sh /path/to/model.ply --dynamic --fit-trim 0.02
+./run.sh --dynamic --help
+
+make quest-apk
+make quest-install
+make quest-push MODEL=/path/to/model.splat
+make quest-dynamic MODEL=model.splat
+# or select from model list:
+make quest-dynamic
+# explicit approximation if native eye capture is problematic:
+make quest-dynamic MODEL=model.splat CAMERA=head
+```
+
+Quality defaults: 50k budget, 2 sigma, 500 ms request interval, cost penalty 1, 15% margin/retention, tight bounds and static shader; XR render scale 75%. This is an initial configuration, not a verified performance claim for the new engine. The quality panel saves/loads JSON. XR resolution and larger allocation budgets apply on restart/reload. Linux settings default to `$HOME/.local/share/GaussianSplat-DotNet/dynamic.json` (XDG local data directory), or pass `--settings FILE`. Quest settings are app-private and persist across normal updates. `--max`, `--radius`, `--cost`, `--interval` override saved Linux settings. Quest launch overrides: `COUNT`, `RADIUS`, `SCALE`, `CAMERA`.
+
+Object mode fits the entire eligible model to a fixed extent. Scene mode scales and translates the fitted model in the opposite direction to simulated navigation. Move/rotate and quality panels are separate. Quest Object mode also reuses one-/two-hand grab. The Models panel can open another SPLAT/PLY file; external names that are not simple ASCII basenames can be selected in the list instead of through adb arguments.
+
+See [development/API notes](docs/V015-DEVELOPMENT.md) and [release checks](docs/V015-RELEASE-CHECK.md). Dynamic rendering is limited to 2,097,152 input records and 300,000 GPU budget. GLB animation remains in the ordinary viewer.
 
 ## Live view-dependent train preview (Quest 2)
 

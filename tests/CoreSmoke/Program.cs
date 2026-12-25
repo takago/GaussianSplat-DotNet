@@ -74,25 +74,25 @@ var fitRobust=fitFixture.Fit(1,false,.02f);
 Check(fitRobust.Splats.Length==101&&fitRobust.Splats[100].Center.X>10&&fitRobust.Splats[97].Center.X-fitRobust.Splats[2].Center.X>.98f,"robust fit retains outliers but scales central object");
 
 // Quest grab math: pivot preservation, bimanual similarity, degenerate and opposite directions.
-var grabBase=new GaussianSplat.Quest.GrabMath.Transform(new Vector3(1,0,0),Quaternion.Identity,1);
+var grabBase=new GrabMath.Transform(new Vector3(1,0,0),Quaternion.Identity,1);
 var grabQuarter=Quaternion.CreateFromAxisAngle(Vector3.UnitZ,MathF.PI/2);
-var grabOne=GaussianSplat.Quest.GrabMath.One(grabBase,Vector3.Zero,Quaternion.Identity,new Vector3(2,0,0),grabQuarter);
+var grabOne=GrabMath.One(grabBase,Vector3.Zero,Quaternion.Identity,new Vector3(2,0,0),grabQuarter);
 Check(Vector3.Distance(grabOne.Position,new Vector3(2,1,0))<1e-5f&&Near(grabOne.Scale,1),"grab one-hand pivot");
-var grabTwo=GaussianSplat.Quest.GrabMath.Two(grabBase,-Vector3.UnitX,Vector3.UnitX,new Vector3(0,-2,0),new Vector3(0,2,0));
+var grabTwo=GrabMath.Two(grabBase,-Vector3.UnitX,Vector3.UnitX,new Vector3(0,-2,0),new Vector3(0,2,0));
 Check(Vector3.Distance(grabTwo.Position,new Vector3(0,2,0))<1e-5f&&Near(grabTwo.Scale,2),"grab two-hand rotate and scale");
-var grabOpp=GaussianSplat.Quest.GrabMath.FromTo(Vector3.UnitX,-Vector3.UnitX);
+var grabOpp=GrabMath.FromTo(Vector3.UnitX,-Vector3.UnitX);
 Check(Vector3.Distance(Vector3.Transform(Vector3.UnitX,grabOpp),-Vector3.UnitX)<1e-5f,"grab opposite axis");
-var grabSame=GaussianSplat.Quest.GrabMath.Two(grabBase,-Vector3.UnitX,Vector3.UnitX,-Vector3.UnitX,Vector3.UnitX);
+var grabSame=GrabMath.Two(grabBase,-Vector3.UnitX,Vector3.UnitX,-Vector3.UnitX,Vector3.UnitX);
 Check(Vector3.Distance(grabSame.Position,grabBase.Position)<1e-5f&&Near(grabSame.Scale,grabBase.Scale),"grab rebase identity");
-Check(GaussianSplat.Quest.GrabMath.Two(grabBase,-Vector3.UnitX,Vector3.UnitX,Vector3.Zero,Vector3.Zero)==grabBase,"grab degenerate distance");
-Check(Near(GaussianSplat.Quest.GrabMath.Two(grabBase,-Vector3.UnitX,Vector3.UnitX,-Vector3.UnitX*10,Vector3.UnitX*10).Scale,3),"grab clamp scale");
+Check(GrabMath.Two(grabBase,-Vector3.UnitX,Vector3.UnitX,Vector3.Zero,Vector3.Zero)==grabBase,"grab degenerate distance");
+Check(Near(GrabMath.Two(grabBase,-Vector3.UnitX,Vector3.UnitX,-Vector3.UnitX*10,Vector3.UnitX*10).Scale,3),"grab clamp scale");
 
 // Bring within reach: preserve approximate angular size without changing quality settings.
-Check(Near(GaussianSplat.Quest.GrabMath.ScaleForReach(1,1.4f,.6f),.6f/1.4f),"reach proportional shrink");
-Check(Near(GaussianSplat.Quest.GrabMath.ScaleForReach(.6f/1.4f,.6f,.6f),.6f/1.4f),"reach repeated button stable");
-Check(Near(GaussianSplat.Quest.GrabMath.ScaleForReach(.4f,4,.6f),.2f),"reach minimum scale");
-Check(Near(GaussianSplat.Quest.GrabMath.ScaleForReach(.7f,.3f,.6f),.7f),"reach does not enlarge");
-Check(Near(GaussianSplat.Quest.GrabMath.ScaleForReach(1,float.NaN,.6f),1),"reach invalid distance");
+Check(Near(GrabMath.ScaleForReach(1,1.4f,.6f),.6f/1.4f),"reach proportional shrink");
+Check(Near(GrabMath.ScaleForReach(.6f/1.4f,.6f,.6f),.6f/1.4f),"reach repeated button stable");
+Check(Near(GrabMath.ScaleForReach(.4f,4,.6f),.2f),"reach minimum scale");
+Check(Near(GrabMath.ScaleForReach(.7f,.3f,.6f),.7f),"reach does not enlarge");
+Check(Near(GrabMath.ScaleForReach(1,float.NaN,.6f),1),"reach invalid distance");
 
 var commonFit=ModelNormalization.Compute(m,2);
 Check(commonFit.Apply(m).Splats.SequenceEqual(m.Fit(2).Splats),"shared model normalization");
@@ -228,3 +228,26 @@ Check(Math.Abs(LiveViewTransform.AngleDegrees(liveAligned.Forward,liveMoved.Forw
     Vector3.Distance(Vector3.TransformNormal(liveMoved.Forward,liveMatrix),liveForward)<1e-5f,"live 90-degree head turn matches rendered direction");
 var liveTranslated=LiveCamera(liveHeadPosition+liveForward,liveTurn);
 Check(Vector3.Distance(Vector3.Transform(liveTranslated.Position-liveReference.Position,liveMatrix),liveHeadPosition+liveForward)<1e-5f,"live head translation matches rendered coordinates");
+
+// v0.1.5 general dynamic projection: a centered eye, asymmetric stereo union,
+// exact model transform, empty selection, retained stable IDs, settings round trip.
+{
+    var q=new DynamicQuality(Budget:3,Radius:2,Retention:0,Margin:0,CostPenalty:0);
+    var view=PerspectiveView.Symmetric(Matrix4x4.Identity,90,1000,1000);
+    Gaussian G(float x,float y,float z,float sigma=.02f)=>Gaussian.Create(new Vector3(x,y,z),new Vector3(sigma),Quaternion.Identity,Vector4.One);
+    var gs=new[]{G(0,0,-1),G(0,0,1),G(1.8f,0,-1),G(0,0,-2)};
+    var single=ProjectedAreaSelector.Select(gs,Matrix4x4.Identity,new[]{view},q);
+    Check(single.SourceIds.SequenceEqual(new[]{0,3}),"dynamic front/behind and offscreen");
+    var asym=new PerspectiveView(Matrix4x4.Identity,0,2,-1,1,1000,1000);
+    var both=ProjectedAreaSelector.Select(gs,Matrix4x4.Identity,new[]{view,asym},q);
+    Check(both.SourceIds.SequenceEqual(new[]{0,2,3}),"dynamic asymmetric stereo union");
+    Check(ProjectedAreaSelector.Select(gs,Matrix4x4.CreateTranslation(0,0,10),new[]{view},q).SourceIds.Length==0,"dynamic empty selection");
+    Check(ProjectedAreaSelector.Select(gs,Matrix4x4.Identity,new[]{view},q with {Budget=1}).SourceIds.SequenceEqual(new[]{0}),"dynamic projected area ranking");
+    var source=DynamicGaussianSource.FromModel(new GaussianModel(new[]{G(-1,0,0),G(1,0,0)}),size:2);
+    Check(source.CreateModel(new[]{0}).Splats[0].Center==new Vector3(-1,0,0)&&source.CreateModel(new[]{1}).Splats[0].Center==new Vector3(1,0,0),"dynamic subset fixed normalization");
+    string temp=Path.Combine(Path.GetTempPath(),"gs-dynamic-"+Guid.NewGuid()+".json");
+    try {q.Save(temp);Check(DynamicQuality.Load(temp)==q,"dynamic settings round trip");}finally{File.Delete(temp);}
+    using var canceled=new CancellationTokenSource();canceled.Cancel();bool threw=false;
+    try {ProjectedAreaSelector.Select(gs,Matrix4x4.Identity,new[]{view},q,token:canceled.Token);}catch(OperationCanceledException){threw=true;}
+    Check(threw,"dynamic selection cancellation");
+}

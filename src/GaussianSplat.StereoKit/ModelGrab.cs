@@ -1,20 +1,21 @@
 using StereoKit;
+using GaussianSplat.Core;
 using System.Numerics;
 
-namespace GaussianSplat.Quest;
+namespace GaussianSplat.StereoKit;
 
 // Capture on a fresh pinch inside the model's approximate bounds. Keep capture
 // until release/tracking loss, even when the fingers move outside the bounds.
-internal sealed class ModelGrab
+public sealed class ModelGrab
 {
     int held;
     GrabMath.Transform start;
     Vector3 leftStart,rightStart;
     Quaternion palmStart;
     Vector3 min=new(-.4f),max=new(.4f);
-    internal string Status => held switch {1=>"Left hand",2=>"Right hand",3=>"Two hands",_=>"Ready"};
-    internal void Reset()=>held=0;
-    internal void SetBounds(Vector3 lo,Vector3 hi) { min=lo;max=hi;Reset(); }
+    public string Status => held switch {1=>"Left hand",2=>"Right hand",3=>"Two hands",_=>"Ready"};
+    public void Reset()=>held=0;
+    public void SetBounds(Vector3 lo,Vector3 hi) { min=lo;max=hi;Reset(); }
 
     bool Hit(Hand hand,Pose pose,Quat adjustment,float scale)
     {
@@ -26,7 +27,7 @@ internal sealed class ModelGrab
         return p.X>=lo.X&&p.X<=hi.X&&p.Y>=lo.Y&&p.Y<=hi.Y&&p.Z>=lo.Z&&p.Z<=hi.Z;
     }
 
-    internal void Step(ref Pose pose,ref float scale,Quat adjustment)
+    public void Step(ref Pose pose,ref float scale,Quat adjustment)
     {
         var left=Input.Hand(Handed.Left);var right=Input.Hand(Handed.Right);
         bool l=left.IsTracked&&left.IsPinched, r=right.IsTracked&&right.IsPinched;

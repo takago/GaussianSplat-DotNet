@@ -1,29 +1,11 @@
-# v0.1.4 — experimental pre-release
+# v0.1.5 — general dynamic viewer (experimental pre-release candidate)
 
-## What's new since v0.1.3
+New opt-in dynamic renderer for arbitrary supported SPLAT and original 3DGS PLY models, without a reference-camera sidecar. Shared Linux/Quest code: full eligible CPU source, stable source-local IDs, one-time normalization, per-view asymmetric perspective covariance/area ranking, temporal retention, cost penalty, single selection worker, CPU staging and frame-thread GPU commit. Empty selection stops drawing; previous model remains available if CPU loading fails. The original static viewer and reference/train experiments remain available, including the v0.1.4 recommended performance profile and the Python/C# offline selection path.
 
-- Pure C# Screen Area selection and offline SPLAT export with original record IDs and bytes; Python parity tests.
-- Opt-in Quest live train preview: full source on CPU, selected draw budget on GPU; asynchronous view selection, consistent draw/selection transform, margin and retention.
-- Worker-side texture staging; GPU submission remains on the XR thread.
-- Render scaling, optional static shader and tight bounds, draw/sort probes, performance panel and detailed selection/commit/lag logging.
-- Experimental cost-aware ranking and alternative projection shader; explicit `make quest-live` / `perf-start recommended` preset uses the observed `live75cost` configuration. Ordinary viewer defaults, XR lifecycle and fixed preview remain unchanged.
-- Full scan remains the recommended mode. Spatial grid remains an opt-in experiment.
+- Linux: `./run.sh model.splat --dynamic --max 50000`.
+- Quest: `make quest-dynamic MODEL=model.splat` (after pushing model); omit MODEL to select inside the headset. `CAMERA=head` selects the explicit approximation fallback.
+- Object/Scene modes, model translation, rotation, scale and navigation via independent panels; model list and persisted JSON quality settings.
+- Public `DynamicGaussianSource`, `PerspectiveView`, `ProjectedAreaSelector`, `DynamicQuality`, `DynamicGaussianRenderer` and `DynamicCamera` API; host owns StereoKit initialization/shutdown.
+- XR camera provider attempts read-only `xrLocateViews` for both eyes using the existing session; reports the actual provider mode, falls back to approximate head view if unavailable. Desktop uses explicitly configured vertical FOV and runtime display dimensions.
 
-## Observed results (development builds)
-
-Train: 1,026,508 source records, 50k draw budget, 2σ. Quest 2 app-loop FPS, arithmetic means of approximately two-second logged windows; not compositor FPS or a controlled camera path.
-
-| Mode | Scale | Mean FPS | Maximum window |
-|---|---:|---:|---:|
-| dev5 live | 100% | 33.53 | 57.5 |
-| dev6 live | 75% | 46.76 | 61.1 |
-| dev7 live75 | 75% | 43.54 | 51.3 |
-| dev7 live75cost | 75% | 53.52 | 64.0 |
-
-XR-thread commit representative means: dev6 19.11 ms; dev7 live75 5.67 ms; dev7 live75cost 5.51 ms. The cost-aware scene looked acceptable in the developer's headset. Differences in head pose and motion prevent a controlled speedup claim. A single-view prior v0.1.3 experiment (3σ) achieved 21.29 dB relative PSNR with Screen Area versus 14.67 dB with Importance; this is not a new cost-aware quality result. More detail: [V014 results](docs/V014-RESULTS.md).
-
-## Limits
-
-Live preview requires the matching external train model and camera sidecar. It uses reference intrinsics, not per-eye projections. Fast turns can lag; 72 FPS sustained is not established. No general dynamic LOD, GPU sorting, desktop live viewer, compressed models or general Gaussian skinning. Multi-view cost-aware quantitative quality, alternative projection performance, long-duration stability and release device regression require further validation. No new native dependencies. Optional APK is development-signed ARM64; external datasets are not distributed.
-
-See [README](README.md), [Quest guide](QUEST.md), [release checklist](docs/V014-RELEASE-CHECK.md) and [third-party notices](docs/THIRD-PARTY-NOTICES.md).
+Limits: at most 2,097,152 input records and 300,000 rendered Gaussians; budget changes within initial allocation, larger budgets require reload/restart. Dynamic PLY/SPLAT only, SH0, center-depth clipping and approximate quad-cost ranking. Stereo union uses a single shared selection and the existing head-based transparency sort. Render scale is startup-only on XR. Normalization uses whole eligible source once; Scene mode uses fitted units, not a guaranteed real-world metric scale. OpenXR projection fidelity, C# build, Quest performance and long-duration/model-switch tests require local verification; no new FPS or device compatibility claims. See `docs/V015-RELEASE-CHECK.md` before publishing.

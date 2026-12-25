@@ -1,0 +1,25 @@
+using GaussianSplat.Core;
+using GaussianSplat.StereoKit;
+using StereoKit;
+
+namespace GaussianSplat.Quest;
+
+internal static class QuestDynamicViewer
+{
+    private static void Report(string text)=>global::Android.Util.Log.Info("GaussianSplatViewer",text);
+    public static void Run(string assets,string models,string settings,string? requested,int? budget,float? radius,float? renderScale,bool stereo,Func<bool> stopping) {
+        if(stopping())return;
+        DynamicQuality quality=new();
+        if(File.Exists(settings))try{quality=DynamicQuality.Load(settings);}catch(Exception e){Report("Settings ignored: "+e.Message);}
+        quality=quality with {Budget=budget??quality.Budget,Radius=radius??quality.Radius,RenderScale=renderScale??quality.RenderScale};quality.Validate();
+        string? path=null;
+        if(requested!=null){if(Path.GetFileName(requested)!=requested||Path.GetExtension(requested).ToLowerInvariant() is not (".splat" or ".ply"))throw new ArgumentException("Dynamic model must be a SPLAT or PLY filename");path=Path.Combine(models,requested);}
+        if(!SK.Initialize(new SKSettings{appName="GaussianSplat Viewer",assetsFolder=assets,mode=AppMode.XR,origin=OriginMode.Local,noFlatscreenFallback=true,renderMultisample=1,renderScaling=quality.RenderScale}))throw new InvalidOperationException("OpenXR initialization failed");
+        try {
+            Renderer.EnableSky=false;Renderer.ClearColor=new Color(.12f,.14f,.17f,1);Renderer.SetClip(.05f,200);
+            var shader=Shader.FromFile("gaussian.hlsl.sks")??throw new InvalidOperationException("Gaussian shader missing");
+            using var viewer=new DynamicViewer(shader,quality,settings,path,models,true,Report,stereo:stereo);
+            while(!stopping()&&SK.Step(viewer.Step)){}
+        }finally{Report("Dynamic shutdown XR");SK.Shutdown();}
+    }
+}

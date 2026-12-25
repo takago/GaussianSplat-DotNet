@@ -37,6 +37,8 @@ public static class GaussianLoader
         "float" or "float32"=>r.ReadSingle(), "double" or "float64"=>(float)r.ReadDouble(),
         _=>throw new NotSupportedException(t)};
     public static GaussianModel ReadPly(Stream s,int maxSplats=100_000,GaussianSampling sampling=GaussianSampling.Uniform)
+        =>ReadPly(s,maxSplats,sampling,default,false);
+    public static GaussianModel ReadPly(Stream s,int maxSplats,GaussianSampling sampling,CancellationToken cancellationToken,bool requireFull)
     {
         if(Line(s).Trim()!="ply") throw new InvalidDataException("Not a PLY file.");
         bool binary=false, format=false, inVertex=false, seenVertex=false; int count=0;
@@ -64,11 +66,13 @@ public static class GaussianLoader
         string[] required={"x","y","z","f_dc_0","f_dc_1","f_dc_2","opacity","scale_0","scale_1","scale_2","rot_0","rot_1","rot_2","rot_3"};
         var map=required.Select(name=>properties.FindIndex(p=>p.Name==name)).ToArray();
         if(map.Any(i=>i<0)) throw new NotSupportedException("Not original 3DGS PLY. Missing: "+string.Join(", ",required.Where((_,i)=>map[i]<0)));
+        if(requireFull&&count>maxSplats)throw new InvalidDataException("PLY exceeds dynamic source limit.");
         int limit=Limit(count,maxSplats), stride=properties.Sum(p=>Size(p.Type));
         if(binary && s.CanSeek && (long)count*stride>s.Length-s.Position) throw new EndOfStreamException("Truncated PLY vertices.");
         var result=new GaussianSelection(limit,sampling,count>limit); var values=new float[properties.Count];
         using var br=new BinaryReader(s,Encoding.ASCII,true);
         for(int i=0;i<count;i++) {
+            if((i&4095)==0)cancellationToken.ThrowIfCancellationRequested();
             bool keep=sampling switch { GaussianSampling.Opacity or GaussianSampling.Importance=>true, GaussianSampling.Prefix=>i<limit, _=>Keep(i,count,limit) };
             if(binary) {
                 if(!keep && s.CanSeek) { s.Seek(stride,SeekOrigin.Current); continue; }
@@ -89,12 +93,16 @@ public static class GaussianLoader
     }
     // antimatter15-style .splat: float xyz, float linear scales, uint8 RGBA, uint8 WXYZ quaternion.
     public static GaussianModel ReadSplat(Stream s,int maxSplats=100_000,GaussianSampling sampling=GaussianSampling.Uniform)
+        =>ReadSplat(s,maxSplats,sampling,default,false);
+    public static GaussianModel ReadSplat(Stream s,int maxSplats,GaussianSampling sampling,CancellationToken cancellationToken,bool requireFull)
     {
         if(!s.CanSeek || (s.Length-s.Position)%32!=0) throw new InvalidDataException("Expected seekable 32-byte-record .splat.");
         int count=checked((int)((s.Length-s.Position)/32)); if(count==0) throw new InvalidDataException("Empty .splat.");
+        if(requireFull&&count>maxSplats)throw new InvalidDataException("SPLAT exceeds dynamic source limit.");
         int limit=Limit(count,maxSplats); var result=new GaussianSelection(limit,sampling,count>limit);
         using var r=new BinaryReader(s,Encoding.ASCII,true);
         for(int i=0;i<count;i++) {
+            if((i&4095)==0)cancellationToken.ThrowIfCancellationRequested();
             if(sampling is not (GaussianSampling.Opacity or GaussianSampling.Importance) && !(sampling==GaussianSampling.Prefix?i<limit:Keep(i,count,limit))) { s.Seek(32,SeekOrigin.Current); continue; }
             var p=new Vector3(r.ReadSingle(),r.ReadSingle(),r.ReadSingle());
             var sigma=new Vector3(r.ReadSingle(),r.ReadSingle(),r.ReadSingle());

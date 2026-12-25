@@ -89,3 +89,7 @@ Run `./test.sh prepare`, `python3 tools/check-projection-math.py`, `python3 tool
 ## v0.1.4 release regression
 
 See [v0.1.4 release checklist](docs/V014-RELEASE-CHECK.md). `make release-check` runs non-device regressions; `make quest-apk` builds the release candidate. Manual device verification is separate.
+
+## v0.1.5 general dynamic viewer
+
+`make dynamic-test` checks the new adb launch flags and independent perspective Jacobian math (Python only). `make test` adds dynamic projection, asymmetric stereo union, transform, empty selection, settings round-trip and cancellation CoreSmoke cases. See [release checks](docs/V015-RELEASE-CHECK.md) for Linux and Quest testing and the head/stereo comparison. No new on-device numbers are claimed by these checks.
