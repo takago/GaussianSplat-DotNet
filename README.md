@@ -46,13 +46,12 @@ make quest-push MODEL=/path/to/model.splat
 make quest-dynamic MODEL=model.splat
 # or select from model list:
 make quest-dynamic
-# default reference: v0.1.4 Screen Area if matching camera JSON exists, otherwise head
-# experimental comparison: actual stereo and explicit head approximation
-make quest-dynamic MODEL=model.splat CAMERA=stereo
-make quest-dynamic MODEL=model.splat CAMERA=head
+# Optional matching sidecar restores recorded scene viewpoints and intrinsics.
 ```
 
-Quality defaults: 50k budget, 2 sigma, 500 ms request interval, cost penalty 1, 15% margin/retention, tight bounds and static shader; XR render scale 75%. This is an initial configuration, not a verified performance claim for the new engine. The quality panel saves/loads JSON. XR resolution and larger allocation budgets apply on restart/reload. Linux settings default to `$HOME/.local/share/GaussianSplat-DotNet/dynamic.json` (XDG local data directory), or pass `--settings FILE`. Quest settings are app-private and persist across normal updates. `--max`, `--radius`, `--cost`, `--interval` override saved Linux settings. Quest launch overrides: `COUNT`, `RADIUS`, `SCALE`, `CAMERA`.
+Quality defaults: 50k budget, 2 sigma, 500 ms request interval, cost penalty 1, 15% margin/retention, tight bounds and static shader; XR render scale 75%. This is an initial configuration, not a verified performance claim for the new engine. The quality panel saves/loads JSON. XR resolution and larger allocation budgets apply on restart/reload. Linux settings default to `$HOME/.local/share/GaussianSplat-DotNet/dynamic.json` (XDG local data directory), or pass `--settings FILE`. Quest settings are app-private and persist across normal updates. `--max`, `--radius`, `--cost`, `--interval` override saved Linux settings. Quest launch overrides: `COUNT`, `RADIUS`, `SCALE`.
+
+All dynamic models use the v0.1.4 Screen Area selector. Matching camera JSON supplies intrinsics and scene viewpoints; otherwise a symmetric head camera supplies intrinsics (desktop configured FOV, XR approximate 90 degrees). This is selection only: StereoKit still renders both XR eyes normally.
 
 Object mode fits the entire eligible model to a fixed extent. Scene mode scales and translates the fitted model in the opposite direction to simulated navigation. Move/rotate and quality panels are separate. Quest Object mode also reuses one-/two-hand grab. The Models panel can open another SPLAT/PLY file; external names that are not simple ASCII basenames can be selected in the list instead of through adb arguments.
 

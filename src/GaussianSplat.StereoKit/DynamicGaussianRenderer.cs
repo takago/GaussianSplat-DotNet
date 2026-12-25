@@ -20,7 +20,7 @@ public sealed record GaussianRenderStatistics(int SourceCount,int SelectedCount,
 /// One immutable view/transform/settings snapshot per request; staging buffer has a single owner.</summary>
 public sealed class DynamicGaussianRenderer : IDisposable
 {
-    private sealed record Request(Matrix4x4 Transform,PerspectiveView[] Views,DynamicQuality Quality,int Version,long Started);
+    private sealed record Request(SelectionCamera Camera,DynamicQuality Quality,int Version,long Started);
     private sealed record Result(Request Request,int[] Ids,int Eligible,GaussianModel? Model,GaussianRenderer.PreparedFrame? Frame,double SelectMs,double PrepareMs,double Keep);
     private readonly DynamicGaussianSource source;
     private readonly Shader shader;
@@ -72,8 +72,7 @@ public sealed class DynamicGaussianRenderer : IDisposable
     }
     private Result Select(Request r,int[] prior) {
         var timer=Stopwatch.StartNew();
-        var result=selectionReference==null?source.Select(r.Transform,r.Views,r.Quality,prior,cancel.Token):
-            source.SelectReference(source.ReferenceView(selectionReference,r.Transform,r.Views[0]),r.Quality,prior,cancel.Token);
+        var result=source.Select(r.Camera,r.Quality,prior,cancel.Token);
         var next=result.SourceIds;
         int common=0,a=0,b=0;while(a<prior.Length&&b<next.Length){if(prior[a]==next[b]){common++;a++;b++;}else if(prior[a]<next[b])a++;else b++;}
         var model=next.Length>0&&!prior.AsSpan().SequenceEqual(next)?source.CreateModel(next):null;
@@ -81,28 +80,11 @@ public sealed class DynamicGaussianRenderer : IDisposable
         if(model!=null){frame=GaussianRenderer.PrepareFrame(model,capacity,linearize,staging,cancel.Token);staging=frame.Pixels;}
         return new(r,next,result.EligibleCount,model,frame,ms,frame==null?0:timer.Elapsed.TotalMilliseconds,prior.Length==0?1:(double)common/prior.Length);
     }
-    private bool Changed(Request old,Matrix4x4 model,PerspectiveView[] views) {
-        if(selectionReference!=null) {
-            var a=source.ReferenceView(selectionReference,old.Transform,old.Views[0]);
-            var b=source.ReferenceView(selectionReference,model,views[0]);
-            return Vector3.DistanceSquared(a.Position,b.Position)>=.01f||Vector3.Dot(a.Forward,b.Forward)<=.9961947f||Vector3.Dot(a.Right,b.Right)<=.9961947f;
-        }
-        if(old.Transform!=model||old.Views.Length!=views.Length)return true;
-        for(int i=0;i<views.Length;i++) {
-            var a=old.Views[i];var b=views[i];
-            if((a with {View=b.View})!=b)return true;
-            if(!Matrix4x4.Invert(a.View,out var av)||!Matrix4x4.Invert(b.View,out var bv))return true;
-            if(Vector3.DistanceSquared(av.Translation,bv.Translation)>.0025f)return true;
-            if(Vector3.Dot(Vector3.Normalize(new(av.M31,av.M32,av.M33)),Vector3.Normalize(new(bv.M31,bv.M32,bv.M33)))<.99905f||
-               Vector3.Dot(Vector3.Normalize(new(av.M11,av.M12,av.M13)),Vector3.Normalize(new(bv.M11,bv.M12,bv.M13)))<.99905f)return true;
-        }
-        return false;
-    }
-    public void Update(Matrix modelToWorld,PerspectiveView[] views) {
-        ObjectDisposedException.ThrowIf(disposed,this);if(views.Length is <1 or >2)return;
-        foreach(var view in views)view.Validate();
+    public void Update(Matrix modelToWorld,SelectionView view) {
+        ObjectDisposedException.ThrowIf(disposed,this);if(view.Width<=0||view.Height<=0)return;
         transform=modelToWorld;var model=Numerics(modelToWorld);
-        if(width!=views[0].Width||height!=views[0].Height){width=views[0].Width;height=views[0].Height;version++;ApplyQuality();}
+        var current=source.CameraFor(model,view,selectionReference);
+        if(width!=view.Width||height!=view.Height){width=view.Width;height=view.Height;version++;ApplyQuality();}
         if(worker?.IsCompleted==true&&(renderer==null||renderer.CanSetFrameWithoutWaiting)) {
             var done=worker;worker=null;activeRequest=null;
             try {
@@ -120,7 +102,7 @@ public sealed class DynamicGaussianRenderer : IDisposable
                     // Its geometry is still clipped by the CURRENT rendering camera.
                     // Do not retain more Gaussians than the user's new budget permits.
                     if(r.Ids.Length==0) {
-                        emptyResults++;holdingPrevious=SelectionMotion.RetainOnEmpty(ids.Length,quality.Budget);
+                        emptyResults++;holdingPrevious=ids.Length>0&&ids.Length<=quality.Budget;
                         if(!holdingPrevious){ids=[];appliedRequest=null;}
                     } else {
                         ids=r.Ids;appliedRequest=r.Request;holdingPrevious=false;
@@ -129,15 +111,12 @@ public sealed class DynamicGaussianRenderer : IDisposable
                 }
             } catch(Exception e){error=e.Message;lastRequest=null;}
         }
-        viewError=appliedRequest==null?0:SelectionMotion.Between(appliedRequest.Transform,appliedRequest.Views,model,views).AngleDegrees;
+        viewError=appliedRequest==null?0:current.AngleFrom(appliedRequest.Camera);
         if(worker!=null)return;
         bool force=appliedVersion!=version;
-        if(!force&&(!quality.Enabled||lastRequest!=null&&!Changed(lastRequest,model,views)))return;
-        if(lastRequest!=null) {
-            bool large=SelectionMotion.Between(lastRequest.Transform,lastRequest.Views,model,views).IsLarge;
-            if(!SelectionMotion.Ready(Stopwatch.GetElapsedTime(lastRequest.Started).TotalSeconds,quality.IntervalSeconds,force,quality.Enabled,selectionReference==null&&large))return;
-        }
-        var request=new Request(model,(PerspectiveView[])views.Clone(),quality,version,Stopwatch.GetTimestamp());lastRequest=request;activeRequest=request;
+        if(!force&&(!quality.Enabled||lastRequest!=null&&!current.ChangedFrom(lastRequest.Camera)))return;
+        if(!force&&lastRequest!=null&&Stopwatch.GetElapsedTime(lastRequest.Started).TotalSeconds<quality.IntervalSeconds)return;
+        var request=new Request(current,quality,version,Stopwatch.GetTimestamp());lastRequest=request;activeRequest=request;
         int[] prior=ids;worker=Task.Run(()=>Select(request,prior));
     }
     public void Draw(){ObjectDisposedException.ThrowIf(disposed,this);if(ids.Length>0)renderer?.Draw(transform);}

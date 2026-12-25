@@ -7,7 +7,7 @@ namespace GaussianSplat.Quest;
 internal static class QuestDynamicViewer
 {
     private static void Report(string text)=>global::Android.Util.Log.Info("GaussianSplatViewer",text);
-    public static void Run(string assets,string models,string settings,string? requested,int? budget,float? radius,float? renderScale,bool stereo,bool preferReference,Func<bool> stopping) {
+    public static void Run(string assets,string models,string settings,string? requested,int? budget,float? radius,float? renderScale,Func<bool> stopping) {
         if(stopping())return;
         DynamicQuality quality=new();
         if(File.Exists(settings))try{quality=DynamicQuality.Load(settings);}catch(Exception e){Report("Settings ignored: "+e.Message);}
@@ -18,7 +18,7 @@ internal static class QuestDynamicViewer
         try {
             Renderer.EnableSky=false;Renderer.ClearColor=new Color(.12f,.14f,.17f,1);Renderer.SetClip(.05f,200);
             var shader=Shader.FromFile("gaussian.hlsl.sks")??throw new InvalidOperationException("Gaussian shader missing");
-            using var viewer=new DynamicViewer(shader,quality,settings,path,models,true,Report,stereo:stereo,preferReference:preferReference);
+            using var viewer=new DynamicViewer(shader,quality,settings,path,models,true,Report);
             while(!stopping()&&SK.Step(viewer.Step)){}
         }finally{Report("Dynamic shutdown XR");SK.Shutdown();}
     }

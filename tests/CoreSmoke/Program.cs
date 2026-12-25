@@ -229,26 +229,29 @@ Check(Math.Abs(LiveViewTransform.AngleDegrees(liveAligned.Forward,liveMoved.Forw
 var liveTranslated=LiveCamera(liveHeadPosition+liveForward,liveTurn);
 Check(Vector3.Distance(Vector3.Transform(liveTranslated.Position-liveReference.Position,liveMatrix),liveHeadPosition+liveForward)<1e-5f,"live head translation matches rendered coordinates");
 
-// v0.1.5 general dynamic projection: a centered eye, asymmetric stereo union,
-// exact model transform, empty selection, retained stable IDs, settings round trip.
+// Unified Screen Area: known source coordinates, no sidecar, scale-aware clip.
 {
     var q=new DynamicQuality(Budget:3,Radius:2,Retention:0,Margin:0,CostPenalty:0);
-    var view=PerspectiveView.Symmetric(Matrix4x4.Identity,90,1000,1000);
+    var view=new SelectionView(Matrix4x4.Identity,90,1000,1000);
     Gaussian G(float x,float y,float z,float sigma=.02f)=>Gaussian.Create(new Vector3(x,y,z),new Vector3(sigma),Quaternion.Identity,Vector4.One);
-    var gs=new[]{G(0,0,-1),G(0,0,1),G(1.8f,0,-1),G(0,0,-2)};
-    var single=ProjectedAreaSelector.Select(gs,Matrix4x4.Identity,new[]{view},q);
-    Check(single.SourceIds.SequenceEqual(new[]{0,3}),"dynamic front/behind and offscreen");
-    var asym=new PerspectiveView(Matrix4x4.Identity,0,2,-1,1,1000,1000);
-    var both=ProjectedAreaSelector.Select(gs,Matrix4x4.Identity,new[]{view,asym},q);
-    Check(both.SourceIds.SequenceEqual(new[]{0,2,3}),"dynamic asymmetric stereo union");
-    Check(ProjectedAreaSelector.Select(gs,Matrix4x4.CreateTranslation(0,0,10),new[]{view},q).SourceIds.Length==0,"dynamic empty selection");
-    Check(ProjectedAreaSelector.Select(gs,Matrix4x4.Identity,new[]{view},q with {Budget=1}).SourceIds.SequenceEqual(new[]{0}),"dynamic projected area ranking");
-    var source=DynamicGaussianSource.FromModel(new GaussianModel(new[]{G(-1,0,0),G(1,0,0)}),size:2);
-    Check(source.CreateModel(new[]{0}).Splats[0].Center==new Vector3(-1,0,0)&&source.CreateModel(new[]{1}).Splats[0].Center==new Vector3(1,0,0),"dynamic subset fixed normalization");
+    var gs=new[]{G(0,0,-1),G(0,0,1),G(1.8f,0,-1),G(0,0,-2),G(0,0,-.1f,.001f)};
+    var src=DynamicGaussianSource.FromModel(new GaussianModel(gs));
+    Matrix4x4.Invert(src.SourceToNormalized,out var rawWorld);
+    var cv=src.CameraFor(rawWorld,view);
+    Check(Math.Abs(cv.Camera.Fx-500)<.001f&&Math.Abs(cv.Near-.05)<1e-6&&Math.Abs(cv.Far-200)<1e-3,"configured intrinsics and clip");
+    Check(src.Select(cv,q).SourceIds.SequenceEqual(new[]{0,3,4}),"unified front/behind, offscreen and near selection");
+    Check(src.Select(cv,q with {Budget=1}).SourceIds.SequenceEqual(new[]{0}),"unified screen area ranking");
+    Check(src.Select(src.CameraFor(rawWorld*Matrix4x4.CreateTranslation(0,0,10),view),q).SourceIds.Length==0,"dynamic empty selection");
+    var small=src.CameraFor(rawWorld*Matrix4x4.CreateScale(.01f),view);
+    Check(Math.Abs(small.Near-5)<1e-4&&Math.Abs(small.Far-20000)<.1&&src.Select(small,q).SourceIds.Length==0,"world clip maps to raw model units");
+    Check(!cv.ChangedFrom(cv)&&src.CameraFor(rawWorld,view with {View=Matrix4x4.CreateRotationY(MathF.PI/2)}).ChangedFrom(cv),"selection motion threshold");
+    Check(src.CameraFor(rawWorld*Matrix4x4.CreateTranslation(.1f,0,0),view).ChangedFrom(cv),"model translation triggers selection");
+    var normalized=DynamicGaussianSource.FromModel(new GaussianModel(new[]{G(-1,0,0),G(1,0,0)}),size:2);
+    Check(normalized.CreateModel(new[]{0}).Splats[0].Center==new Vector3(-1,0,0)&&normalized.CreateModel(new[]{1}).Splats[0].Center==new Vector3(1,0,0),"dynamic subset fixed normalization");
     string temp=Path.Combine(Path.GetTempPath(),"gs-dynamic-"+Guid.NewGuid()+".json");
     try {q.Save(temp);Check(DynamicQuality.Load(temp)==q,"dynamic settings round trip");}finally{File.Delete(temp);}
     using var canceled=new CancellationTokenSource();canceled.Cancel();bool threw=false;
-    try {ProjectedAreaSelector.Select(gs,Matrix4x4.Identity,new[]{view},q,token:canceled.Token);}catch(OperationCanceledException){threw=true;}
+    try {src.Select(cv,q,token:canceled.Token);}catch(OperationCanceledException){threw=true;}
     Check(threw,"dynamic selection cancellation");
 }
 
@@ -264,23 +267,6 @@ Check(Vector3.Distance(StartPoint(referenceStart.Position+referenceStart.Forward
 Check(Vector3.Distance(StartPoint(referenceStart.Position+referenceStart.Up),referenceHead+Vector3.Transform(Vector3.UnitY,referenceHeadRotation))<1e-5f,"reference start maps up");
 Check(Vector3.Distance(StartPoint(referenceStart.Position+referenceStart.Right),referenceHead+Vector3.Transform(Vector3.UnitX,referenceHeadRotation))<1e-5f,"reference start maps right");
 
-// Dynamic continuity: motion is relative to the model, not merely the head.
-{
-    var start=PerspectiveView.Symmetric(Matrix4x4.Identity,90,1000,1000);
-    var turn=start with {View=Matrix4x4.CreateRotationY(MathF.PI/2)};
-    var still=SelectionMotion.Between(Matrix4x4.Identity,[start],Matrix4x4.Identity,[start]);
-    Check(!still.IsLarge,"dynamic still view is not urgent");
-    var headTurn=SelectionMotion.Between(Matrix4x4.Identity,[start],Matrix4x4.Identity,[turn]);
-    Check(Math.Abs(headTurn.AngleDegrees-90)<.01f&&headTurn.IsLarge,"dynamic large head turn");
-    var modelTurn=SelectionMotion.Between(Matrix4x4.Identity,[start],Matrix4x4.CreateRotationY(MathF.PI/2),[start]);
-    Check(Math.Abs(modelTurn.AngleDegrees-90)<.01f&&modelTurn.IsLarge,"dynamic large model turn");
-    var moved=SelectionMotion.Between(Matrix4x4.CreateScale(10),[start],Matrix4x4.CreateScale(10)*Matrix4x4.CreateTranslation(.3f,0,0),[start]);
-    Check(Math.Abs(moved.DistanceMetres-.3f)<1e-5f&&moved.IsLarge,"dynamic model displacement measured in world units");
-    Check(!SelectionMotion.Ready(.25,.5f,false,true,false)&&SelectionMotion.Ready(.25,.5f,false,true,true),"dynamic urgent interval bypass");
-    Check(!SelectionMotion.Ready(.1,.5f,false,true,true)&&SelectionMotion.Ready(0,.5f,true,false,false),"dynamic urgent minimum and explicit refresh");
-    Check(SelectionMotion.RetainOnEmpty(50000,50000)&&!SelectionMotion.RetainOnEmpty(50000,25000)&&!SelectionMotion.RetainOnEmpty(0,50000),"dynamic empty result continuity respects budget");
-}
-
 // RC1 fix4: legacy selection in raw source coordinates, normalized render placement,
 // and an eye-pivot roll that leaves the eye position fixed in source coordinates.
 {
@@ -294,16 +280,15 @@ Check(Vector3.Distance(StartPoint(referenceStart.Position+referenceStart.Right),
     var world=Matrix4x4.CreateScale(placement.Scale)*Matrix4x4.CreateFromQuaternion(placement.Rotation)*Matrix4x4.CreateTranslation(placement.Position);
     var eyeWorld=Matrix4x4.CreateFromQuaternion(referenceHeadRotation)*Matrix4x4.CreateTranslation(referenceHead);
     Matrix4x4.Invert(eyeWorld,out var eyeView);
-    var eye=PerspectiveView.Symmetric(eyeView,100,1000,1000);
-    var camera=src.ReferenceView(referenceStart,world,eye);
-    Check(Vector3.Distance(camera.Position,referenceStart.Position)<1e-4f&&Vector3.Distance(camera.Forward,referenceStart.Forward)<1e-4f&&Vector3.Distance(camera.Right,referenceStart.Right)<1e-4f,"reference selector recovers original pose");
+    var eye=new SelectionView(eyeView,90,1000,1000);
+    var camera=src.CameraFor(world,eye,referenceStart);
+    Check(Vector3.Distance(camera.Camera.Position,referenceStart.Position)<1e-4f&&Vector3.Distance(camera.Camera.Forward,referenceStart.Forward)<1e-4f&&Vector3.Distance(camera.Camera.Right,referenceStart.Right)<1e-4f,"reference selector recovers original pose");
     var quality=new DynamicQuality(Budget:3,CostPenalty:1);
     var expected=ScreenAreaSelector.Select(raw.Splats,referenceStart,3,2,.2,costPenalty:1);
-    Check(expected.SourceIds.SequenceEqual(src.SelectReference(camera,quality).SourceIds)&&!expected.SourceIds.Contains(1),"reference selector matches legacy depth and ranking");
+    Check(expected.SourceIds.SequenceEqual(src.Select(camera,quality).SourceIds)&&!expected.SourceIds.Contains(1),"reference selector matches legacy depth and ranking");
     var newPose=LiveViewTransform.RollAroundEye(placement.Position,placement.Rotation,referenceHead,Vector3.Transform(-Vector3.UnitZ,referenceHeadRotation),90);
     var rolled=Matrix4x4.CreateScale(placement.Scale)*Matrix4x4.CreateFromQuaternion(newPose.Rotation)*Matrix4x4.CreateTranslation(newPose.Position);
-    var rolledCamera=src.ReferenceView(referenceStart,rolled,eye);
-    Check(Vector3.Distance(rolledCamera.Position,camera.Position)<1e-4f&&Vector3.Distance(rolledCamera.Forward,camera.Forward)<1e-4f&&Math.Abs(Vector3.Dot(rolledCamera.Right,camera.Right))<1e-4f,"scene roll preserves eye position and forward");
-    var projectionExpected=ProjectedAreaSelector.Select(src.Normalization.Apply(raw).Splats,world,[eye],quality);
-    Check(src.Select(world,[eye],quality).SourceIds.SequenceEqual(projectionExpected.SourceIds),"raw source projection matches fitted source projection");
+    var rolledCamera=src.CameraFor(rolled,eye,referenceStart);
+    Check(Vector3.Distance(rolledCamera.Camera.Position,camera.Camera.Position)<1e-4f&&Vector3.Distance(rolledCamera.Camera.Forward,camera.Camera.Forward)<1e-4f&&Math.Abs(Vector3.Dot(rolledCamera.Camera.Right,camera.Camera.Right))<1e-4f,"scene roll preserves eye position and forward");
+    Check(camera.Near==.2&&camera.Far==200&&camera.MoveThreshold==.1f,"legacy clip and motion threshold preserved");
 }

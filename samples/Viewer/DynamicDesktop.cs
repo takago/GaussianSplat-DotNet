@@ -7,7 +7,7 @@ internal static class DynamicDesktop
 {
     public static int Run(string[] args) {
         string? path=null;string settings=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"GaussianSplat-DotNet","dynamic.json");
-        int width=1280,height=800;float size=.8f,trim=0,fov=60;bool flip=false,xr=false,stereo=true;
+        int width=1280,height=800;float size=.8f,trim=0,fov=60;bool flip=false,xr=false;
         int? budget=null;float? radius=null,cost=null,period=null,renderScale=null;
         for(int i=0;i<args.Length;i++) {
             string Next()=>args[++i];float F()=>float.Parse(Next(),CultureInfo.InvariantCulture);int I()=>int.Parse(Next(),CultureInfo.InvariantCulture);
@@ -15,8 +15,8 @@ internal static class DynamicDesktop
                 case "--dynamic":case "--controls":break;
                 case "--max":budget=I();break;case "--radius":radius=F();break;case "--cost":cost=F();break;case "--interval":period=F();break;case "--render-scale":renderScale=F();break;
                 case "--settings":settings=Next();break;case "--width":width=I();break;case "--height":height=I();break;case "--size":size=F();break;case "--fit-trim":trim=F();break;case "--fov":fov=F();break;
-                case "--flip-y":flip=true;break;case "--xr":xr=true;break;case "--head-camera":stereo=false;break;
-                case "--help":Console.WriteLine("Viewer MODEL.splat|MODEL.ply --dynamic [--max N] [--radius R] [--cost C] [--interval SEC] [--settings FILE] [--width W --height H --fov DEG] [--size M --fit-trim F --flip-y] [--xr --render-scale F --head-camera]");return 0;
+                case "--flip-y":flip=true;break;case "--xr":xr=true;break;
+                case "--help":Console.WriteLine("Viewer MODEL.splat|MODEL.ply --dynamic [--max N] [--radius R] [--cost C] [--interval SEC] [--settings FILE] [--width W --height H --fov DEG] [--size M --fit-trim F --flip-y] [--xr --render-scale F]");return 0;
                 default:if(path!=null||args[i].StartsWith('-'))throw new ArgumentException("Unknown dynamic argument: "+args[i]);path=args[i];break;
             }
         }
@@ -28,7 +28,7 @@ internal static class DynamicDesktop
         try {
             Renderer.EnableSky=false;Renderer.ClearColor=new Color(.12f,.14f,.17f,1);Renderer.SetClip(.05f,200);if(!xr)Renderer.SetFOV(fov);
             var shader=Shader.FromFile("gaussian.hlsl.sks")??Shader.FromFile("gaussian.sks")??throw new InvalidOperationException("Gaussian shader missing");
-            using var viewer=new DynamicViewer(shader,q,settings,path,Path.GetDirectoryName(Path.GetFullPath(path)),xr,Console.WriteLine,size,flip,trim,fov,stereo);
+            using var viewer=new DynamicViewer(shader,q,settings,path,Path.GetDirectoryName(Path.GetFullPath(path)),xr,Console.WriteLine,size,flip,trim,fov);
             while(SK.Step(viewer.Step)){}return 0;
         }finally{SK.Shutdown();}
     }

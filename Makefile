@@ -52,7 +52,8 @@ release-check: test view-select-test dev7-test
 
 .PHONY: quest-dynamic dynamic-test
 quest-dynamic:
-	./tools/quest.sh dynamic-start "$(notdir $(MODEL))" "$(COUNT)" "$(RADIUS)" "$(SCALE)" "$(or $(CAMERA),reference)"
+	@test -z "$(CAMERA)" || { echo "CAMERA is no longer supported; Screen Area is automatic." >&2; exit 2; }
+	./tools/quest.sh dynamic-start "$(notdir $(MODEL))" "$(COUNT)" "$(RADIUS)" "$(SCALE)"
 
 dynamic-test:
 	python3 tools/check-dynamic-launch.py

@@ -11,7 +11,14 @@ public static class ScreenAreaSelector
     public static ViewSelectionResult Select(ReadOnlySpan<Gaussian> splats, ReferenceCamera camera,
         int count, double radius = 3, double maxSigmaFraction = .2,
         CancellationToken cancellationToken = default, ScreenAreaIndex? index = null,
-        int[]? previousIds = null, double retention = 0, double margin = 0, double costPenalty = 0)
+        int[]? previousIds = null, double retention = 0, double margin = 0, double costPenalty = 0) =>
+        SelectWithClip(splats,camera,count,radius,maxSigmaFraction,cancellationToken,index,previousIds,retention,margin,costPenalty,.2,200);
+
+    // Dynamic models without captured intrinsics need clip distances expressed in source units.
+    // Keep the existing public API and default behavior for offline and v0.1.4 callers.
+    internal static ViewSelectionResult SelectWithClip(ReadOnlySpan<Gaussian> splats, ReferenceCamera camera,
+        int count, double radius, double maxSigmaFraction, CancellationToken cancellationToken, ScreenAreaIndex? index,
+        int[]? previousIds, double retention, double margin, double costPenalty, double near, double far)
     {
         if (count < 1) throw new ArgumentOutOfRangeException(nameof(count));
         if (!double.IsFinite(radius) || radius < 1 || radius > 3)
@@ -25,6 +32,10 @@ public static class ScreenAreaSelector
             !double.IsFinite(margin) || margin < 0 || margin > .5) throw new ArgumentOutOfRangeException(nameof(retention));
         if (!double.IsFinite(costPenalty) || costPenalty < 0 || costPenalty > 4)
             throw new ArgumentOutOfRangeException(nameof(costPenalty));
+        if (!double.IsFinite(near) || !double.IsFinite(far) || near <= 0 || far <= near)
+            throw new ArgumentException("Invalid selection clip range.");
+        if (index != null && (near != .2 || far != 200))
+            throw new ArgumentException("Spatial index requires the legacy clip range.");
         if (index != null && index.Count != splats.Length) throw new ArgumentException("Index/source mismatch.");
         // A dense bitset avoids hashing every eligible Gaussian on the ARM worker.
         // Unsorted, duplicate or out-of-range previous IDs retain HashSet semantics.
@@ -41,7 +52,7 @@ public static class ScreenAreaSelector
         double maxExtent = radius * limit + 1e-6;
         void Consider(int i, in Gaussian g)
         {
-            double score = Score(g, camera, radius, limit * limit, margin, maxExtent, out double footprint);
+            double score = Score(g, camera, radius, limit * limit, margin, maxExtent, out double footprint, near, far);
             if (!(score > 0) || !double.IsFinite(score)) return;
             eligible++;
             // Optional diminishing return for large projected quads. Not a measured GPU cost.
@@ -93,7 +104,7 @@ public static class ScreenAreaSelector
         return total;
     }
 
-    private static double Score(in Gaussian g, ReferenceCamera c, double radius, double cap, double margin, double maxExtent, out double footprint)
+    private static double Score(in Gaussian g, ReferenceCamera c, double radius, double cap, double margin, double maxExtent, out double footprint, double near = .2, double far = 200)
     {
         footprint = 0;
         if (!(g.Rgba.W >= 1f / 255)) return 0;
@@ -101,7 +112,7 @@ public static class ScreenAreaSelector
         double x = (double)g.Center.X - c.Position.X, y = (double)g.Center.Y - c.Position.Y,
                z = (double)g.Center.Z - c.Position.Z;
         double depth = x * c.Forward.X + y * c.Forward.Y + z * c.Forward.Z;
-        if (!(depth >= .2 && depth <= 200)) return 0;
+        if (!(depth >= near && depth <= far)) return 0;
         double rx = (x * c.Right.X + y * c.Right.Y + z * c.Right.Z) / depth;
         double ry = (x * c.Down.X + y * c.Down.Y + z * c.Down.Z) / depth;
         double fx = c.Fx / depth, fy = c.Fy / depth;

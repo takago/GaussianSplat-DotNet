@@ -8,7 +8,7 @@ namespace GaussianSplat.StereoKit;
 public sealed class DynamicViewer : IDisposable
 {
     private readonly Shader shader;
-    private readonly bool xr,stereo,flip,preferReference;
+    private readonly bool xr,flip;
     private bool referenceSelection;
     private readonly float size,trim,fov,startupScale;
     private readonly string settingsPath;
@@ -34,9 +34,9 @@ public sealed class DynamicViewer : IDisposable
     private double lastFrame,lastReport;
     private string status="Choose a model",fps="Measuring",lastMode="";
     public DynamicViewer(Shader shader,DynamicQuality quality,string settingsPath,string? initialPath,string? modelDirectory,
-        bool xr,Action<string> report,float size=.8f,bool flip=false,float trim=0,float fov=60,bool stereo=true,bool preferReference=false) {
+        bool xr,Action<string> report,float size=.8f,bool flip=false,float trim=0,float fov=60) {
         quality.Validate();this.shader=shader;this.quality=quality;this.settingsPath=settingsPath;this.modelDirectory=modelDirectory;
-        this.xr=xr;this.report=report;this.size=size;this.flip=flip;this.trim=trim;this.fov=fov;this.stereo=stereo;this.preferReference=preferReference;startupScale=xr?quality.RenderScale:1;
+        this.xr=xr;this.report=report;this.size=size;this.flip=flip;this.trim=trim;this.fov=fov;startupScale=xr?quality.RenderScale:1;
         pendingPath=initialPath;showModels=initialPath==null;Refresh();
     }
     private void Refresh() {
@@ -79,10 +79,10 @@ public sealed class DynamicViewer : IDisposable
             var source=loading.GetAwaiter().GetResult();
             // Only replace the old model after successful CPU loading.
             engine?.Dispose();engine=null;capacity=quality.Budget;
-            LoadReferences(activePath!,source.Normalization);referenceSelection=preferReference&&references.Length>0;
+            LoadReferences(activePath!,source.Normalization);referenceSelection=references.Length>0;
             engine=new DynamicGaussianRenderer(source,shader,quality,capacity,panelPriority:true,selectionReference:referenceSelection?references[0]:null);
             if(referenceSelection)report($"Screen Area reference intrinsics {references[0].Width}x{references[0].Height} fx={references[0].Fx:F1} fy={references[0].Fy:F1}");
-            else if(preferReference)report("No usable reference camera; using head approximation");
+            else report("No usable reference camera; using Screen Area with configured intrinsics");
             grab.SetBounds(source.Minimum,source.Maximum);if(!ApplyReference())Place();status=$"{Path.GetFileName(activePath)} | {source.Count:N0}/{source.SourceCount:N0}";report(status);draw=true;
         }catch(Exception e){status="Load error: "+e.Message;report(status);}
         finally{loading=null;loadCancel?.Dispose();loadCancel=null;}
@@ -92,7 +92,7 @@ public sealed class DynamicViewer : IDisposable
         var corrected=LiveViewTransform.RollAroundEye(pose.position,pose.orientation*Quat.FromAngles(pitch,yaw,roll),head.position,head.Forward,degrees);
         pose=new Pose(corrected.Position,corrected.Rotation);pitch=yaw=roll=0;grab.Reset();engine?.RefreshSelection();
     }
-    private string CameraMode=>referenceSelection?"Screen Area (v0.1.4 intrinsics)":camera.Mode;
+    private string CameraMode=>referenceSelection?"Screen Area (v0.1.4 intrinsics)":"Screen Area (configured intrinsics)";
     public void Step() {
         var info=SK.System;int w=info.displayWidth,h=info.displayHeight;
         if(w<=0||h<=0||++steps<3){lastFrame=0;return;}
@@ -163,9 +163,9 @@ public sealed class DynamicViewer : IDisposable
         if(!beforeTransform.Equals((pose.position,pose.orientation,scale,pitch,yaw,roll)))grab.Reset();
         if(xr&&directGrab&&!sceneMode&&draw&&engine!=null)grab.Step(ref pose,ref scale,Quat.FromAngles(pitch,yaw,roll));
         if(engine!=null&&draw) {
-            var views=camera.Capture(xr,w,h,fov,stereo:stereo&&!preferReference);
+            var view=camera.Capture(xr,w,h,fov);
             if(CameraMode!=lastMode){lastMode=CameraMode;report("Camera: "+lastMode);}
-            engine.Update(Matrix.TRS(pose.position,pose.orientation*Quat.FromAngles(pitch,yaw,roll),scale),views);engine.Draw();
+            engine.Update(Matrix.TRS(pose.position,pose.orientation*Quat.FromAngles(pitch,yaw,roll),scale),view);engine.Draw();
         }
         if(now-lastReport>=2&&intervals.Count>0){intervals.Sort();double P(double p)=>intervals[Math.Clamp((int)Math.Ceiling(p*intervals.Count)-1,0,intervals.Count-1)];
             fps=$"FPS {1000/intervals.Average():F1} | P95 {P(.95):F1} ms | P99 {P(.99):F1} ms";
