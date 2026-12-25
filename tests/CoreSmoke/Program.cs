@@ -93,3 +93,7 @@ Check(Near(GaussianSplat.Quest.GrabMath.ScaleForReach(.6f/1.4f,.6f,.6f),.6f/1.4f
 Check(Near(GaussianSplat.Quest.GrabMath.ScaleForReach(.4f,4,.6f),.2f),"reach minimum scale");
 Check(Near(GaussianSplat.Quest.GrabMath.ScaleForReach(.7f,.3f,.6f),.7f),"reach does not enlarge");
 Check(Near(GaussianSplat.Quest.GrabMath.ScaleForReach(1,float.NaN,.6f),1),"reach invalid distance");
+
+var commonFit=ModelNormalization.Compute(m,2);
+Check(commonFit.Apply(m).Splats.SequenceEqual(m.Fit(2).Splats),"shared model normalization");
+Check(Near(commonFit.Point(commonFit.Center).Length(),0),"fit center maps to origin");

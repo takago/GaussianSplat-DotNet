@@ -37,33 +37,7 @@ public sealed class GaussianModel
     }
     // Uniform model-space normalization; preserve Gaussian shape and orientation.
     public GaussianModel Fit(float size, bool flipY = false,float trim=0)
-    {
-        if (!float.IsFinite(size) || size <= 0) throw new ArgumentOutOfRangeException(nameof(size));
-        if(!float.IsFinite(trim)||trim<0||trim>=.25f)throw new ArgumentOutOfRangeException(nameof(trim));
-        Vector3 lo = Splats[0].Center, hi = lo;
-        foreach (var g in Splats) { lo = Vector3.Min(lo,g.Center); hi = Vector3.Max(hi,g.Center); }
-        if(trim>0 && Splats.Length>2) {
-            var coords=new float[Splats.Length];
-            int q=(int)Math.Floor((coords.Length-1)*trim);
-            (float,float) Range(Func<Vector3,float> get) { for(int i=0;i<coords.Length;i++)coords[i]=get(Splats[i].Center);Array.Sort(coords);return(coords[q],coords[coords.Length-1-q]); }
-            var x=Range(v=>v.X);var y=Range(v=>v.Y);var z=Range(v=>v.Z);
-            var a=new Vector3(x.Item1,y.Item1,z.Item1);var b=new Vector3(x.Item2,y.Item2,z.Item2);
-            if(Vector3.DistanceSquared(a,b)>1e-14f){lo=a;hi=b;}
-        }
-        var mid = lo * .5f + hi * .5f;
-        var ext = hi - lo;
-        float span = Math.Max(ext.X, Math.Max(ext.Y, ext.Z));
-        if (!float.IsFinite(span)) throw new InvalidDataException("Model extent overflow.");
-        if (span < 1e-7f) span = Math.Max(1e-7f, Math.Max(Splats[0].AxisX.Length(), Math.Max(Splats[0].AxisY.Length(), Splats[0].AxisZ.Length())) * 6);
-        float k = size / span;
-        var sign = new Vector3(1, flipY ? -1 : 1, 1);
-        var result = new Gaussian[Splats.Length];
-        for (int i=0;i<result.Length;i++) {
-            var g=Splats[i];
-            result[i]=new((g.Center-mid)*k*sign,g.AxisX*k*sign,g.AxisY*k*sign,g.AxisZ*k*sign,g.Rgba);
-        }
-        return new(result,SourceCount);
-    }
+        => ModelNormalization.Compute(this,size,flipY,trim).Apply(this);
     public static GaussianModel Demo(int count = 5000)
     {
         var rng = new Random(42); var result = new Gaussian[count];

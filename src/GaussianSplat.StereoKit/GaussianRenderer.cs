@@ -37,6 +37,10 @@ public sealed class GaussianRenderer
     public float SortIntervalSeconds { get; set; } = 0.033f;
     public float SortAngleDegrees { get; set; } = 0.5f;
     public Bounds Bounds => mesh.Bounds;
+    public void ApplyQuality(RenderQuality quality,int width,int height) {
+        SetQuality(quality.Radius,quality.AlphaCutoff,quality.TightBounds);
+        SetProjection(width,height,quality.Variance,quality.MaxSigmaPixels,quality.MinOpacity,quality.Scale);
+    }
     private static Vec3 SKVec(Vector3 v)=>new(v.X,v.Y,v.Z);
     private static Color Axis(Vector3 v,float p)=>new(v.X,v.Y,v.Z,p);
     private static float Linear(float c)=>c<=.04045f?c/12.92f:MathF.Pow((c+.055f)/1.055f,2.4f);

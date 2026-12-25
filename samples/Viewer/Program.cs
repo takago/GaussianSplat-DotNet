@@ -68,8 +68,7 @@ try {
         Renderer.EnableSky=false;Renderer.ClearColor=new Color(.12f,.14f,.17f,1);
         bool linear=!raw&&(scene==null||scene.ColorSpace=="srgb_rec709_display");
         render=new GaussianRenderer(model,shader,linear,scene:scene,player:player){AsyncSort=!sync&&!animated};
-        render.SetQuality(radius,alphaCutoff,tightBounds);
-        render.SetProjection(width,height,variance,maxSigmaPx,minOpacity,splatScale);
+        render.ApplyQuality(new(radius,alphaCutoff,tightBounds,variance,maxSigmaPx,minOpacity,splatScale),width,height);
         Console.WriteLine(FormattableString.Invariant($"Projection: variance={variance} px^2, max sigma={maxSigmaPx} px (0=off), min opacity={minOpacity}, scale={splatScale}"));
         Console.WriteLine(FormattableString.Invariant($"Quality: radius={radius} sigma, alpha cutoff={alphaCutoff:G9}, tight bounds={tightBounds}, no draw={noDraw}; MSAA request={(xr?(msaa==0?"default":msaa.ToString()):"desktop fixed 8x")}"));
         if(sweepPath!=null){
@@ -98,7 +97,7 @@ try {
                 UI.Label($"Alpha cutoff {alphaCutoff:F3}");UI.HSlider("Cutoff",ref alphaCutoff,1f/255f,.1f,.002f);
                 if(UI.Button("Reset")){radius=3;variance=.3f;maxSigmaPx=0;minOpacity=0;splatScale=1;alphaCutoff=1f/255f;}
                 UI.WindowEnd();
-                if(old!=(radius,variance,maxSigmaPx,minOpacity,splatScale,alphaCutoff)){render.SetQuality(radius,alphaCutoff,tightBounds);render.SetProjection(width,height,variance,maxSigmaPx,minOpacity,splatScale);
+                if(old!=(radius,variance,maxSigmaPx,minOpacity,splatScale,alphaCutoff)){render.ApplyQuality(new(radius,alphaCutoff,tightBounds,variance,maxSigmaPx,minOpacity,splatScale),width,height);
                     Console.WriteLine(FormattableString.Invariant($"Quality changed: radius={radius:F2}, variance={variance:F2}, maxSigmaPx={maxSigmaPx:F0}, minOpacity={minOpacity:F2}, scale={splatScale:F2}, cutoff={alphaCutoff:G9}"));}
             }
             render.Draw(Matrix.TRS(pose.position,pose.orientation*Quat.FromAngles(0,yaw,0),1));frames++;

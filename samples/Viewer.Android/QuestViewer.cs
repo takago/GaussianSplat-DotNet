@@ -7,38 +7,7 @@ namespace GaussianSplat.Quest;
 
 internal static class QuestViewer
 {
-    // Separate panels and train reference views v1.
-    private sealed record Loaded(string Path, GaussianModel Model, GltfScene? Scene, GltfPlayer? Player, bool Linearize, Vec3 FitCenter=default, float FitSpan=0);
-    // Camera positions and forward/up vectors from antimatter15/splat main.js,
-    // MIT licensed, https://github.com/antimatter15/splat/blob/main/main.js
-    // The camera basis in the source is OpenCV (+Z forward, +Y down).
-    private static readonly (Vec3 P,Vec3 F,Vec3 U)[] TrainViews = {
-        (new(-3.008989f,-.110865f,-3.752764f),new(.477066f,-.057587f,.876979f),new(-.069260f,-.997211f,-.027805f)),
-        (new(-2.519978f,-.097047f,-3.624773f),new(-.057519f,-.093555f,.993951f),new(.011929f,-.995593f,-.093020f)),
-        (new(-.773753f,-.336427f,-2.935897f),new(-.006961f,-.082209f,.996591f),new(-.013742f,-.996513f,-.082299f)),
-        (new(1.219822f,-.219669f,-2.318316f),new(.389880f,.145717f,.909264f),new(-.001201f,-.987320f,.158741f)),
-        (new(1.742388f,-.138482f,-2.056637f),new(-.965471f,-.057008f,.254198f),new(.083702f,-.991908f,.095457f)),
-        (new(3.656731f,-.164710f,-1.345809f),new(-.971752f,-.005638f,.235936f),new(.029683f,-.994696f,.098487f)),
-        (new(3.901355f,-.259750f,-.810615f),new(-.740635f,.029271f,.671270f),new(.015718f,-.998022f,.060862f)),
-        (new(4.742995f,-.055917f,.950037f),new(-.985296f,-.007985f,-.170667f),new(-.012071f,-.993158f,.116157f)),
-        (new(4.346763f,.081682f,1.087622f),new(-.998990f,-.044917f,.001273f),new(.044793f,-.993168f,.107753f)),
-        (new(3.264984f,.078975f,1.011720f),new(-.987297f,-.158332f,-.013260f),new(.156589f,-.983768f,.087635f)),
-    };
     private static void Report(string message)=>global::Android.Util.Log.Info("GaussianSplatViewer",message);
-    private static bool Supported(string path)=>Path.GetExtension(path).ToLowerInvariant() is ".splat" or ".ply" or ".glb";
-    private static Loaded Read(string path,int max,GaussianSampling sampling) {
-        if(Path.GetExtension(path).Equals(".glb",StringComparison.OrdinalIgnoreCase)) {
-            var scene=GltfScene.Load(path,max);return new(path,scene.Model,scene,scene.CreatePlayer(.8f),scene.ColorSpace=="srgb_rec709_display");
-        }
-        var raw=GaussianModel.Load(path,max,sampling);
-        var lo=raw.Splats[0].Center;var hi=lo;
-        foreach(var g in raw.Splats){lo=System.Numerics.Vector3.Min(lo,g.Center);hi=System.Numerics.Vector3.Max(hi,g.Center);}
-        var mid=lo*.5f+hi*.5f;var ext=hi-lo;
-        float span=Math.Max(ext.X,Math.Max(ext.Y,ext.Z));
-        // Match GaussianModel.Fit(.8f), including its degenerate-extent fallback.
-        if(span<1e-7f)span=Math.Max(1e-7f,Math.Max(raw.Splats[0].AxisX.Length(),Math.Max(raw.Splats[0].AxisY.Length(),raw.Splats[0].AxisZ.Length()))*6);
-        return new(path,raw.Fit(.8f),null,null,true,new Vec3(mid.X,mid.Y,mid.Z),span);
-    }
     public static void Run(string assetDir,string demoDir,string modelDir,string? requested,int max,Func<bool> stopping) {
         if(stopping())return;
         if(!SK.Initialize(new SKSettings { appName="GaussianSplat Viewer",assetsFolder=assetDir,mode=AppMode.XR,
@@ -108,7 +77,7 @@ internal static class QuestViewer
                 if(!HasTrainViews())return;
                 if(!sceneMode)SetSceneMode(true);
                 grab.Reset();pitch=yaw=roll=0;
-                var c=TrainViews[trainView];var h=Input.Head;
+                var c=QuestReferenceViews.TrainViews[trainView];var h=Input.Head;
                 // Map source camera (-Z forward, +Y up after basis conversion)
                 // onto the real HMD. Transform the scene, not the tracked camera.
                 var source=Quat.LookAt(new Vec3(0,0,0),c.F,c.U);
@@ -117,7 +86,7 @@ internal static class QuestViewer
                 Report($"Train reference camera {trainView}: span {fitSpan:F3}, extent {sceneExtent:F3}");
             }
             void Refresh() {
-                files=Directory.EnumerateFiles(demoDir).Concat(Directory.EnumerateFiles(modelDir)).Where(Supported).OrderBy(x=>x,StringComparer.OrdinalIgnoreCase).ToArray();
+                files=Directory.EnumerateFiles(demoDir).Concat(Directory.EnumerateFiles(modelDir)).Where(QuestModelLoader.Supported).OrderBy(x=>x,StringComparer.OrdinalIgnoreCase).ToArray();
                 page=0;
             }
             void Place() {
@@ -131,8 +100,7 @@ internal static class QuestViewer
                 if(render==null)return;
                 var info=SK.System;int w=info.displayWidth,h=info.displayHeight;
                 // Reported single-eye dimensions. Filter remains opt-in until validated on headset.
-                render.SetProjection(Math.Max(w,1),Math.Max(h,1),w>0&&h>0?variance:0,w>0&&h>0?maxSigma:0,minOpacity,splatScale);
-                render.SetQuality(radius,cutoff,false);
+                render.ApplyQuality(new(radius,cutoff,false,w>0&&h>0?variance:0,w>0&&h>0?maxSigma:0,minOpacity,splatScale),Math.Max(w,1),Math.Max(h,1));
             }
             void StartLoad(string path) {
                 if(loading!=null)return;
@@ -142,7 +110,7 @@ internal static class QuestViewer
                 GC.Collect();GC.WaitForPendingFinalizers();
                 int limit=cap;status="Loading "+Path.GetFileName(path);Report(status+" max="+limit);
                 var sample=sampling;fitSpan=0;
-                loading=Task.Run(()=>Read(path,limit,sample));loadedCap=limit;loadedSampling=sample;
+                loading=Task.Run(()=>QuestModelLoader.Read(path,limit,sample));loadedCap=limit;loadedSampling=sample;
             }
             Refresh();
             string first=files.FirstOrDefault(p=>requested!=null&&Path.GetFileName(p)==requested)??Path.Combine(demoDir,"torus-face-on.glb");
@@ -221,11 +189,11 @@ internal static class QuestViewer
                         pose.position=eye+(pose.position-eye)*(sceneExtent/oldExtent);
                     }
                     if(HasTrainViews()) {
-                        UI.Label($"Train reference {trainView+1}/{TrainViews.Length}");
+                        UI.Label($"Train reference {trainView+1}/{QuestReferenceViews.TrainViews.Length}");
                         if(UI.Button("Apply reference"))ApplyTrainView();
                         if(UI.Button("Reference scale: 1 m/unit")){sceneExtent=Math.Clamp(fitSpan,1f,10000f);ApplyTrainView();}
-                        if(UI.Button("Previous view")){trainView=(trainView+TrainViews.Length-1)%TrainViews.Length;ApplyTrainView();}
-                        UI.SameLine();if(UI.Button("Next view")){trainView=(trainView+1)%TrainViews.Length;ApplyTrainView();}
+                        if(UI.Button("Previous view")){trainView=(trainView+QuestReferenceViews.TrainViews.Length-1)%QuestReferenceViews.TrainViews.Length;ApplyTrainView();}
+                        UI.SameLine();if(UI.Button("Next view")){trainView=(trainView+1)%QuestReferenceViews.TrainViews.Length;ApplyTrainView();}
                     }
                     var sh=Input.Head;var offset=pose.position-sh.position;
                     float actual=offset.Length;
