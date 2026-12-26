@@ -95,3 +95,5 @@ make quest-start
 ## Server connectivity
 
 Use the [server integration guide](docs/V020-DEV1-SERVER.md) for the new unified Linux/Quest server picker, ES256 verification, cache, explicit development transport overrides and profile transfer. Run `make remote-test` before building. Existing rendering and local formats are unchanged. [GaussianSplat-Server](https://github.com/takago/GaussianSplat-Server) v0.1.0 is the companion server. The developer confirmed a remote model download and display on Quest. See [release checklist](docs/V020-RELEASE-CHECK.md) for remaining verification and limits.
+
+Development-only Object comparison (v0.2.1-dev1): see [experiment guide](docs/V021-DEV1-OBJECT.md).

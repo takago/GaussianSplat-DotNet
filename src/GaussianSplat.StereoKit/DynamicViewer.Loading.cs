@@ -52,7 +52,10 @@ public sealed partial class DynamicViewer
     private LoadResult PrepareLoad(LoadRequest request,CancellationToken token) {
         long bytes=new FileInfo(request.Path).Length;
         var watch=System.Diagnostics.Stopwatch.StartNew();
-        var model=ViewerModelData.Load(request.Path,request.Mode,request.Quality.Budget,size,flip,trim,token);
+        var experiment=unified&&!request.Scene&&!ViewerRenderPolicy.IsGlb(request.Path)&&modelDirectory!=null
+            ?ObjectExperiment.LoadOptional(modelDirectory):null;
+        var model=experiment==null?ViewerModelData.Load(request.Path,request.Mode,request.Quality.Budget,size,flip,trim,token)
+            :ViewerModelData.LoadExperimental(request.Path,request.Quality,experiment,size,flip,trim,token);
         watch.Stop();
         token.ThrowIfCancellationRequested();
         ReferenceCamera[] refs=[];string message="No camera selected";
@@ -81,7 +84,9 @@ public sealed partial class DynamicViewer
                 if(dynamicRecords+model.SourceCount>DynamicGaussianSource.MaxRecords)throw new InvalidOperationException("Combined dynamic sources exceed the viewer record limit; remove a large model first.");
             }
             var nextUp=refs.Length>0?LiveViewTransform.EstimateUp(refs):System.Numerics.Vector3.UnitY;
+            var sessionWatch=System.Diagnostics.Stopwatch.StartNew();
             var replacement=new ViewerRenderSession(model,shader,nextQuality,useRef?refs[0]:null);
+            if(model.Experiment is {} experiment)report(FormattableString.Invariant($"ObjectExperiment mode={experiment.Mode} valid={model.ValidCount} source={model.SourceCount} retained={model.Count} budget={nextQuality.Budget} radius={nextQuality.Radius:F2} guard={(model.Mode==ViewerRenderMode.Dynamic||experiment.MatchDynamicGuard?"reject20":"none")} eligible={model.SelectionEligible} select_ms={model.SelectionMilliseconds:F2} model_ms={model.ModelPrepareMilliseconds:F2} session_ms={sessionWatch.Elapsed.TotalMilliseconds:F2} data_upload_ms={replacement.DataUploadMilliseconds:F2} index_upload_ms={replacement.IndexUploadMilliseconds:F2} managed_bytes={GC.GetTotalMemory(false)}"));
             if(unified)CommitPlacement(replacement,request.ReplaceId);else DisposeSession(engine);
             engine=replacement;quality=nextQuality;activeId=++nextSceneId;activePath=request.Path;capacity=quality.Budget;sceneMode=request.Scene;referenceSelection=useRef&&replacement.IsDynamic;
             int predictionId=activeId;
@@ -95,7 +100,7 @@ public sealed partial class DynamicViewer
             var extent=model.Maximum-model.Minimum;objectScale=.30f/Math.Max(.0001f,Math.Max(extent.X,Math.Max(extent.Y,extent.Z)));objectScale=Math.Clamp(objectScale,.2f,3f);
             activeMinimum=model.Minimum;activeMaximum=model.Maximum;
             grab.SetBounds(activeMinimum,activeMaximum);directGrab=true;overview=false;step=.5f;
-            status=$"{Path.GetFileName(activePath)} | {model.Mode} | {model.Count:N0}/{model.SourceCount:N0}";
+            status=$"{Path.GetFileName(activePath)} | {model.Experiment?.Mode.ToString()??model.Mode.ToString()} | {model.Count:N0}/{model.SourceCount:N0}";
             if(!(request.RestoreHome&&GoHome(true))&&!(sceneMode&&ApplyReference())){Place();OffsetNewObject(adding);}
             if(cameraStatus.StartsWith("Camera ignored"))status=cameraStatus;report(status);draw=true;showModels=false;selectedPath=null;
             if(unified){CloseDetails();confirmRemoveId=0;report($"Scene {(adding?"added":"loaded")} #{activeId}; models={SceneCount} reserved={SceneReserved}/{sceneBudgetLimit}");}

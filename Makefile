@@ -126,3 +126,8 @@ remote-test:
 release-check: remote-test
 quest-servers:
 	./tools/quest.sh servers "$(CONFIG)"
+
+.PHONY: object-experiment-test
+object-experiment-test:
+	python3 tools/check-object-experiment.py
+	$(MAKE) test

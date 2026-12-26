@@ -28,7 +28,7 @@ internal sealed class GaussianSelection
         if(heap.Count<limit)heap.Enqueue((index,g),priority);
         else if(heap.TryPeek(out _,out var worst)&&priority.CompareTo(worst)>0){heap.Dequeue();heap.Enqueue((index,g),priority);}
     }
-    private static double Importance(Gaussian g) {
+    internal static double Importance(Gaussian g) {
         // Absolute determinant of A = R diag(sigma); double avoids float overflow.
         var a=g.AxisX;var b=g.AxisY;var c=g.AxisZ;
         double volume=Math.Abs((double)a.X*((double)b.Y*c.Z-(double)b.Z*c.Y)

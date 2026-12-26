@@ -12,6 +12,8 @@ internal sealed class ViewerRenderSession : IDisposable
     private readonly GltfPlayer? player;
     private readonly Stopwatch animationClock=new();
     private DynamicQuality quality;
+    private readonly bool matchDynamicGuard;
+    public ObjectExperiment? Experiment {get;}
     private int width,height,clip,sourceCount;
     private bool poseDirty,disposed;
     private Matrix transform;
@@ -23,11 +25,13 @@ internal sealed class ViewerRenderSession : IDisposable
     public int ClipCount=>player?.Scene.Clips.Length??0;
     public bool Playing=>animationClock.IsRunning;
     public string ClipLabel=>CanAnimate?$"Clip {clip+1}/{ClipCount}: {player!.Scene.Clips[clip].Name}":"";
+    public double IndexUploadMilliseconds=>dynamicRenderer?.LastIndexUploadMilliseconds??fixedRenderer?.LastUploadMilliseconds??-1;
+    public double DataUploadMilliseconds=>dynamicRenderer?.LastDataUploadMilliseconds??fixedRenderer?.LastFrameUploadMilliseconds??-1;
     public double PoseMilliseconds=>fixedRenderer?.LastFrameUploadMilliseconds??0;
     public GaussianRenderStatistics Statistics=>dynamicRenderer?.Statistics??new(sourceCount,fixedRenderer!.Count,fixedRenderer.Count,false,0,0,0,fixedRenderer.LastSortMilliseconds,0,1,0,0,null);
 
     public ViewerRenderSession(ViewerModelData model,Shader shader,DynamicQuality quality,ReferenceCamera? reference) {
-        this.quality=quality;Mode=model.Mode;sourceCount=model.SourceCount;
+        this.quality=quality;Mode=model.Mode;sourceCount=model.SourceCount;Experiment=model.Experiment;matchDynamicGuard=model.Experiment?.MatchDynamicGuard==true;
         if(Mode==ViewerRenderMode.Dynamic) {
             dynamicRenderer=new DynamicGaussianRenderer(model.Source!,shader,quality,quality.Budget,panelPriority:true,selectionReference:reference);
         } else {
@@ -60,7 +64,7 @@ internal sealed class ViewerRenderSession : IDisposable
         bool changed=quality.Radius!=next.Radius||quality.TightBounds!=next.TightBounds;
         quality=next;if(changed&&fixedRenderer!=null&&width>0&&height>0)ApplyFixedQuality();
     }
-    private void ApplyFixedQuality()=>fixedRenderer!.ApplyQuality(new(quality.Radius,1f/255f,quality.TightBounds,0,0,0,1),width,height);
+    private void ApplyFixedQuality()=>fixedRenderer!.ApplyQuality(new(quality.Radius,1f/255f,quality.TightBounds,0,0,0,1,matchDynamicGuard?new ProjectionGuard(OversizeMode.Reject,.2f):default),width,height);
     public void Update(Matrix modelToWorld,SelectionView view) {
         ObjectDisposedException.ThrowIf(disposed,this);transform=modelToWorld;
         if(dynamicRenderer!=null){dynamicRenderer.Update(modelToWorld,view);return;}

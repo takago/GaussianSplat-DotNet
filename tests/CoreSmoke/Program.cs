@@ -361,3 +361,39 @@ PrefetchSmoke.Run();
 FastKernelSmoke.Run();
 FixedHeapSmoke.Run();
 JacobianSmoke.Run();
+
+// v0.2.1-dev1: exact bounded importance, canonical screen selection, and opt-in settings.
+{
+    var expSource=DynamicGaussianSource.FromModel(new GaussianModel(new[]{
+        Gaussian.Create(new(-.25f,0,0),new(.02f),Quaternion.Identity,Vector4.One),
+        Gaussian.Create(new(0,0,0),new(.08f),Quaternion.Identity,Vector4.One),
+        Gaussian.Create(new(.25f,0,0),new(.08f),Quaternion.Identity,Vector4.One),
+        Gaussian.Create(new(.1f,.2f,0),new(.04f),Quaternion.Identity,new(1,1,1,.5f))}));
+    var expQuality=DynamicQuality.ViewerDefaults(2);
+    Check(expSource.ImportanceIds(1).SequenceEqual(new[]{1}),"dev1 importance stable tie");
+    Check(expSource.ImportanceIds(2).SequenceEqual(new[]{1,2})&&expSource.ImportanceIds(2,false).SequenceEqual(new[]{1,2}),"dev1 importance heap parity");
+    Check(ObjectExperiment.Select(expSource,ObjectSelectionMode.Uniform,expQuality).Ids.SequenceEqual(new[]{0,2}),"dev1 uniform parity");
+    var expFixed=ObjectExperiment.Select(expSource,ObjectSelectionMode.FixedScreenArea,expQuality);
+    Check(expFixed.Ids.Length==2&&expFixed.Ids.SequenceEqual(ObjectExperiment.Select(expSource,ObjectSelectionMode.FixedScreenArea,expQuality,180).Ids),"dev1 fixed screen canonical view");
+    var expFull=ObjectExperiment.Select(expSource,ObjectSelectionMode.Full,expQuality with {Budget=4});
+    Check(expFull.Ids.SequenceEqual(new[]{0,1,2,3}),"dev1 full within budget");
+    bool rejected=false;try{ObjectExperiment.Select(expSource,ObjectSelectionMode.Full,expQuality);}catch(InvalidOperationException){rejected=true;}
+    Check(rejected,"dev1 reject over-budget full");
+    var expCam=ObjectExperiment.Camera(expSource);var expSel=ObjectExperiment.SelectionViewFor(expSource,expCam);
+    Check(Vector3.Distance(expSource.Normalization.Point(expSel.Camera.Position),expCam.Position)<1e-5f,"dev1 camera normalization roundtrip");
+    rejected=false;try{expSource.ImportanceIds(2,token:new CancellationToken(true));}catch(OperationCanceledException){rejected=true;}
+    Check(rejected,"dev1 cancelled importance");
+    var expDir=Path.Combine(Path.GetTempPath(),"gs-exp-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(expDir);
+    try {
+        Check(ObjectExperiment.LoadOptional(expDir)==null,"dev1 missing settings preserves defaults");
+        var expFile=Path.Combine(expDir,ObjectExperiment.FileName);
+        File.WriteAllText(expFile,"{\"Mode\":\"Importance\",\"MatchDynamicGuard\":true}");
+        Check(ObjectExperiment.LoadOptional(expDir)==new ObjectExperiment(ObjectSelectionMode.Importance,true),"dev1 settings roundtrip");
+        var expPly=Path.Combine(expDir,"test.ply");File.WriteAllText(expPly,ascii);
+        var expOriginal=ViewerModelData.Load(expPly,ViewerRenderMode.Fixed,1);
+        var expUniform=ViewerModelData.LoadExperimental(expPly,DynamicQuality.ViewerDefaults(1),new ObjectExperiment());
+        Check(expOriginal.Model!.Splats.SequenceEqual(expUniform.Model!.Splats)&&expOriginal.Normalization==expUniform.Normalization,"dev1 default fixed exact parity");
+        File.WriteAllText(expFile,"{\"Mode\":\"bogus\"}");rejected=false;try{ObjectExperiment.LoadOptional(expDir);}catch(System.Text.Json.JsonException){rejected=true;}
+        Check(rejected,"dev1 invalid settings rejected");
+    } finally {Directory.Delete(expDir,true);}
+}

@@ -84,6 +84,18 @@ public sealed class DynamicGaussianSource
         return ScreenAreaSelector.SelectWithClip(model.Splats,current.Camera,quality.Budget,quality.Radius,.2,token,null,previous,
             quality.Retention,quality.Margin,quality.CostPenalty,current.Near,current.Far,profile,null,quality.PrefetchFraction,direction,fast:quality.FastSelection,dedicatedHeap:quality.DedicatedSelectionHeap,jacobian:quality.JacobianSelection);
     }
+    /// <summary>Deterministic top-K by the existing alpha * absolute determinant metric; IDs sorted in source order.</summary>
+    public int[] ImportanceIds(int budget,bool dedicated=true,CancellationToken token=default) {
+        if(budget<1)throw new ArgumentOutOfRangeException(nameof(budget));
+        token.ThrowIfCancellationRequested();
+        if(Count<=budget)return ViewerRenderPolicy.FixedIds(Count,budget);
+        var heap=new SelectionTopK(budget,dedicated);
+        for(int i=0;i<Count;i++) {
+            if((i&4095)==0)token.ThrowIfCancellationRequested();
+            heap.Offer(i,GaussianSelection.Importance(model.Splats[i]));
+        }
+        var ids=new int[heap.Count];heap.CopyIds(ids,0);Array.Sort(ids);token.ThrowIfCancellationRequested();return ids;
+    }
     public GaussianModel CreateModel(int[] ids) {
         var selected=new Gaussian[ids.Length];int last=-1;
         for(int i=0;i<ids.Length;i++) { int id=ids[i];if(id<=last||id>=Count)throw new ArgumentException("Invalid source IDs");var g=model.Splats[id];selected[i]=new(Normalization.Point(g.Center),Normalization.Axis(g.AxisX),Normalization.Axis(g.AxisY),Normalization.Axis(g.AxisZ),g.Rgba);last=id; }

@@ -166,7 +166,7 @@ public sealed partial class DynamicViewer : IDisposable
         }
         if(now-lastReport>=2&&intervals.Count>0){intervals.Sort();double P(double p)=>intervals[Math.Clamp((int)Math.Ceiling(p*intervals.Count)-1,0,intervals.Count-1)];
             fps=$"FPS {1000/intervals.Average():F1} | P95 {P(.95):F1} ms | P99 {P(.99):F1} ms";
-            if(engine is {IsDynamic:true}){var s=engine.Statistics;report($"v0.1.9 {fps} N={s.SelectedCount} budget={quality.Budget} kernel={quality.SelectionKernelName} heap={(quality.DedicatedSelectionHeap?"fixed":"standard")} camera={CameraMode} display={w}x{h} scale={startupScale:F2} select_ms={s.SelectMilliseconds:F2} prepare_ms={s.PrepareMilliseconds:F2} commit_ms={s.CommitMilliseconds:F2} sort_ms={s.SortMilliseconds:F2} keep={s.Retention:F3} updates={s.Updates} discarded={s.Discarded} request_age_ms={s.RequestAgeMilliseconds:F1} selecting={s.Selecting} pending_age_ms={s.PendingAgeMilliseconds:F1} view_error_deg={s.ViewErrorDegrees:F1} eligible={s.EligibleCount} empty_results={s.EmptyResults} holding_previous={s.HoldingPrevious} managed_bytes={GC.GetTotalMemory(false)}");}
+            if(engine is {IsDynamic:true}){var s=engine.Statistics;report($"v0.2.1-dev1 {fps} N={s.SelectedCount} budget={quality.Budget} kernel={quality.SelectionKernelName} heap={(quality.DedicatedSelectionHeap?"fixed":"standard")} camera={CameraMode} display={w}x{h} scale={startupScale:F2} select_ms={s.SelectMilliseconds:F2} prepare_ms={s.PrepareMilliseconds:F2} commit_ms={s.CommitMilliseconds:F2} sort_ms={s.SortMilliseconds:F2} keep={s.Retention:F3} updates={s.Updates} discarded={s.Discarded} request_age_ms={s.RequestAgeMilliseconds:F1} selecting={s.Selecting} pending_age_ms={s.PendingAgeMilliseconds:F1} view_error_deg={s.ViewErrorDegrees:F1} eligible={s.EligibleCount} empty_results={s.EmptyResults} holding_previous={s.HoldingPrevious} managed_bytes={GC.GetTotalMemory(false)}");}
             else if(engine!=null){var s=engine.Statistics;report($"Unified {engine.Mode} {fps} N={s.SelectedCount}/{s.SourceCount} display={w}x{h} scale={startupScale:F2} sort_ms={s.SortMilliseconds:F2} pose_ms={engine.PoseMilliseconds:F2}");}
             if(unified&&SceneCount>0)report($"Scene {fps} models={SceneCount} visible={VisibleCount} N={DrawnCount} reserved={SceneReserved}/{sceneBudgetLimit} managed_bytes={GC.GetTotalMemory(false)}");
             // The active entry is a UI selection, not necessarily the background.
@@ -174,7 +174,13 @@ public sealed partial class DynamicViewer : IDisposable
             if(engine is {IsDynamic:true}&&draw)ReportSelectionTiming(activeId,sceneMode,engine);
             if(unified)foreach(var m in parked)
                 if(m.Visible&&m.Session.IsDynamic)ReportSelectionTiming(m.Id,m.SceneMode,m.Session);
+            if(engine is {Experiment:not null}&&draw)ReportObjectExperiment(activeId,engine);
+            if(unified)foreach(var m in parked)if(m.Visible&&m.Session.Experiment!=null)ReportObjectExperiment(m.Id,m.Session);
             intervals.Clear();lastReport=now;}
+    }
+    private void ReportObjectExperiment(int id,ViewerRenderSession session) {
+        var s=session.Statistics;
+        report(FormattableString.Invariant($"ObjectTiming id={id} mode={session.Experiment!.Mode} N={s.SelectedCount} reserved={session.ReservedCount} {fps} sort_ms={s.SortMilliseconds:F2} index_upload_ms={session.IndexUploadMilliseconds:F2} data_upload_ms={session.DataUploadMilliseconds:F2} select_ms={s.SelectMilliseconds:F2} prepare_ms={s.PrepareMilliseconds:F2} commit_ms={s.CommitMilliseconds:F2} keep={s.Retention:F3} updates={s.Updates} view_error_deg={s.ViewErrorDegrees:F2} managed_bytes={GC.GetTotalMemory(false)}"));
     }
     private void ReportSelectionTiming(int id,bool scene,ViewerRenderSession session) {
         var s=session.Statistics;

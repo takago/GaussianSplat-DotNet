@@ -36,6 +36,8 @@ public sealed partial class DynamicGaussianRenderer : IDisposable
     private Matrix transform;
     public DynamicQuality Quality=>quality;
     public int Capacity=>capacity;
+    public double LastDataUploadMilliseconds=>renderer?.LastFrameUploadMilliseconds??-1;
+    public double LastIndexUploadMilliseconds=>renderer?.LastUploadMilliseconds??-1;
     public GaussianRenderStatistics Statistics=>new(source.SourceCount,ids.Length,eligible,worker!=null,selectMs,prepareMs,commitMs,
         renderer?.LastSortMilliseconds??0,age,keep,updates,discarded,error) {
         EmptyResults=emptyResults,HoldingPrevious=holdingPrevious,ViewErrorDegrees=viewError,

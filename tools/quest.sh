@@ -10,7 +10,7 @@ ADB=${ADB:-$ANDROID_HOME/platform-tools/adb}
 if [[ ! -x "$ADB" ]]; then ADB=adb; fi
 pkg=jp.takago.gaussiansplat.viewer
 remote=/sdcard/Android/data/$pkg/files/models
-apk="$root/dist/GaussianSplat-Viewer-v0.2.0-arm64.apk"
+apk="$root/dist/GaussianSplat-Viewer-v0.2.1-dev1-arm64.apk"
 project=samples/Viewer.Android/Viewer.Android.csproj
 case "${1:-}" in
  build)
@@ -125,6 +125,21 @@ case "${1:-}" in
    "$ADB" push "$model" "$target/"
    echo 'Select Refresh model list inside the viewer.'
    ;;
+ object-experiment)
+   mode=${2:-}; guard=${3:-false}
+   case "$mode" in Uniform|Importance|FixedScreenArea|Dynamic|Full) ;; *) echo 'Mode: Uniform|Importance|FixedScreenArea|Dynamic|Full' >&2; exit 2;; esac
+   case "$guard" in true|false) ;; *) echo 'MatchDynamicGuard: true|false' >&2; exit 2;; esac
+   [[ $# -le 3 ]] || exit 2
+   tmp=$(mktemp); trap 'rm -f "$tmp"' EXIT
+   printf '{"Mode":"%s","MatchDynamicGuard":%s}\n' "$mode" "$guard" > "$tmp"
+   "$ADB" shell mkdir -p "$remote"
+   "$ADB" push "$tmp" "$remote/object-experiment.json"
+   echo 'Applies to the next Object load (remove/re-add existing objects).'
+   ;;
+ object-experiment-clear)
+   "$ADB" shell rm -f "$remote/object-experiment.json"
+   echo 'Default policy restored for the next Object load.'
+   ;;
  servers)
    [[ -f "${2:-}" ]] || { echo 'Specify servers.json' >&2; exit 2; }
    "$ADB" shell mkdir -p "$remote"
@@ -133,5 +148,5 @@ case "${1:-}" in
    ;;
  log) "$ADB" logcat -s GaussianSplat-XR GaussianSplatViewer StereoKit SK AndroidRuntime DEBUG ;;
  stop) "$ADB" shell am force-stop "$pkg" ;;
- *) echo 'quest.sh build|install|start|legacy-start|preview-start COUNT RADIUS PANEL|perf-start PROFILE [PANEL]|live-start COUNT RADIUS PANEL GRID STABLE UPDATE [SCALE DRAW FREEZE_SORT TIGHT FAST PERIOD COST PROJECT_FAST]|dynamic-start [MODEL COUNT RADIUS SCALE]|push MODEL|push-scene MODEL|push-object MODEL|log|stop'; exit 2;;
+ *) echo 'quest.sh build|install|start|legacy-start|preview-start COUNT RADIUS PANEL|perf-start PROFILE [PANEL]|live-start COUNT RADIUS PANEL GRID STABLE UPDATE [SCALE DRAW FREEZE_SORT TIGHT FAST PERIOD COST PROJECT_FAST]|dynamic-start [MODEL COUNT RADIUS SCALE]|push MODEL|push-scene MODEL|push-object MODEL|object-experiment MODE [true|false]|object-experiment-clear|log|stop'; exit 2;;
 esac
