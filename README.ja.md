@@ -1,4 +1,4 @@
-# GaussianSplat-DotNet v0.1.6
+# GaussianSplat-DotNet v0.1.7
 
 Linux・Meta Quest向けの3D Gaussian Splatting描画ライブラリ／ビューワです．Pure C#によるモデル処理とCPUソート，HLSLによる描画，StereoKitを利用します．
 
@@ -7,6 +7,7 @@ Linux・Meta Quest向けの3D Gaussian Splatting描画ライブラリ／ビュ�
 - Scene（背景）とObject（物体）を分けて管理し，同時描画できます（合計最大4個）．
 - QuestではObjectを直接つまんで移動・回転・拡縮できます．パススルーにも対応します．
 - PLY／SPLATのSceneは視点依存選択（Dynamic），ObjectはFixedが標準です．GLBのアニメーションは自動判定します．
+- Dynamic Sceneでは視点移動の予測とDirectional先読みを利用できます．Jacobian投影とFixed HeapでCPU選別を効率化します．
 - GaussianArtでは2種類の動く魔法陣を生成できます．
 
 ## Questで使う
@@ -43,6 +44,12 @@ make gaussianart-demo2
 
 Linux側は従来のViewerです．Questの統合UIは含まれません．
 
+## 動的選別の設定
+
+新規Viewer設定ではPrefetch ON，Directional，Jacobian，Fixed Heap（予測gain 0.75，先読み予算最大10％）を標準とします．既存の保存設定は自動上書きしません．QualityのReset qualityで初期値に戻し，Save settingsで保存できます．Advancedで従来方式との切替もできます．Questの解像度設定は別途維持されます．
+
+先読みは頭部回転に伴う描画欠落を減らすためのもので，FPS向上を保証するものではありません．実測結果と制約は[選別技術資料](docs/V017-SELECTION.md)に記載しています．
+
 ## 開発と制約
 
-`make release-check` で回帰検査を実行できます．[ライブラリ利用方法](docs/LIBRARY.md)・[GaussianArt](samples/GaussianArt/README.md)・[リリースノート](RELEASE_NOTES.md)．モデル間の透明合成は厳密な全体ソートではありません．パススルーに実物による遮蔽はありません．GLBのDynamic選択，予測型先読み，SPZ対応，LLM／SVGによる自動生成は未実装です．外部データは同梱しません．
+`make release-check` で回帰検査を実行できます．[ライブラリ利用方法](docs/LIBRARY.md)・[GaussianArt](samples/GaussianArt/README.md)・[リリースノート](RELEASE_NOTES.md)．モデル間の透明合成は厳密な全体ソートではありません．パススルーに実物による遮蔽はありません．GLBのDynamic選択，SPZ対応，LLM／SVGによる自動生成は未実装です．外部データは同梱しません．

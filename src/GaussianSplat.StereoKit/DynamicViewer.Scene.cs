@@ -137,6 +137,7 @@ public sealed partial class DynamicViewer
     private void DrawActive(SelectionView view) {
         if(engine==null||!draw)return;
         if(CameraMode!=lastMode){lastMode=CameraMode;report("Camera: "+lastMode);}
+        engine.SetPrefetchAllowed(sceneMode);
         engine.Update(Matrix.TRS(pose.position,pose.orientation*Quat.FromAngles(pitch,yaw,roll),scale),view);engine.Draw();
     }
     private void DrawSceneFrame(SelectionView view) {
@@ -147,6 +148,7 @@ public sealed partial class DynamicViewer
             for(int i=0;i<parked.Count;i++) {
                 var m=parked[i];if(!m.Visible||m.SceneMode!=background)continue;
                 try {
+                    m.Session.SetPrefetchAllowed(m.SceneMode);
                     m.Session.Update(Matrix.TRS(m.Pose.position,m.Pose.orientation*Quat.FromAngles(m.Pitch,m.Yaw,m.Roll),m.Scale),view);
                     m.Session.Draw();
                 }catch(Exception e){parked[i]=m with {Visible=false};report($"Scene #{m.Id} hidden after render error: {e.Message}");}

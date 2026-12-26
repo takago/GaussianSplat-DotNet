@@ -31,11 +31,33 @@ public sealed record DynamicQuality(int Budget=50000, float Radius=2, float Inte
     float Retention=.15f, float Margin=.15f, float CostPenalty=1, float RenderScale=.75f,
     bool TightBounds=true, bool StaticShader=true, bool Enabled=true, int SchemaVersion=1)
 {
+    // Opt-in to preserve the v0.1.6 library and saved-settings defaults.
+    public bool PrefetchEnabled {get;init;}
+    // Directional is preferred when prefetch is enabled. Library/old JSON default remains OFF.
+    public bool DirectionalPrefetch {get;init;}=true;
+    public float PrefetchFraction {get;init;}=.10f;
+    public float PredictionGain {get;init;}=.75f;
+    public bool ProfileSelection {get;init;}
+    // Old JSON and library callers retain the legacy kernel.
+    public bool FastSelection {get;init;}
+    // Jacobian row reuse; takes precedence over FastSelection.
+    public bool JacobianSelection {get;init;}
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string SelectionKernelName=>JacobianSelection?"jacobian":FastSelection?"fast":"legacy";
+    // Independent of the projection kernel; old settings retain the standard queue.
+    public bool DedicatedSelectionHeap {get;init;}
+    /// <summary>Recommended new viewer preset; explicit library defaults and saved JSON are unchanged.</summary>
+    public static DynamicQuality ViewerDefaults(int budget=50000,float renderScale=.75f)=>
+        new DynamicQuality(Budget:budget,RenderScale:renderScale) {
+            PrefetchEnabled=true,DirectionalPrefetch=true,FastSelection=true,JacobianSelection=true,
+            DedicatedSelectionHeap=true,ProfileSelection=false
+        };
     public const int MaxBudget=300000;
     public void Validate() {
         static bool In(float v,float a,float b)=>float.IsFinite(v)&&v>=a&&v<=b;
         if(SchemaVersion!=1||Budget<1||Budget>MaxBudget||!In(Radius,1,3)||!In(IntervalSeconds,.2f,3)||
-            !In(Retention,0,1)||!In(Margin,0,.5f)||!In(CostPenalty,0,4)||!In(RenderScale,.5f,1))
+            !In(Retention,0,1)||!In(Margin,0,.5f)||!In(CostPenalty,0,4)||!In(RenderScale,.5f,1)||
+            !In(PrefetchFraction,0,.10f)||!In(PredictionGain,0,1))
             throw new ArgumentException("Invalid dynamic quality settings.");
     }
     public static DynamicQuality Load(string path) {
@@ -102,7 +124,33 @@ public sealed class DynamicGaussianSource
     public ViewSelectionResult Select(SelectionCamera view,DynamicQuality quality,int[]? previous=null,CancellationToken token=default) {
         quality.Validate();bool stable=previous is {Length:>0};
         return ScreenAreaSelector.SelectWithClip(model.Splats,view.Camera,quality.Budget,quality.Radius,.2,token,null,previous,
-            stable?quality.Retention:0,stable?quality.Margin:0,quality.CostPenalty,view.Near,view.Far);
+            stable?quality.Retention:0,stable?quality.Margin:0,quality.CostPenalty,view.Near,view.Far,fast:quality.FastSelection,dedicatedHeap:quality.DedicatedSelectionHeap,jacobian:quality.JacobianSelection);
+    }
+    // Separate entry point keeps the existing Select signature and ranking intact.
+    public ViewSelectionResult SelectProfiled(SelectionCamera view,DynamicQuality quality,SelectionProfile profile,int[]? previous=null,CancellationToken token=default) {
+        ArgumentNullException.ThrowIfNull(profile);
+        quality.Validate();bool stable=previous is {Length:>0};
+        return ScreenAreaSelector.SelectWithClip(model.Splats,view.Camera,quality.Budget,quality.Radius,.2,token,null,previous,
+            stable?quality.Retention:0,stable?quality.Margin:0,quality.CostPenalty,view.Near,view.Far,profile,fast:quality.FastSelection,dedicatedHeap:quality.DedicatedSelectionHeap,jacobian:quality.JacobianSelection);
+    }
+    /// <summary>One traversal; keep the current ranking and reserve at most a fraction for future-only candidates.</summary>
+    public ViewSelectionResult SelectPrefetch(SelectionCamera current,SelectionCamera future,DynamicQuality quality,
+        int[]? previous=null,CancellationToken token=default,SelectionProfile? profile=null) {
+        quality.Validate();bool stable=previous is {Length:>0};
+        if(!quality.PrefetchEnabled||!stable||quality.PrefetchFraction<=0)
+            return profile==null?Select(current,quality,previous,token):SelectProfiled(current,quality,profile,previous,token);
+        return ScreenAreaSelector.SelectWithClip(model.Splats,current.Camera,quality.Budget,quality.Radius,.2,token,null,previous,
+            quality.Retention,quality.Margin,quality.CostPenalty,current.Near,current.Far,profile,future,quality.PrefetchFraction,fast:quality.FastSelection,dedicatedHeap:quality.DedicatedSelectionHeap,jacobian:quality.JacobianSelection);
+    }
+    /// <summary>Single-camera projection with an asymmetric additional margin. No parallax approximation.</summary>
+    public ViewSelectionResult SelectDirectionalPrefetch(SelectionCamera current,SelectionCamera future,DynamicQuality quality,
+        int[]? previous=null,CancellationToken token=default,SelectionProfile? profile=null) {
+        quality.Validate();bool stable=previous is {Length:>0};
+        var direction=DirectionalMargin.FromCameras(current.Camera,future.Camera);
+        if(!quality.PrefetchEnabled||!stable||quality.PrefetchFraction<=0||!direction.Active)
+            return profile==null?Select(current,quality,previous,token):SelectProfiled(current,quality,profile,previous,token);
+        return ScreenAreaSelector.SelectWithClip(model.Splats,current.Camera,quality.Budget,quality.Radius,.2,token,null,previous,
+            quality.Retention,quality.Margin,quality.CostPenalty,current.Near,current.Far,profile,null,quality.PrefetchFraction,direction,fast:quality.FastSelection,dedicatedHeap:quality.DedicatedSelectionHeap,jacobian:quality.JacobianSelection);
     }
     public GaussianModel CreateModel(int[] ids) {
         var selected=new Gaussian[ids.Length];int last=-1;

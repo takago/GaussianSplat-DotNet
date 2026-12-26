@@ -1,4 +1,4 @@
-# Quest Viewer v0.1.6
+# Quest Viewer v0.1.7
 
 ## Installation / 導入
 
@@ -13,7 +13,7 @@ make quest-push-object MODEL=/path/to/object.glb
 make quest-start
 ```
 
-APK: `dist/GaussianSplat-Viewer-v0.1.6-arm64.apk`. The app icon starts the unified viewer, too.
+APK: `dist/GaussianSplat-Viewer-v0.1.7-arm64.apk`. The app icon starts the unified viewer, too.
 
 ## Main panel / メインパネル
 
@@ -28,7 +28,13 @@ Scene/objects folders are distinct: `models/scenes/` and `models/objects/`. PLY/
 
 ## Settings and limits
 
-Fresh defaults: 50,000 budget, radius 2σ, interval 0.20 s, render scale 0.70, aggregate cap 75,000 or startup budget if higher. Saved presets override defaults; explicit command-line values override both. Changes to render scale require restart. Up to four instances including the background. A replacement can temporarily retain old and new resources; insufficient budgets or memory can prevent a load. GLB supports uncompressed Gaussian attributes/SH0 and node animation; no view-dependent GLB selection. Transparency is sorted per instance, not globally. Real-world occlusion and complete scene persistence are not implemented.
+Fresh defaults: 50,000 budget, radius 2σ, interval 0.20 s, render scale 0.70, aggregate cap 75,000 or startup budget if higher. Fresh dynamic Viewer presets also enable Directional prefetch, Jacobian and Fixed Heap. Saved presets override defaults; explicit command-line values override both. Changes to render scale require restart. Up to four instances including the background. A replacement can temporarily retain old and new resources; insufficient budgets or memory can prevent a load. GLB supports uncompressed Gaussian attributes/SH0 and node animation; no view-dependent GLB selection. Transparency is sorted per instance, not globally. Real-world occlusion and complete scene persistence are not implemented.
+
+## Dynamic selection / 動的選別
+
+QualityでPrefetchを切り替え，AdvancedでMethod（Directional / Dual camera），Kernel（Legacy / Fast / Jacobian），Heap（Standard / Fixed）を変更できます．推奨はDirectional / Jacobian / Fixed，Selection profile OFFです．既存設定から移行するにはReset quality → Save settings．新しいモデルにも保存した設定が適用されます．Directionalは頭部の回転を予測する近似であり，移動やロールのみの先読みにはDual cameraを使用できます．予測が外れることもあります．
+
+`make quest-log` reports FPS and per-request `PrefetchSelection`; use `current_version=True` when comparing settings. Details: [selection design](docs/V017-SELECTION.md).
 
 ## Commands
 

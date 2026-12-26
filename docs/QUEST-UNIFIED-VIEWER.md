@@ -1,6 +1,6 @@
 # Unified Quest Viewer — development candidate
 
-> Historical development notes. For current v0.1.6 operation see [Quest guide](../QUEST.md) and [GaussianArt sample](../samples/GaussianArt/README.md).
+> Historical development notes. For current operation see [Quest guide](../QUEST.md) and [GaussianArt sample](../samples/GaussianArt/README.md).
 
 This change layers per-model dispatch above the existing renderers. The normal
 `make quest-start` path and legacy reference/train previews are unchanged. The

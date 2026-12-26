@@ -80,6 +80,12 @@ public sealed partial class DynamicViewer
             var replacement=new ViewerRenderSession(model,shader,nextQuality,useRef?refs[0]:null);
             if(unified)CommitPlacement(replacement,request.ReplaceId);else DisposeSession(engine);
             engine=replacement;quality=nextQuality;activeId=++nextSceneId;activePath=request.Path;capacity=quality.Budget;sceneMode=request.Scene;referenceSelection=useRef&&replacement.IsDynamic;
+            int predictionId=activeId;
+            if(replacement.IsDynamic) {
+                var diagnostics=Environment.GetEnvironmentVariable("GSPLAT_PREDICTION_DIAGNOSTICS");
+                replacement.SetDetailedPredictionDiagnostics(diagnostics=="1");
+                if(diagnostics!="0")replacement.SetPredictionReporter(message=>report($"{message} id={predictionId}"));
+            }
             references=refs;referenceIndex=0;normalization=model.Normalization;sourceUp=nextUp;
             cameraStatus=result.CameraStatus;report(cameraStatus);if(referenceSelection)report($"Screen Area reference intrinsics {refs[0].Width}x{refs[0].Height}");
             var extent=model.Maximum-model.Minimum;objectScale=.30f/Math.Max(.0001f,Math.Max(extent.X,Math.Max(extent.Y,extent.Z)));objectScale=Math.Clamp(objectScale,.2f,3f);

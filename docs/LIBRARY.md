@@ -29,6 +29,8 @@ if (info.displayWidth > 0 && info.displayHeight > 0) {
 
 `modelToWorld` is a StereoKit Matrix acting on the normalized model. For a scene, use `CameraImporter.Load`, `LiveViewTransform.AlignNormalizedLevel` and `source.Normalization` for placement; supply a reference camera via the constructor's optional `selectionReference` to preserve captured intrinsics. The host owns transform, camera, render scale and quality choices. `DynamicCamera` uses approximate head FOV in uncalibrated XR, not per-eye projection. `engine.Statistics`, `SetQuality` and `RefreshSelection` are public. The engine never calls SK.Initialize, SK.Shutdown, or creates an Android activity. GPU operations and Dispose must stay on the host frame thread. Multiple independent renderers are not globally depth-sorted; VRM/opaque geometry interaction must be verified in the host.
 
+New viewer presets use `DynamicQuality.ViewerDefaults(budget: 50000, renderScale: .75f)`. Existing `new DynamicQuality()` and old JSON remain compatible (Legacy, Standard, prefetch OFF unless explicitly set). Hosts may opt into Jacobian / Fixed independently, and should use `SetPrefetchAllowed(false)` for moving objects as appropriate. The bundled viewer limits prefetch to Scene placement. See [selection design](V017-SELECTION.md).
+
 For fixed rendering use `GaussianModel.Load(...).Fit(...)` and `GaussianRenderer` instead. Dynamic rendering accepts SPLAT and original 3DGS PLY; GLB support is the existing ordinary renderer path.
 
 ## Scene placement with capture cameras / Sceneの初期配置

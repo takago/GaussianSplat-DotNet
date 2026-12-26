@@ -53,7 +53,12 @@ dev7-test: dev6-launch-test
 quest-live:
 	./tools/quest.sh perf-start recommended
 
-release-check: test view-select-test dev7-test
+# Independent numerical oracle; actual C# parity is part of `make test`.
+.PHONY: dev8-test
+dev8-test: dev7-test
+	python3 tools/check-dev8-math.py
+
+release-check: test view-select-test dev8-test
 	python3 tools/check-projection-math.py
 	python3 samples/GLB/validate.py
 

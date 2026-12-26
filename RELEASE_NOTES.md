@@ -1,22 +1,21 @@
-# GaussianSplat-DotNet v0.1.6
+# GaussianSplat-DotNet v0.1.7
 
-## Highlights
+Predictive view-dependent Gaussian selection and CPU selection optimizations for Linux and Quest, based on v0.1.6's unified viewer.
 
-- Unified Quest viewer is the default app-icon launch: fixed/dynamic/animated models, one background Scene and multiple Objects.
-- Separate Scene/Object file catalogs and upload commands, transactional background replacement, main-panel camera navigation.
-- Optional OpenXR passthrough, minimized controls, direct object pinch selection and independent manipulation.
-- Simplified main/detail panels, placement-based rendering policy, separated load lifecycle and scene/session management.
-- GaussianArt procedural generation and two animated Gaussian GLB samples, including Namu Amida Butsu.
-- Expanded regression checks for placement, catalog, camera navigation, grab math, scene reservations and GLB generation.
+## Changes
 
-Quest 2 qualitative user checks during dev1–dev12 include magic-circle playback, passthrough, train plus magic circle, direct object interaction and improved UI. This is not a controlled performance benchmark or a comprehensive long-run test. The final APK must be verified separately before publication.
+- Predict head motion and reserve up to 10% of the existing Gaussian budget for anticipated view changes. Directional is the recommended single-scan approximation; Dual camera and OFF are available.
+- Faster CPU selection: shared perspective Jacobian rows and a fixed-capacity top-K heap. Legacy/Fast and Standard heap remain selectable for comparison and fallback. No new dependencies or GPU shader changes.
+- New dynamic Viewer presets enable Directional prefetch, Jacobian and Fixed Heap. Existing saved settings and explicit library defaults remain compatible; use Reset quality and Save settings to adopt the new preset.
+- Keep concise per-request selection diagnostics and optional profiling; verbose prediction comparisons are opt-in in the bundled Viewer.
+- Preserve scene/object management, direct grab, passthrough, reference camera navigation, GaussianArt and existing PLY/SPLAT/GLB paths.
+
+## Evidence and limitations
+
+Quest 2 dev8 logs show successful Jacobian + Fixed operation on train.splat at 50,000 selected Gaussians and 0.75 render scale. With active prefetch and 50k results, the observed mean selection time was 302.7 ms (135 requests), compared with 320.2 ms for dev7 Fast + Fixed (79 requests). Head trajectories and thermal conditions were not controlled; these are not guaranteed speedups or a comparison against v0.1.6. No empty selections were reported by the periodic counters in those logs. Visual coverage, exact release APK and full regression checks require local verification. Directional prefetch does not anticipate translation or pure roll, and does not guarantee lower latency or higher FPS.
 
 ## Upgrade
 
-Keep the app ID and signing key. Upload scenes and matching camera sidecars using `make quest-push-scene`, objects using `make quest-push-object`. Flat files remain on device but no longer appear in standard pickers. The previous explicit legacy and performance routes remain available. New Quest presets use scale 0.70; saved settings take precedence. Linux renderer/viewer paths remain available.
+Same Android application ID and signing key; application version code 15. Install over the existing app, retaining models and settings. APK: `GaussianSplat-Viewer-v0.1.7-arm64.apk`. External scan data are not bundled. No full covariance precomputation, new projection SIMD, spatial index or SPZ support in this release.
 
-## Known limitations and deferred work
-
-No global cross-model transparency sort, real-world occlusion, whole-scene persistence, dynamic GLB selection, predictive head-motion selection, SPZ, SVG parser or LLM generation. Temporary memory demand can increase during scene replacement. External scans and generated GLBs are not included. This release is the intended base for later predictive prefetch and SPZ development.
-
-See [README](README.md), [Quest guide](QUEST.md), [release checklist](docs/V016-RELEASE-CHECK.md), and [third-party notices](docs/THIRD-PARTY-NOTICES.md).
+See [README](README.md), [Quest guide](QUEST.md), [selection design](docs/V017-SELECTION.md), [release checklist](docs/V017-RELEASE-CHECK.md) and [notices](docs/THIRD-PARTY-NOTICES.md).

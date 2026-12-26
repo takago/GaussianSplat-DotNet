@@ -93,3 +93,7 @@ See [v0.1.4 release checklist](docs/V014-RELEASE-CHECK.md). `make release-check`
 ## v0.1.5 general dynamic viewer
 
 `make dynamic-test` checks dynamic launch flags, supported camera-sidecar transfer via mock ADB, and independent scale/intrinsics/level-placement math (Python only). `make test` adds Screen Area, transform, empty-selection, settings, cancellation, camera importer, Home and local-model discovery CoreSmoke cases. `make release-check` also builds LibraryHost. See [release checks](docs/V015-RELEASE-CHECK.md) for final Linux and Quest testing; no new on-device numbers are claimed by these checks.
+
+## v0.1.7 release regression
+
+`make release-check` includes the dev6/7/8 independent math and mock launch tests, CoreSmoke preset/backward compatibility and selection parity, library build, scene and GaussianArt checks. See [v0.1.7 checklist](docs/V017-RELEASE-CHECK.md) and [observational Quest results](docs/V017-SELECTION.md). The release preparation environment does not have .NET/Android SDK or a Quest headset; local compilation, C# tests and the exact final APK device checks are mandatory before publication.

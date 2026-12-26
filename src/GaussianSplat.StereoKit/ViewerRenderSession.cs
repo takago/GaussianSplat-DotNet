@@ -51,6 +51,9 @@ internal sealed class ViewerRenderSession : IDisposable
         if(!CanAnimate)return;
         clip=(clip+1)%ClipCount;RestartAnimation();
     }
+    public void SetPrefetchAllowed(bool allowed)=>dynamicRenderer?.SetPrefetchAllowed(allowed);
+    public void SetPredictionReporter(Action<string>? reporter) {if(dynamicRenderer!=null)dynamicRenderer.PredictionReporter=reporter;}
+    public void SetDetailedPredictionDiagnostics(bool enabled) {if(dynamicRenderer!=null)dynamicRenderer.DetailedPredictionDiagnostics=enabled;}
     public void RefreshSelection()=>dynamicRenderer?.RefreshSelection();
     public void SetQuality(DynamicQuality next) {
         next.Validate();dynamicRenderer?.SetQuality(next);

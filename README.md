@@ -1,9 +1,10 @@
 # GaussianSplat-DotNet
 
-**v0.1.6 — interactive Gaussian splatting for Linux and Meta Quest.**
+**v0.1.7 — interactive Gaussian splatting for Linux and Meta Quest.**
 Pure C# model processing and CPU sorting, HLSL rendering, StereoKit 0.3.11. No dependency on Unity, MotionAI or VoiceEngine. [日本語](README.ja.md)
 
 - PLY/SPLAT: fixed or view-dependent Screen Area selection; self-contained Gaussian GLB: static geometry and node TRS animation.
+- Predictive Screen Area selection for dynamic scenes: Directional prefetch, shared Jacobian projection and fixed-capacity top-K heap; Fast/Legacy, Dual camera and OFF remain available.
 - Quest: one background Scene and independently movable Objects (up to four instances total), direct hand grabbing, capture-camera navigation, optional OpenXR passthrough.
 - GaussianArt: procedural animated magic circles, exported as standard-subset Gaussian GLB. No LLM or SVG parser yet.
 - Shared renderer library and Linux viewer; existing explicit legacy and benchmark routes remain available.
@@ -42,9 +43,9 @@ make quest-push-object MODEL=samples/GaussianArt/output/magic-circle.glb
 make quest-push-object MODEL=samples/GaussianArt/output/magic-circle-namuamidabutsu.glb
 ```
 
-Use `No Scene` for passthrough-only backgrounds. Scene replacement retains Objects. Default Quest preset: 50k per-model target, 75k total reservation cap (at least the startup budget), radius 2, 0.20 s selection interval, 0.70 render scale. Saved settings and explicit launch overrides take precedence; resolution changes require restart. Four instances maximum; capacity and device memory can limit loading. See [Quest operation](QUEST.md) and [sample models](docs/SAMPLE_MODELS.md).
+Use `No Scene` for passthrough-only backgrounds. Scene replacement retains Objects. Default Quest preset: 50k per-model target, 75k total reservation cap (at least the startup budget), radius 2, 0.20 s selection interval, 0.70 render scale. New dynamic Viewer presets enable Directional prefetch (gain 0.75, reserve up to 10%), Jacobian and Fixed Heap. Saved settings and explicit launch overrides take precedence; use Quality → Reset quality then Save settings to adopt the new selection defaults on an existing installation; resolution changes require restart. Four instances maximum; capacity and device memory can limit loading. See [Quest operation](QUEST.md) and [sample models](docs/SAMPLE_MODELS.md).
 
-APK: `dist/GaussianSplat-Viewer-v0.1.6-arm64.apk`; app ID `jp.takago.gaussiansplat.viewer`.
+APK: `dist/GaussianSplat-Viewer-v0.1.7-arm64.apk`; app ID `jp.takago.gaussiansplat.viewer`.
 
 ## GaussianArt
 
@@ -70,8 +71,8 @@ Use project references to `src/GaussianSplat.Core` and `src/GaussianSplat.Stereo
 
 ## Limits and evidence
 
-GLB supports an uncompressed Gaussian subset (SH0, node TRS); no dynamic Gaussian selection for GLB. Separate transparent render sessions are not globally depth-sorted. Passthrough does not provide real-world occlusion. Scene replacement can temporarily need both old/new resources; no full scene persistence. Direct grab uses approximate bounds. Dynamic selection remains the v0.1.5 Screen Area path (2,097,152 input records limit, up to 300,000 reservation ceiling), not predictive head-motion selection. SPZ and other compressed formats are not included. Linux does not gain the unified Quest UI. Quest 2 qualitative checks were reported during dev1–dev12; no new controlled FPS benchmark is claimed. Historical v0.1.5 measurements do not characterize multi-model performance.
+GLB supports an uncompressed Gaussian subset (SH0, node TRS); no dynamic Gaussian selection for GLB. Separate transparent render sessions are not globally depth-sorted. Passthrough does not provide real-world occlusion. Scene replacement can temporarily need both old/new resources; no full scene persistence. Direct grab uses approximate bounds. Dynamic selection still scans the source (2,097,152 input records limit, up to 300,000 reservation ceiling). Directional prefetch anticipates rotation, not translation or pure roll; predictions may miss. CPU selection is not GPU projection or measured display latency. Full covariance precomputation, new SIMD projection and spatial indexing are deferred. SPZ and other compressed formats are not included. Linux does not gain the unified Quest UI. Quest 2 dev8 logs confirm Jacobian/Fixed operation; measurements are observational, not a controlled comparison against v0.1.6. See [selection design and results](docs/V017-SELECTION.md).
 
-External scans are not bundled or downloaded by the viewer. Check their licenses before use or redistribution. See [release notes](RELEASE_NOTES.md), [release checklist](docs/V016-RELEASE-CHECK.md), [camera formats](docs/CAMERA_FORMATS.md), [third-party notices](docs/THIRD-PARTY-NOTICES.md).
+External scans are not bundled or downloaded by the viewer. Check their licenses before use or redistribution. See [release notes](RELEASE_NOTES.md), [release checklist](docs/V017-RELEASE-CHECK.md), [camera formats](docs/CAMERA_FORMATS.md), [third-party notices](docs/THIRD-PARTY-NOTICES.md).
 
 MIT license. [StereoKit](https://github.com/StereoKit/StereoKit) · [KHR_gaussian_splatting](https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Khronos/KHR_gaussian_splatting).

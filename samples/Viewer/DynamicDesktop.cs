@@ -22,7 +22,7 @@ internal static class DynamicDesktop
         }
         if(path==null||!File.Exists(path))throw new FileNotFoundException("Specify a SPLAT or PLY model",path);
         if(width<320||height<240||width>7680||height>4320||!float.IsFinite(size)||size<=0||!float.IsFinite(trim)||trim<0||trim>=.25f||!float.IsFinite(fov)||fov<20||fov>120)throw new ArgumentException("Invalid dynamic viewer dimensions/fit/FOV");
-        var q=File.Exists(settings)?DynamicQuality.Load(settings):new DynamicQuality(RenderScale:xr ? .75f : 1);
+        var q=File.Exists(settings)?DynamicQuality.Load(settings):DynamicQuality.ViewerDefaults(renderScale:xr ? .75f : 1);
         q=q with {Budget=budget??q.Budget,Radius=radius??q.Radius,CostPenalty=cost??q.CostPenalty,IntervalSeconds=period??q.IntervalSeconds,RenderScale=renderScale??q.RenderScale};q.Validate();
         if(!SK.Initialize(new SKSettings{appName="GaussianSplat Dynamic Viewer",assetsFolder=Path.Combine(AppContext.BaseDirectory,"Assets"),mode=xr?AppMode.XR:AppMode.Simulator,flatscreenWidth=width,flatscreenHeight=height,renderMultisample=xr?1:0,renderScaling=xr?q.RenderScale:1}))return 2;
         try {
