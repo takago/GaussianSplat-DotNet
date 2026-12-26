@@ -1,6 +1,8 @@
-# Quest viewer — v0.1.5
+# Quest viewer — v0.1.5 / unified viewer development candidate
 
-## 汎用動的ビューワ
+## 汎用動的ビューワ（統合版）
+
+開発候補版では `make quest-dynamic` でPLY/SPLAT/GLBを選択できます．Autoは小規模PLY/SPLATをFixed，大規模をDynamic，GLBを静止またはAnimatedとして扱います．従来の通常ビューワは `make quest-start` で起動できます．[統合ビューワの制約と検証手順](docs/QUEST-UNIFIED-VIEWER.md)．
 
 ```sh
 make quest-apk

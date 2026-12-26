@@ -29,6 +29,8 @@ make quest-dynamic MODEL=train.splat COUNT=50000 RADIUS=2 SCALE=0.75
 
 Sceneを選び，Camera欄を確認してLoad selected modelを押してください．モデルを指定せず `make quest-dynamic` で起動するとモデル一覧から選択できます．APKの署名を維持して更新すれば，通常はアンインストールせずに転送済みデータを保持できます．詳細は[QUEST.md](QUEST.md)．
 
+開発候補版のQuest統合ビューワはPLY/SPLAT/GLBを同じ画面から読み込めます．AutoではモデルのGaussian数とGLBアニメーションの有無から描画方式を選択します．従来の `make quest-start` は残しています．[統合ビューワの操作と実機試験](docs/QUEST-UNIFIED-VIEWER.md)．
+
 ## ObjectとScene
 
 - Object：手元の物体として表示．正面約45 cm，目線より約25 cm下，最大辺約30 cmを目安に配置．Questでは片手・両手のgrabが最初から有効です．

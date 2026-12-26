@@ -53,6 +53,17 @@ int fore=Array.FindIndex(robot.Nodes,n=>n.Name=="LForearm"),idx=Array.IndexOf(ro
 Check(robot.Model.Splats.Length==6000&&idx>=0&&Vector3.Distance(rp0.Splats[idx].Center,rp1.Splats[idx].Center)>.01f,"hierarchy and articulated animation");
 Check(Vector3.Distance(rp1.Splats[idx].Center,Vector3.Transform(robot.Model.Splats[idx].Center,rp.Palette[fore]))<1e-6f,"palette equals transformed center");
 Check(GltfScene.Load(Path.Combine(sampleDir,"robot-animated.glb"),123).Model.Splats.Length==123,"global sampling budget");
+Check(ViewerRenderPolicy.Resolve("room.ply",ViewerRenderMode.Auto,50001,50000)==ViewerRenderMode.Dynamic,"unified auto large");
+Check(ViewerRenderPolicy.Resolve("chair.splat",ViewerRenderMode.Auto,50000,50000)==ViewerRenderMode.Fixed,"unified auto at budget");
+Check(ViewerRenderPolicy.Resolve("room.ply",ViewerRenderMode.Fixed,50001,50000)==ViewerRenderMode.Fixed,"unified explicit fixed");
+Check(ViewerRenderPolicy.Resolve("chair.splat",ViewerRenderMode.Dynamic,100,50000)==ViewerRenderMode.Dynamic,"unified explicit dynamic");
+Check(ViewerRenderPolicy.FixedIds(10,3).SequenceEqual(new[]{0,3,6})&&ViewerRenderPolicy.FixedIds(3,10).SequenceEqual(new[]{0,1,2}),"unified fixed IDs and full count");
+var unifiedStatic=ViewerModelData.Load(Path.Combine(sampleDir,"torus-static.glb"),ViewerRenderMode.Auto,10000,.8f,false,0);
+var unifiedAnimated=ViewerModelData.Load(Path.Combine(sampleDir,"robot-animated.glb"),ViewerRenderMode.Auto,10000,.8f,false,0);
+Check(unifiedStatic.Mode==ViewerRenderMode.Fixed&&unifiedStatic.Count==5000&&unifiedStatic.Scene!=null,"unified static GLB");
+Check(unifiedAnimated.Mode==ViewerRenderMode.Animated&&unifiedAnimated.Count==6000&&unifiedAnimated.Player!=null,"unified animated GLB");
+var unifiedRestPose=unifiedAnimated.Player!.Snapshot();unifiedAnimated.Player.Evaluate(0,1,false);
+Check(unifiedRestPose.Splats.Zip(unifiedAnimated.Player.Snapshot().Splats).Any(p=>Vector3.Distance(p.First.Center,p.Second.Center)>.001f),"unified GLB pose changes");
 var dist=new DepthSorter(new[]{Gaussian.Create(new Vector3(3,0,0),Vector3.One,Quaternion.Identity,Vector4.One),Gaussian.Create(new Vector3(0,0,2),Vector3.One,Quaternion.Identity,Vector4.One)});
 Check(dist.SortDistance(Vector3.Zero).SequenceEqual(new[]{0,1})&&dist.SortDistance(new Vector3(4,0,0)).SequenceEqual(new[]{1,0}),"camera-distance sort");
 var cubic=new GltfTrack(0,"translation","CUBICSPLINE",new[]{0f,1f},new[]{Vector4.Zero,Vector4.Zero,Vector4.Zero,Vector4.Zero,Vector4.One,Vector4.Zero});
@@ -332,8 +343,10 @@ try {
         var rc4Legacy=Path.Combine(rc4Dir,"online-samples","old-model");Directory.CreateDirectory(rc4Legacy);
         var rc4Old=Path.Combine(rc4Legacy,"old.splat");File.WriteAllText(rc4Old,"retained");
         var rc4Tmp=Path.Combine(rc4Dir,"online-samples",".partial");Directory.CreateDirectory(rc4Tmp);File.WriteAllText(Path.Combine(rc4Tmp,"partial.ply"),"incomplete");
+        var glb=Path.Combine(rc4Dir,"magic.GLB");File.WriteAllText(glb,"fixture");
         var rc4Found=LocalModelFiles.Discover(rc4Dir);
         Check(rc4Found.Length==2&&rc4Found.Contains(rc4Model)&&rc4Found.Contains(rc4Old),"rc4 local model discovery preserves previous downloads and excludes partial files");
+        Check(LocalModelFiles.Discover(rc4Dir,true).Length==3&&LocalModelFiles.Discover(rc4Dir,true).Contains(glb),"unified discovery includes GLB only when enabled");
         Check(File.Exists(rc4Model)&&File.Exists(rc4Old),"rc4 local discovery is non-destructive");
     } finally {Directory.Delete(rc4Dir,true);}
 }

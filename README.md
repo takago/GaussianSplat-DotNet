@@ -76,7 +76,9 @@ Use the same source world coordinates for the model and cameras. Home settings a
 - [Camera formats and automatic conversion](docs/CAMERA_FORMATS.md) — matching names, coordinate conventions and limitations.
 - [Japanese quick start / 日本語](README.ja.md).
 
-See [development/API notes](docs/V015-DEVELOPMENT.md) and [release checks](docs/V015-RELEASE-CHECK.md). Dynamic rendering is limited to 2,097,152 input records and 300,000 GPU budget. GLB animation remains in the ordinary viewer.
+See [development/API notes](docs/V015-DEVELOPMENT.md) and [release checks](docs/V015-RELEASE-CHECK.md). Dynamic rendering is limited to 2,097,152 input records and 300,000 GPU budget.
+
+Development candidate: Quest `make quest-dynamic` now opens the unified viewer. It accepts SPLAT, PLY and self-contained GLB, with automatic per-model Fixed/Dynamic/Animated dispatch. Linux `--dynamic` remains SPLAT/PLY only. The legacy `make quest-start` remains available. See [unified Quest viewer](docs/QUEST-UNIFIED-VIEWER.md) for controls, limits and device regression checks.
 
 ## Live view-dependent train preview (Quest 2)
 

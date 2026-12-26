@@ -95,7 +95,7 @@ case "${1:-}" in
    # Model names passed via adb shell are deliberately restricted; arbitrary names
    # can be selected in the in-headset model list instead.
    if [[ -n "$model" ]]; then
-     [[ "$model" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]*\.(splat|ply|SPLAT|PLY)$ ]] || { echo 'Use a simple SPLAT/PLY basename, or omit MODEL to select inside the viewer.' >&2; exit 2; }
+     [[ "$model" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]*\.(splat|ply|glb|SPLAT|PLY|GLB)$ ]] || { echo 'Use a simple SPLAT/PLY/GLB basename, or omit MODEL to select inside the viewer.' >&2; exit 2; }
    fi
    [[ -z "$count" || ( "$count" =~ ^[0-9]{1,6}$ && $((10#$count)) -ge 1000 && $((10#$count)) -le 300000 ) ]] || { echo 'Budget must be 1000..300000.' >&2; exit 2; }
    case "$radius" in ''|1|1.0|1.25|1.5|1.75|2|2.0|2.25|2.5|2.75|3|3.0) ;; *) exit 2;; esac
