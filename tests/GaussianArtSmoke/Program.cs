@@ -31,6 +31,10 @@ Check(art.Nodes.Length == 4 && art.Nodes.Skip(1).All(n => n.Parent == 0 && n.Gau
 Check(art.GaussianCount is >= 5000 and <= MagicCircle.DefaultMaximum && art.GaussianCount == flat.GaussianCount * 2, "bounded glow count");
 bool rejected = false; try { _ = MagicCircle.Create(maximum: 100); } catch (InvalidOperationException) { rejected = true; }
 Check(rejected, "budget rejection");
+var art2 = ArtSamples.Create("sample2"); var flat2 = ArtSamples.Create("sample2", glow: false);
+Check(art2.Nodes.Length == 4 && art2.Nodes[1].Name == "Nembutsu ring", "sample2 hierarchy");
+Check(art2.GaussianCount > 0 && art2.GaussianCount <= MagicCircle.DefaultMaximum && art2.GaussianCount == 2 * flat2.GaussianCount, "sample2 budget and glow");
+Check(ArtSamples.Normalize("nembutsu") == "sample2", "sample2 alias");
 var dir = Path.Combine(Path.GetTempPath(), "gaussianart-test-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(dir);
 try
@@ -63,6 +67,15 @@ try
     Check(x.Z < -.5f && y.Z > .9f, "opposite rotation directions");
     p.Evaluate(0, 1, false); Check(p.Palette[3].Translation.Y > .4f && Vector3.TransformNormal(Vector3.UnitX, p.Palette[3]).Length() > 1.1f, "bob and pulse");
     p.Evaluate(0, 12, true); Compare(start, p.Snapshot());
+    string path2 = Path.Combine(dir, "sample2.glb");
+    GlbWriter.Write(art2, path2);
+    var imported2 = GltfScene.Load(path2, MagicCircle.DefaultMaximum);
+    Check(imported2.Clips.Length == 1 && imported2.Clips[0].Duration == 12 && imported2.Clips[0].Tracks.Length == 6, "sample2 clip");
+    var p2 = imported2.CreatePlayer(); var q2 = art2.ToGltfScene().CreatePlayer();
+    foreach (double time in new[] { 0, 1.5, 5.75, 12.0 })
+    { p2.Evaluate(0, time, false); q2.Evaluate(0, time, false); Compare(p2.Snapshot(), q2.Snapshot()); }
+    p2.Evaluate(0, 0, false); var start2 = p2.Snapshot(); p2.Evaluate(0, 12, true); Compare(start2, p2.Snapshot());
+    Console.WriteLine($"Sample2 PASS: {art2.GaussianCount} Gaussians, {new FileInfo(path2).Length} bytes");
     Console.WriteLine($"GaussianArtSmoke PASS: {art.GaussianCount} Gaussians, {art.Nodes.Length} nodes, {new FileInfo(path).Length} bytes");
 }
 finally { Directory.Delete(dir, recursive: true); }

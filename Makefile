@@ -66,8 +66,9 @@ library-build:
 	@d=$${DOTNET:-dotnet}; if ! command -v "$$d" >/dev/null; then d="$$HOME/.dotnet/dotnet"; fi; "$$d" build -c Release samples/LibraryHost/LibraryHost.csproj
 
 # GaussianArt is opt-in; existing build/run/Quest paths remain unchanged.
-.PHONY: gaussianart-build gaussianart-test gaussianart-generate gaussianart-demo
-ART_OUTPUT ?= samples/GaussianArt/output/magic-circle.glb
+.PHONY: gaussianart-build gaussianart-test gaussianart-generate gaussianart-demo gaussianart-sample2 gaussianart-demo2
+ART_SAMPLE ?= sample1
+ART_OUTPUT ?= samples/GaussianArt/output/$(if $(filter sample2 nembutsu namuamidabutsu nembutsu-ring,$(ART_SAMPLE)),magic-circle-namuamidabutsu,magic-circle).glb
 ART_SPACING ?= 0.012
 ART_MAX ?= 20000
 ART_FLAGS ?=
@@ -78,7 +79,14 @@ gaussianart-test:
 	@d=$${DOTNET:-dotnet}; if ! command -v "$$d" >/dev/null; then d="$$HOME/.dotnet/dotnet"; fi; "$$d" run -c Release --project tests/GaussianArtSmoke/GaussianArtSmoke.csproj
 
 gaussianart-generate: gaussianart-build
-	@d=$${DOTNET:-dotnet}; if ! command -v "$$d" >/dev/null; then d="$$HOME/.dotnet/dotnet"; fi; "$$d" run -c Release --no-build --project samples/GaussianArt/GaussianArt.csproj -- generate "$(ART_OUTPUT)" --spacing "$(ART_SPACING)" --max "$(ART_MAX)" $(ART_FLAGS)
+	@d=$${DOTNET:-dotnet}; if ! command -v "$$d" >/dev/null; then d="$$HOME/.dotnet/dotnet"; fi; "$$d" run -c Release --no-build --project samples/GaussianArt/GaussianArt.csproj -- generate "$(ART_OUTPUT)" --sample "$(ART_SAMPLE)" --spacing "$(ART_SPACING)" --max "$(ART_MAX)" $(ART_FLAGS)
 
 gaussianart-demo: build gaussianart-generate
 	./run.sh "$(ART_OUTPUT)" --max "$(ART_MAX)" --size 1.2 --radius 3 --controls
+
+
+gaussianart-sample2:
+	$(MAKE) gaussianart-generate ART_SAMPLE=sample2 ART_OUTPUT=samples/GaussianArt/output/magic-circle-namuamidabutsu.glb
+
+gaussianart-demo2: build gaussianart-sample2
+	./run.sh samples/GaussianArt/output/magic-circle-namuamidabutsu.glb --max "$(ART_MAX)" --size 1.2 --radius 3 --controls
