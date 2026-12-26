@@ -5,7 +5,7 @@ using System.Diagnostics;
 
 namespace GaussianSplat.Core;
 
-public enum ObjectSelectionMode { Uniform, Importance, FixedScreenArea, Dynamic, Full }
+public enum ObjectSelectionMode { Uniform, Importance, FixedScreenArea, Dynamic, Full, ImportanceArea, SurfaceArea }
 
 /// <summary>Opt-in development settings; separate from persisted quality presets.</summary>
 public sealed record ObjectExperiment(ObjectSelectionMode Mode=ObjectSelectionMode.Uniform, bool MatchDynamicGuard=false)
@@ -44,7 +44,8 @@ public sealed record ObjectExperiment(ObjectSelectionMode Mode=ObjectSelectionMo
         if(mode==ObjectSelectionMode.Full&&source.Count>quality.Budget)
             throw new InvalidOperationException($"Full requires {source.Count:N0} valid Gaussians; budget is {quality.Budget:N0}.");
         if((source.Count<=quality.Budget&&mode!=ObjectSelectionMode.Dynamic)||mode==ObjectSelectionMode.Uniform)ids=ViewerRenderPolicy.FixedIds(source.Count,quality.Budget);
-        else if(mode==ObjectSelectionMode.Importance)ids=source.ImportanceIds(quality.Budget,quality.DedicatedSelectionHeap,token);
+        else if(mode is ObjectSelectionMode.Importance or ObjectSelectionMode.ImportanceArea or ObjectSelectionMode.SurfaceArea)
+            ids=source.RankedFixedIds(quality.Budget,mode,quality.DedicatedSelectionHeap,token);
         else {
             var result=source.Select(SelectionViewFor(source,Camera(source,mode==ObjectSelectionMode.FixedScreenArea?0:yaw)),quality,token:token);
             ids=result.SourceIds;eligible=result.EligibleCount;

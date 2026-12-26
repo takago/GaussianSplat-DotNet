@@ -28,13 +28,25 @@ internal sealed class GaussianSelection
         if(heap.Count<limit)heap.Enqueue((index,g),priority);
         else if(heap.TryPeek(out _,out var worst)&&priority.CompareTo(worst)>0){heap.Dequeue();heap.Enqueue((index,g),priority);}
     }
-    internal static double Importance(Gaussian g) {
+    internal static double Importance(Gaussian g) => g.Rgba.W * Volume(g);
+    internal static double ImportanceArea(Gaussian g) => g.Rgba.W * Math.Pow(Volume(g), 2.0/3.0);
+    // Sum of three principal-plane projected areas (pi omitted), not exact ellipsoid surface area.
+    // Cross products keep the metric rotation-invariant, with double intermediate arithmetic.
+    internal static double SurfaceArea(Gaussian g) => g.Rgba.W * (CrossLength(g.AxisX,g.AxisY)
+        + CrossLength(g.AxisY,g.AxisZ) + CrossLength(g.AxisZ,g.AxisX));
+    private static double CrossLength(System.Numerics.Vector3 a,System.Numerics.Vector3 b) {
+        double x=(double)a.Y*b.Z-(double)a.Z*b.Y;
+        double y=(double)a.Z*b.X-(double)a.X*b.Z;
+        double z=(double)a.X*b.Y-(double)a.Y*b.X;
+        return Math.Sqrt(x*x+y*y+z*z);
+    }
+    private static double Volume(Gaussian g) {
         // Absolute determinant of A = R diag(sigma); double avoids float overflow.
         var a=g.AxisX;var b=g.AxisY;var c=g.AxisZ;
         double volume=Math.Abs((double)a.X*((double)b.Y*c.Z-(double)b.Z*c.Y)
             +(double)a.Y*((double)b.Z*c.X-(double)b.X*c.Z)
             +(double)a.Z*((double)b.X*c.Y-(double)b.Y*c.X));
-        return g.Rgba.W*volume;
+        return volume;
     }
     public Gaussian[] Finish()=>heap==null?values.ToArray():heap.UnorderedItems.Select(x=>x.Element).OrderBy(x=>x.Index).Select(x=>x.Value).ToArray();
 }

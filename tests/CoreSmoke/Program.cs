@@ -397,3 +397,50 @@ JacobianSmoke.Run();
         Check(rejected,"dev1 invalid settings rejected");
     } finally {Directory.Delete(expDir,true);}
 }
+
+// v0.2.1-dev2: view-independent area ranking, bounded heap and load integration.
+{
+    var flat=Gaussian.Create(new(.1f,0,0),new(2,2,.1f),Quaternion.Identity,Vector4.One);
+    var sphere=Gaussian.Create(Vector3.Zero,Vector3.One,Quaternion.Identity,Vector4.One);
+    var src=DynamicGaussianSource.FromModel(new GaussianModel(new[]{sphere,flat}));
+    var q=DynamicQuality.ViewerDefaults(1);
+    Check(ObjectExperiment.Select(src,ObjectSelectionMode.Importance,q).Ids.SequenceEqual(new[]{0}),"dev2 volume prefers sphere");
+    Check(ObjectExperiment.Select(src,ObjectSelectionMode.ImportanceArea,q).Ids.SequenceEqual(new[]{0}),"dev2 volume power prefers sphere");
+    Check(ObjectExperiment.Select(src,ObjectSelectionMode.SurfaceArea,q).Ids.SequenceEqual(new[]{1}),"dev2 area prefers thin surface");
+    var faint=Gaussian.Create(Vector3.Zero,Vector3.One,Quaternion.Identity,new(1,1,1,.1f));
+    var compact=Gaussian.Create(new(.1f,0,0),new(.5f),Quaternion.Identity,new(1,1,1,.6f));
+    var opacitySource=DynamicGaussianSource.FromModel(new GaussianModel(new[]{faint,compact}));
+    Check(ObjectExperiment.Select(opacitySource,ObjectSelectionMode.Importance,q).Ids.SequenceEqual(new[]{0}),"dev2 opacity-volume tradeoff");
+    Check(ObjectExperiment.Select(opacitySource,ObjectSelectionMode.ImportanceArea,q).Ids.SequenceEqual(new[]{1}),"dev2 opacity-area tradeoff");
+    var rotatedFlat=Gaussian.Create(flat.Center,new(2,2,.1f),Quaternion.CreateFromYawPitchRoll(.7f,.9f,.2f),Vector4.One);
+    var rotatedSource=DynamicGaussianSource.FromModel(new GaussianModel(new[]{sphere,rotatedFlat}));
+    var tieSource=DynamicGaussianSource.FromModel(new GaussianModel(new[]{sphere,sphere,flat,flat}));
+    var rng=new Random(712);
+    var sizes=Enumerable.Range(0,1024).Select(_=>new Vector3(.001f+(float)rng.NextDouble(),.001f+(float)rng.NextDouble(),.001f+(float)rng.NextDouble())).ToArray();
+    var gs=sizes.Select((s,i)=>Gaussian.Create(new(i*.001f,0,0),s,Quaternion.CreateFromYawPitchRoll(i*.37f,i*.22f,i*.19f),new(1,1,1,.01f+(float)rng.NextDouble()*.99f))).ToArray();
+    var randomSource=DynamicGaussianSource.FromModel(new GaussianModel(gs));
+    foreach(var mode in new[]{ObjectSelectionMode.ImportanceArea,ObjectSelectionMode.SurfaceArea}) {
+        double Oracle(int i) { var s=sizes[i]; double a=s.X,b=s.Y,c=s.Z;return gs[i].Rgba.W*(mode==ObjectSelectionMode.ImportanceArea?Math.Pow(a*b*c,2.0/3.0):a*b+b*c+c*a); }
+        int[] expected=Enumerable.Range(0,gs.Length).OrderByDescending(Oracle).ThenBy(i=>i).Take(57).Order().ToArray();
+        var quality=q with {Budget=57};
+        Check(ObjectExperiment.Select(randomSource,mode,quality).Ids.SequenceEqual(expected),$"dev2 {mode} oracle top-K");
+        Check(ObjectExperiment.Select(randomSource,mode,quality with {DedicatedSelectionHeap=false}).Ids.SequenceEqual(expected),$"dev2 {mode} standard heap parity");
+        Check(ObjectExperiment.Select(randomSource,mode,quality,180).Ids.SequenceEqual(expected),$"dev2 {mode} yaw independent");
+        Check(ObjectExperiment.Select(src,mode,q).Ids.SequenceEqual(ObjectExperiment.Select(rotatedSource,mode,q).Ids),$"dev2 {mode} axis rotation invariant");
+        Check(ObjectExperiment.Select(tieSource,mode,q).Ids.SequenceEqual(new[]{mode==ObjectSelectionMode.SurfaceArea?2:0}),$"dev2 {mode} source-order ties");
+        Check(ObjectExperiment.Select(src,mode,q with {Budget=2}).Ids.SequenceEqual(new[]{0,1}),$"dev2 {mode} full within budget");
+        bool cancelled=false;try{ObjectExperiment.Select(src,mode,q,token:new CancellationToken(true));}catch(OperationCanceledException){cancelled=true;}
+        Check(cancelled,$"dev2 {mode} cancellation");
+    }
+    string dev2Dir=Path.Combine(Path.GetTempPath(),"gs-dev2-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(dev2Dir);
+    try {
+        string settings=Path.Combine(dev2Dir,ObjectExperiment.FileName),ply=Path.Combine(dev2Dir,"test.ply");File.WriteAllText(ply,ascii);
+        foreach(var mode in new[]{ObjectSelectionMode.ImportanceArea,ObjectSelectionMode.SurfaceArea}) {
+            File.WriteAllText(settings,"{\"Mode\":\""+mode+"\",\"MatchDynamicGuard\":false}");
+            var exp=ObjectExperiment.LoadOptional(dev2Dir)!;
+            var loaded=ViewerModelData.LoadExperimental(ply,q,exp);
+            Check(exp.Mode==mode&&loaded.Experiment==exp&&loaded.Mode==ViewerRenderMode.Fixed&&loaded.Source==null&&loaded.Count==1,$"dev2 {mode} fixed load and source release");
+            Check(loaded.Normalization==ViewerModelData.Load(ply,ViewerRenderMode.Fixed,1).Normalization,$"dev2 {mode} full-source normalization");
+        }
+    } finally {Directory.Delete(dev2Dir,true);}
+}

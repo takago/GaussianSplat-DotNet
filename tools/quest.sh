@@ -10,7 +10,7 @@ ADB=${ADB:-$ANDROID_HOME/platform-tools/adb}
 if [[ ! -x "$ADB" ]]; then ADB=adb; fi
 pkg=jp.takago.gaussiansplat.viewer
 remote=/sdcard/Android/data/$pkg/files/models
-apk="$root/dist/GaussianSplat-Viewer-v0.2.1-dev1-arm64.apk"
+apk="$root/dist/GaussianSplat-Viewer-v0.2.1-dev2-arm64.apk"
 project=samples/Viewer.Android/Viewer.Android.csproj
 case "${1:-}" in
  build)
@@ -127,7 +127,7 @@ case "${1:-}" in
    ;;
  object-experiment)
    mode=${2:-}; guard=${3:-false}
-   case "$mode" in Uniform|Importance|FixedScreenArea|Dynamic|Full) ;; *) echo 'Mode: Uniform|Importance|FixedScreenArea|Dynamic|Full' >&2; exit 2;; esac
+   case "$mode" in Uniform|Importance|ImportanceArea|SurfaceArea|FixedScreenArea|Dynamic|Full) ;; *) echo 'Mode: Uniform|Importance|ImportanceArea|SurfaceArea|FixedScreenArea|Dynamic|Full' >&2; exit 2;; esac
    case "$guard" in true|false) ;; *) echo 'MatchDynamicGuard: true|false' >&2; exit 2;; esac
    [[ $# -le 3 ]] || exit 2
    tmp=$(mktemp); trap 'rm -f "$tmp"' EXIT

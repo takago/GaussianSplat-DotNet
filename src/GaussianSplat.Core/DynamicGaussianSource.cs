@@ -85,14 +85,23 @@ public sealed class DynamicGaussianSource
             quality.Retention,quality.Margin,quality.CostPenalty,current.Near,current.Far,profile,null,quality.PrefetchFraction,direction,fast:quality.FastSelection,dedicatedHeap:quality.DedicatedSelectionHeap,jacobian:quality.JacobianSelection);
     }
     /// <summary>Deterministic top-K by the existing alpha * absolute determinant metric; IDs sorted in source order.</summary>
-    public int[] ImportanceIds(int budget,bool dedicated=true,CancellationToken token=default) {
+    public int[] ImportanceIds(int budget,bool dedicated=true,CancellationToken token=default)
+        => RankedFixedIds(budget,ObjectSelectionMode.Importance,dedicated,token);
+    /// <summary>View-independent, bounded top-K. Scores use original axes; uniform normalization cannot change ranking.</summary>
+    internal int[] RankedFixedIds(int budget,ObjectSelectionMode mode,bool dedicated=true,CancellationToken token=default) {
+        Func<Gaussian,double> score=mode switch {
+            ObjectSelectionMode.Importance=>GaussianSelection.Importance,
+            ObjectSelectionMode.ImportanceArea=>GaussianSelection.ImportanceArea,
+            ObjectSelectionMode.SurfaceArea=>GaussianSelection.SurfaceArea,
+            _=>throw new ArgumentOutOfRangeException(nameof(mode))
+        };
         if(budget<1)throw new ArgumentOutOfRangeException(nameof(budget));
         token.ThrowIfCancellationRequested();
         if(Count<=budget)return ViewerRenderPolicy.FixedIds(Count,budget);
         var heap=new SelectionTopK(budget,dedicated);
         for(int i=0;i<Count;i++) {
             if((i&4095)==0)token.ThrowIfCancellationRequested();
-            heap.Offer(i,GaussianSelection.Importance(model.Splats[i]));
+            heap.Offer(i,score(model.Splats[i]));
         }
         var ids=new int[heap.Count];heap.CopyIds(ids,0);Array.Sort(ids);token.ThrowIfCancellationRequested();return ids;
     }

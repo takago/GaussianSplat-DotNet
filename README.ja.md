@@ -73,4 +73,4 @@ make quest-start
 
 [サーバ連携手順](docs/V020-DEV1-SERVER.md)を参照してください．Linux／Quest共通のServer models，署名検証，キャッシュ，証明書検証の接続先別設定を追加しました．`make remote-test`で専用試験を実行できます．既存描画・ローカルモデルの形式は変更していません．[GaussianSplat-Server](https://github.com/takago/GaussianSplat-Server) v0.1.0と連携します．Questでサーバからのダウンロードと表示を確認済みです．高密度の静的Objectは既存のFixed均等間引きにより隙間が目立つことがあります．選別方式の改善は次期開発で評価します．
 
-開発版 v0.2.1-dev1 のObject描画品質比較については，[実験手順](docs/V021-DEV1-OBJECT.md)を参照してください．
+開発版 v0.2.1-dev2 のObject選別比較については，[SurfaceArea実験手順](docs/V021-DEV2-OBJECT.md)を参照してください．
