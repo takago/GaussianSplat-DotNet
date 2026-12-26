@@ -76,3 +76,7 @@ GLB supports an uncompressed Gaussian subset (SH0, node TRS); no dynamic Gaussia
 External scans are not bundled or downloaded by the viewer. Check their licenses before use or redistribution. See [release notes](RELEASE_NOTES.md), [release checklist](docs/V018-RELEASE-CHECK.md), [camera formats](docs/CAMERA_FORMATS.md), [third-party notices](docs/THIRD-PARTY-NOTICES.md).
 
 MIT license. [StereoKit](https://github.com/StereoKit/StereoKit) · [KHR_gaussian_splatting](https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Khronos/KHR_gaussian_splatting).
+
+### Development candidate: SPZ v4 (dev1)
+
+A CPU-only SPZ decoder candidate is available through `GaussianLoader.ReadSpz(Stream, ...)`. It is not yet integrated into file-path loading or the Viewer. Extension-free v4 only, SH0 rendering attributes. Run `make spz-test`; see [dev1 design, limits and official-reference tests](docs/V019-DEV1-SPZ.md). Build/runtime verification is pending.

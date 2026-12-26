@@ -54,3 +54,7 @@ QualityからFast（30,000個・60％），Balanced（50,000個・70％，推奨
 ## 開発と制約
 
 `make release-check` で回帰検査を実行できます．[ライブラリ利用方法](docs/LIBRARY.md)・[GaussianArt](samples/GaussianArt/README.md)・[リリースノート](RELEASE_NOTES.md)・[内部構成](docs/V018-REFACTORING.md)．モデル間の透明合成は厳密な全体ソートではありません．パススルーに実物による遮蔽はありません．GLBのDynamic選択，SPZ対応，LLM／SVGによる自動生成は未実装です．外部データは同梱しません．
+
+### 開発候補：SPZ v4（dev1）
+
+`GaussianLoader.ReadSpz(Stream, ...)` によるCPU側の試験実装を追加．拡張なしのv4，SH0描画属性のみ．Viewer・ファイル名指定での読み込みには未統合．`make spz-test` と[技術資料](docs/V019-DEV1-SPZ.md)を参照．C#ビルド・実行・実機検証は未完了．

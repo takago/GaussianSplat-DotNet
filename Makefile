@@ -111,3 +111,8 @@ viewer-scene-test:
 	@d=$${DOTNET:-dotnet}; if ! command -v "$$d" >/dev/null; then d="$$HOME/.dotnet/dotnet"; fi; "$$d" run -c Release --project tests/ViewerSceneSmoke/ViewerSceneSmoke.csproj
 
 release-check: viewer-scene-test gaussianart-test
+
+.PHONY: spz-test
+spz-test:
+	python3 tools/spz-fixtures.py generate test-logs/spz-fixtures
+	@d=$${DOTNET:-dotnet}; if ! command -v "$$d" >/dev/null; then d="$$HOME/.dotnet/dotnet"; fi; "$$d" run -c Release --project tests/SpzSmoke/SpzSmoke.csproj -- test-logs/spz-fixtures

@@ -5,6 +5,11 @@ namespace GaussianSplat.Core;
 
 public static class GaussianLoader
 {
+    public static GaussianModel ReadSpz(Stream stream, int maxSplats = 100_000,
+        GaussianSampling sampling = GaussianSampling.Uniform, CancellationToken cancellationToken = default,
+        bool requireFull = false, SpzCoordinates coordinates = SpzCoordinates.Rdf)
+        => SpzLoader.Read(stream, maxSplats, sampling, cancellationToken, requireFull, coordinates);
+
     const float SH0 = .28209479177387814f;
     private record Property(string Type, string Name);
     private static float Sigmoid(float x) => x >= 0 ? 1/(1+MathF.Exp(-x)) : MathF.Exp(x)/(1+MathF.Exp(x));
