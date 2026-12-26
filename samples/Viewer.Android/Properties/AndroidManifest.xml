@@ -4,5 +4,6 @@
   <queries><intent><action android:name="org.khronos.openxr.OpenXRRuntimeService" /></intent><provider android:authorities="org.khronos.openxr.runtime_broker;org.khronos.openxr.system_runtime_broker" /></queries>
   <uses-permission android:name="com.oculus.permission.HAND_TRACKING" />
   <uses-feature android:name="oculus.software.handtracking" android:required="false" />
+  <uses-feature android:name="com.oculus.feature.PASSTHROUGH" android:required="false" />
   <application android:allowBackup="false" android:usesCleartextTraffic="false" android:label="GaussianSplat Viewer" />
 </manifest>

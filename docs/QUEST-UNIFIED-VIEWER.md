@@ -3,8 +3,9 @@
 This change layers per-model dispatch above the existing renderers. The normal
 `make quest-start` path and legacy reference/train previews are unchanged. The
 Quest `make quest-dynamic` entry now opts into the unified UI; Linux's existing
-`--dynamic` path stays dynamic-only. One model is active at a time. Passthrough,
-multiple concurrent models, shared transparency sorting and VRM are not added.
+`--dynamic` path stays dynamic-only. One model is active at a time. The dev3
+[optional passthrough mode](QUEST-PASSTHROUGH.md) is available for Quest testing.
+Multiple concurrent models, shared transparency sorting and VRM are not added.
 
 ## Build and try
 

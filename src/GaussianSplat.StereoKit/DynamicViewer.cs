@@ -22,6 +22,8 @@ public sealed class DynamicViewer : IDisposable
     private DynamicQuality quality;
     private ViewerRenderSession? engine;
     private readonly bool unified;
+    // Optional host-owned controls, invoked inside the main panel on the SK frame thread.
+    public Action? DrawHostControls { get; set; }
     private ViewerRenderMode selectedMode=ViewerRenderMode.Auto;
     private sealed record LoadResult(ViewerModelData Model,ReferenceCamera[] Cameras,string CameraStatus);
     private Task<LoadResult>? loading;
@@ -126,6 +128,7 @@ public sealed class DynamicViewer : IDisposable
         double now=clock.Elapsed.TotalSeconds;if(lastFrame>0)intervals.Add((now-lastFrame)*1000);lastFrame=now;
         UI.WindowBegin(unified?"Gaussian viewer":"Dynamic Gaussian viewer",ref mainPanel,new Vec2(.36f,0));
         UI.Label(status);UI.Label(fps);var stat=engine?.Statistics;
+        DrawHostControls?.Invoke();
         if(stat!=null)UI.Label($"{(sceneMode?"Scene":"Object")} | {engine!.Mode} | N {stat.SelectedCount:N0}/{stat.SourceCount:N0}");
         if(modelDirectory!=null&&UI.Button("Models"))showModels=!showModels;
         if(engine!=null){
