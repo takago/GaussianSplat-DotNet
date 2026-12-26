@@ -102,7 +102,8 @@ public sealed partial class DynamicViewer
             }else{
                 UI.Label("Search name");UI.Input("remote-search",ref remoteQuery,new Vec2(.30f,0));if(UI.Button("Search / refresh"))StartList(0);
                 if(remotePage is { } page){
-                    for(int i=0;i<page.Items.Length;i++){var item=page.Items[i];if(UI.Button($"{i+1}. {ShortName(item.Name,22)} | {item.Format}")){remoteSelected=item;remoteThumbnail=null;if(item.Assets.Any(a=>a.Role=="thumbnail"))StartRemote(async(c,ct)=>new("Thumbnail verified",Thumbnail:await c.ThumbnailAsync(item,ct)));}}
+                    UI.Label("Model | source Gaussians");
+                    for(int i=0;i<page.Items.Length;i++){var item=page.Items[i];if(UI.Button($"{i+1}. {ShortName(item.Name,16)} | {item.GaussianCount:N0} | {item.Format}")){remoteSelected=item;remoteThumbnail=null;if(item.Assets.Any(a=>a.Role=="thumbnail"))StartRemote(async(c,ct)=>new("Thumbnail verified",Thumbnail:await c.ThumbnailAsync(item,ct)));}}
                     if(page.Offset>0&&UI.Button("Previous results"))StartList(Math.Max(0,page.Offset-RemoteClient.PageSize));
                     if(page.Offset+RemoteClient.PageSize<page.Total&&UI.Button("Next results"))StartList(page.Offset+RemoteClient.PageSize);
                 }

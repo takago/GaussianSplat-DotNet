@@ -53,6 +53,28 @@ int fore=Array.FindIndex(robot.Nodes,n=>n.Name=="LForearm"),idx=Array.IndexOf(ro
 Check(robot.Model.Splats.Length==6000&&idx>=0&&Vector3.Distance(rp0.Splats[idx].Center,rp1.Splats[idx].Center)>.01f,"hierarchy and articulated animation");
 Check(Vector3.Distance(rp1.Splats[idx].Center,Vector3.Transform(robot.Model.Splats[idx].Center,rp.Palette[fore]))<1e-6f,"palette equals transformed center");
 Check(GltfScene.Load(Path.Combine(sampleDir,"robot-animated.glb"),123).Model.Splats.Length==123,"global sampling budget");
+foreach(var (name,count) in new[]{("torus-static.glb",5000),("torus-animated.glb",5000),("robot-animated.glb",6000)})
+    Check(ViewerModelCount.TryRead(Path.Combine(sampleDir,name))==count,"GLB picker metadata count: "+name);
+string pickerTmp=Path.Combine(Path.GetTempPath(),"gs-count-"+Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(pickerTmp);
+try {
+    string path=Path.Combine(pickerTmp,"test.PLY");
+    File.WriteAllText(path,"ply\r\nformat binary_little_endian 1.0\r\ncomment metadata only\r\nelement vertex 1048576\r\nproperty float x\r\nend_header\r\n");
+    Check(ViewerModelCount.TryRead(path)==1048576,"PLY source count without payload");
+    File.WriteAllText(path,"ply\nformat ascii 1.0\nelement vertex 5\nelement vertex 6\nend_header\n");
+    Check(ViewerModelCount.TryRead(path)==null,"duplicate PLY vertex count");
+    File.WriteAllText(path,"ply\nformat ascii 1.0\nelement vertex 5\ncomment "+new string('x',300000)+"\nend_header\n");
+    Check(ViewerModelCount.TryRead(path)==null,"bounded PLY metadata");
+    path=Path.Combine(pickerTmp,"test.splat");File.WriteAllBytes(path,new byte[32*42]);
+    Check(ViewerModelCount.TryRead(path)==42,"SPLAT count by length");
+    File.WriteAllBytes(path,new byte[33]);Check(ViewerModelCount.TryRead(path)==null,"invalid SPLAT length");
+    path=Path.Combine(pickerTmp,"test.glb");File.WriteAllBytes(path,new byte[20]);
+    Check(ViewerModelCount.TryRead(path)==null,"bad GLB header");
+    path=Path.Combine(pickerTmp,"bad.spz");File.WriteAllBytes(path,new byte[32]);
+    Check(ViewerModelCount.TryRead(path)==null,"bad SPZ header");
+    Check(ViewerModelCount.TryRead(Path.Combine(pickerTmp,"missing.ply"))==null,"missing metadata file");
+} finally {Directory.Delete(pickerTmp,true);}
+Console.WriteLine("PASS: bounded model picker counts (PLY, SPLAT, GLB and invalid files).");
 Check(ViewerRenderPolicy.Resolve("room.ply",ViewerRenderMode.Auto,50001,50000)==ViewerRenderMode.Dynamic,"unified auto large");
 Check(ViewerRenderPolicy.Resolve("chair.splat",ViewerRenderMode.Auto,50000,50000)==ViewerRenderMode.Fixed,"unified auto at budget");
 Check(ViewerRenderPolicy.Resolve("room.ply",ViewerRenderMode.Fixed,50001,50000)==ViewerRenderMode.Fixed,"unified explicit fixed");

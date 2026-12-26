@@ -6,7 +6,7 @@ Linux・Meta Quest向けの3D Gaussian Splatting描画ライブラリ／ビュ�
 
 - Scene（背景）とObject（物体）を分けて管理し，同時描画できます（合計最大4個）．
 - QuestではObjectを直接つまんで移動・回転・拡縮できます．パススルーにも対応します．
-- PLY／SPLAT／SPZのSceneは視点依存選択（Dynamic），ObjectはFixed SurfaceAreaが標準です．GLBのアニメーションは自動判定します．
+- PLY／SPLAT／SPZのSceneは視点依存選択（Dynamic），ObjectはFixed SurfaceAreaが標準です．GLBのアニメーションは自動判定します．ローカルとサーバのモデル一覧ではロード前の元Gaussian数を表示します（実描画件数とは異なります）．
 - Dynamic Sceneでは視点移動の予測とDirectional先読みを利用できます．Jacobian投影とFixed HeapでCPU選別を効率化します．
 - GaussianArtでは2種類の動く魔法陣を生成できます．
 

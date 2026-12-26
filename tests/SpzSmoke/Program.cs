@@ -23,6 +23,7 @@ static void Compare(string spz, string expected)
     using var s = File.OpenRead(spz);
     var info = SpzLoader.Inspect(s);
     Check(s.Position == 0,"Inspect moved stream");
+    Check(ViewerModelCount.TryRead(spz)==info.SourceCount,"SPZ picker metadata count mismatch");
     var watch = Stopwatch.StartNew();
     var model = GaussianLoader.ReadSpz(s, SpzLoader.MaxRecords, requireFull:true);
     watch.Stop();
