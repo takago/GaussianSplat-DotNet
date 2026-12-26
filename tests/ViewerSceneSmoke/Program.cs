@@ -160,3 +160,46 @@ foreach(var profile in Enum.GetValues<ViewerDeviceProfile>()) {
     Reject(()=>ViewerObjectQuality.EffectiveBudget(ObjectQualityPreset.Fast,profile,plan.Remaining,300_001));
 }
 Console.WriteLine("ViewerObjectQuality PASS: device detection, 2x budgets, safe fallback, explicit overrides and aggregate reservation.");
+
+// dev5: the same choices drive display and load admission.
+static void ExpectChoices(ViewerDeviceProfile profile,int remaining,int? count,string expected,int? custom=null,bool glb=false) {
+    var options=ViewerObjectQuality.Choices(profile,remaining,count,custom,glb);
+    Check(string.Join(",",options.Select(o=>$"{o.Label}:{o.Budget}"))==expected,"dev5 choices: "+expected);
+}
+var q2=ViewerDeviceProfile.Quest2;var q3=ViewerDeviceProfile.Quest3;
+ExpectChoices(q2,100_000,5_000,"Full:5000");
+ExpectChoices(q2,100_000,30_000,"Full:30000");
+ExpectChoices(q2,100_000,42_000,"Fast:30000,Full:42000");
+ExpectChoices(q2,100_000,50_000,"Fast:30000,Full:50000");
+ExpectChoices(q2,100_000,82_000,"Fast:30000,Balanced:50000,High:75000,Full:82000");
+ExpectChoices(q2,100_000,100_000,"Fast:30000,Balanced:50000,High:75000,Full:100000");
+ExpectChoices(q2,100_000,1_048_576,"Fast:30000,Balanced:50000,High:75000,Ultra:100000");
+ExpectChoices(q3,200_000,42_000,"Full:42000");
+ExpectChoices(q3,200_000,82_000,"Fast:60000,Full:82000");
+ExpectChoices(ViewerDeviceProfile.Quest3S,200_000,1_048_576,"Fast:60000,Balanced:100000,High:150000,Ultra:200000");
+ExpectChoices(q2,40_000,1_048_576,"Fast:30000,Available:40000");
+ExpectChoices(q2,2_000,5_000,"Available:2000");
+ExpectChoices(q2,0,5_000,"");
+ExpectChoices(q2,100_000,null,"Fast:30000,Balanced:50000,High:75000,Ultra:100000");
+ExpectChoices(q2,100_000,0,"Fast:30000,Balanced:50000,High:75000,Ultra:100000");
+ExpectChoices(q2,100_000,42_000,"Custom:12345,Fast:30000,Full:42000",12_345);
+ExpectChoices(q2,150_000,1_048_576,"Fast:30000,Balanced:50000,High:75000,Ultra:100000,Custom:150000",150_000);
+ExpectChoices(q2,100_000,5_000,"Full:5000",null,true);
+ExpectChoices(q2,40_000,42_000,"",null,true);
+ExpectChoices(q2,40_000,null,"Full:40000",null,true);
+Check(ViewerObjectQuality.ResolveChoice(ViewerObjectQuality.Choices(q2,100_000,42_000),q2,"Balanced")?.Label=="Full","dev5 default Full under Balanced");
+Check(ViewerObjectQuality.ResolveChoice(ViewerObjectQuality.Choices(q2,100_000,82_000),q2,"Balanced")?.Budget==50_000,"dev5 default Balanced");
+Check(ViewerObjectQuality.ResolveChoice(ViewerObjectQuality.Choices(q2,40_000,1_048_576),q2,"High")?.Budget==40_000,"dev5 cap fallback");
+Check(ViewerObjectQuality.ResolveChoice(ViewerObjectQuality.Choices(q2,100_000,42_000,12_345),q2,"Custom",12_345)?.Budget==12_345,"dev5 explicit experiment budget");
+Check(ViewerObjectQuality.ResolveChoice([],q2,"Balanced")==null,"dev5 no selection");
+Reject(()=>ViewerObjectQuality.Choices(q2,-1,5000));Reject(()=>ViewerObjectQuality.Choices(q2,100_000,5000,300_001));
+foreach(var profile in Enum.GetValues<ViewerDeviceProfile>())
+foreach(int remaining in new[]{0,1,5000,29_999,30_000,40_000,50_000,75_000,100_000,200_000,300_000})
+foreach(int? count in new int?[]{null,1,5000,30_000,42_000,50_000,75_000,82_000,100_000,200_000,1_048_576}) {
+    var options=ViewerObjectQuality.Choices(profile,remaining,count);
+    Check(options.All(o=>o.Budget>0&&o.Budget<=remaining&&(!count.HasValue||o.Budget<=count.Value)),"dev5 bounds");
+    Check(options.Select(o=>o.Budget).SequenceEqual(options.Select(o=>o.Budget).Distinct().Order()),"dev5 unique sorted counts");
+    Check(options.All(o=>o.Label!="Full"||o.Budget==count),"dev5 Full exact count");
+    Check((options.Length==0)==(remaining==0),"dev5 empty only at zero capacity");
+}
+Console.WriteLine("ViewerObjectQuality dev5 PASS: source-sized options, Full, available cap, GLB, unknown metadata, custom and default choice.");

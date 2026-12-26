@@ -46,7 +46,7 @@ make gaussianart-demo2
 
 ## 品質設定
 
-QualityからFast（30,000個・60％），Balanced（50,000個・70％，推奨），High（75,000個・100％，Quest 2では重くなる場合あり）の3種類を選択できます．選択時に保存され，再起動後にモデル予算と描画解像度がまとめて反映されます．現在のモデルは変更されません．Linuxの非XR表示では解像度は100％です．Objectはロード時にFast／Balanced／High／Ultraを個別選択します．Quest 2は3万／5万／7.5万／10万個，Quest 3／3Sはその2倍です（暫定）．詳細は[Object品質設定](docs/V021-DEV3-OBJECT.md)を参照してください．
+QualityからFast（30,000個・60％），Balanced（50,000個・70％，推奨），High（75,000個・100％，Quest 2では重くなる場合あり）の3種類を選択できます．選択時に保存され，再起動後にモデル予算と描画解像度がまとめて反映されます．現在のモデルは変更されません．Linuxの非XR表示では解像度は100％です．Objectはロード時にFast／Balanced／High／Ultraを個別選択します．Quest 2は3万／5万／7.5万／10万個，Quest 3／3Sはその2倍です（暫定）．元Gaussian数と残り予算に応じて選択肢を絞り，小規模モデルはFull（全件）を自動選択します．GLBは全件が予算に収まる場合のみロードできます．詳細は[Object品質設定](docs/V021-DEV3-OBJECT.md)と[件数に応じた選択](docs/V021-DEV5-OBJECT-CHOICES.md)を参照してください．
 
 いずれもRadius 2σ，Interval 0.20秒，Directional先読み，Jacobian，Fixed Heapを使用します．既存設定と起動引数は引き続き有効で，一致しない設定はCustomと表示します．内部アルゴリズムの切替は通常UIから除き，ライブラリAPIや設定JSONは維持します．
 先読みは頭部回転に伴う描画欠落を減らすためのもので，FPS向上を保証するものではありません．実測結果と制約は[選別技術資料](docs/V017-SELECTION.md)に記載しています．
