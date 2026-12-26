@@ -35,12 +35,12 @@ Quest (build/install once; transfer only when files change):
 ```sh
 make quest-apk
 make quest-install
-make quest-push MODEL="$HOME/Downloads/train.splat"
-make quest-push MODEL="$HOME/Downloads/train.cameras.json"
-make quest-dynamic MODEL=train.splat COUNT=50000 RADIUS=2 SCALE=0.75
+make quest-push-scene MODEL="$HOME/Downloads/train.splat"
+make quest-push-scene MODEL="$HOME/Downloads/train.cameras.json"
+make quest-start # Select Scene -> train.splat
 ```
 
-For the independent v0.1.4 performance experiment use `make quest-live` after transferring these two files. Its preset is 0.5 s and uses the old reference placement; the general dynamic viewer is recommended for normal navigation.
+For the independent v0.1.4 performance experiment, transfer both files to the flat root with `make quest-push MODEL=...` and use `make quest-live`. Its preset is 0.5 s and uses the old reference placement; the general dynamic viewer is recommended for normal navigation.
 
 ## 2. Room — Mip-NeRF 360
 
@@ -68,18 +68,18 @@ make build
 Quest (assuming the APK is installed):
 
 ```sh
-make quest-push MODEL="$HOME/Downloads/room.ply"
-make quest-push MODEL="$HOME/Downloads/room.cameras.json"
-make quest-dynamic MODEL=room.ply COUNT=50000 RADIUS=2 SCALE=0.75
+make quest-push-scene MODEL="$HOME/Downloads/room.ply"
+make quest-push-scene MODEL="$HOME/Downloads/room.cameras.json"
+make quest-start # Select Scene -> room.ply
 ```
 
 ## 3. In the viewer / ビューワでの操作
 
-1. Select **Scene** in Load model. Confirm the correct `.cameras.json` in Camera. Turn off Restore Home for a first-capture-view test and press **Load selected model**.
-2. Quality: 50,000 Gaussians, 2.0 sigma, Interval 0.20 s (new default; old saved settings take precedence), Quest 75% render scale. Use Reset quality if necessary; scale changes require restart.
+1. In the unified Quest viewer, choose **Select Scene**, select the model, confirm its matching `.cameras.json` and load. Camera controls are below the background name. Linux retains the existing load UI.
+2. Quality: 50,000 Gaussians, 2.0 sigma, Interval 0.20 s (new default; old saved settings take precedence), Quest 70% fresh render scale. Use Reset quality if necessary; scale changes require restart.
 3. Navigation / transform: Previous view / Next view / First view. Use Forward/Back/Left/Right/Up/Down to move, Scene scale to adjust scale and Pitch/Roll for level correction. Return to camera returns to the selected captured viewpoint.
 4. Save Home preserves placement per model and mode; Go Home restores it. Overview temporarily shows a miniature view. Models selects another file.
-5. For a hand-held model select **Object** instead; camera metadata is optional and hand grab is enabled on Quest.
+5. For a hand-held model use **Add Object** on Quest and transfer it with `make quest-push-object`. Camera metadata is optional.
 
 カメラ情報がないと空間の内部に適切に配置するのが難しい場合があります．同一座標系のカメラ情報を推奨します．カメラ形式と変換の注意事項は[こちら](CAMERA_FORMATS.md)．Questログは `make quest-log`，終了は `make quest-stop`．
 

@@ -25,3 +25,7 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## Quest passthrough and GaussianArt
+
+The MIT notice for the StereoKit OpenXR passthrough example is reproduced in [QUEST-PASSTHROUGH.md](QUEST-PASSTHROUGH.md). Sample2 uses fixed rendered glyph masks from Noto Serif CJK JP Bold ([Noto CJK](https://github.com/notofonts/noto-cjk), SIL Open Font License 1.1); no font file is distributed. See [GaussianArt sample](../samples/GaussianArt/README.md).

@@ -1,22 +1,22 @@
-# v0.1.5 — general dynamic viewer and StereoKit library
+# GaussianSplat-DotNet v0.1.6
 
-New opt-in dynamic renderer for arbitrary supported SPLAT and original 3DGS PLY models, without a reference-camera sidecar. Shared Linux/Quest code: full eligible CPU source, stable source-local IDs, one-time normalization, v0.1.4 single-camera Screen Area ranking, temporal retention, cost penalty, single selection worker, CPU staging and frame-thread GPU commit. Empty selection retains the prior valid frame within budget (fix3); previous model remains available if CPU loading fails. The original static viewer and reference/train experiments remain available, including the v0.1.4 recommended performance profile and the Python/C# offline selection path.
+## Highlights
 
-- Linux: `./run.sh model.splat --dynamic --max 50000`.
-- Quest: `make quest-dynamic MODEL=model.splat` (after pushing model); omit MODEL to select inside the headset.
-- Object/Scene modes, model translation, rotation, scale and navigation via independent panels; model list and persisted JSON quality settings.
-- Public `DynamicGaussianSource`, `SelectionView`, `SelectionCamera`, `DynamicQuality`, `DynamicGaussianRenderer` and `DynamicCamera` API; host owns StereoKit initialization/shutdown.
-- Uses captured intrinsics if a matching sidecar exists; otherwise uses the current head pose, configured desktop vertical FOV or approximate XR 90-degree vertical FOV, and runtime display dimensions. No native eye query; regular stereo rendering is unchanged.
+- Unified Quest viewer is the default app-icon launch: fixed/dynamic/animated models, one background Scene and multiple Objects.
+- Separate Scene/Object file catalogs and upload commands, transactional background replacement, main-panel camera navigation.
+- Optional OpenXR passthrough, minimized controls, direct object pinch selection and independent manipulation.
+- Simplified main/detail panels, placement-based rendering policy, separated load lifecycle and scene/session management.
+- GaussianArt procedural generation and two animated Gaussian GLB samples, including Namu Amida Butsu.
+- Expanded regression checks for placement, catalog, camera navigation, grab math, scene reservations and GLB generation.
 
-Limits: at most 2,097,152 input records and 300,000 rendered Gaussians; budget changes within initial allocation, larger budgets require reload/restart. Dynamic PLY/SPLAT only, SH0, center-depth clipping and approximate quad-cost ranking. A single shared selection and the existing head-based transparency sort are used. Render scale is startup-only on XR. Normalization uses whole eligible source once; Scene mode uses fitted units, not a guaranteed real-world metric scale. Uncalibrated selection coverage, C# build, Quest performance and long-duration/model-switch tests require local verification; no new FPS or device compatibility claims. See `docs/V015-RELEASE-CHECK.md` before publishing.
+Quest 2 qualitative user checks during dev1–dev12 include magic-circle playback, passthrough, train plus magic circle, direct object interaction and improved UI. This is not a controlled performance benchmark or a comprehensive long-run test. The final APK must be verified separately before publication.
 
-## Viewer and library improvements
+## Upgrade
 
-- Explicit Object/Scene loading; near-hand Object placement and grab enabled by default; level Scene placement using mean capture-camera up, independent of headset pitch and roll.
-- Home persistence per model path and mode, overview, separated performance monitor and advanced quality controls. Default selection interval 0.2 s; saved settings retained.
-- Automatic camera discovery and conversion for matching INRIA, centered undistorted OpenGL transforms and COLMAP text. Content-hash conversion cache; no guessed world transform or metric scale.
-- UI-free StereoKit LibraryHost example and [integration guide](docs/LIBRARY.md).
-- Local-only model selection. Removed the experimental online sample button, catalogue, HTTP download code and added Android Internet permission. Existing local files remain readable; no external models are bundled.
-- [Train/Room instructions](docs/SAMPLE_MODELS.md), [camera format guide](docs/CAMERA_FORMATS.md), English/Japanese quick start and Quest guide.
+Keep the app ID and signing key. Upload scenes and matching camera sidecars using `make quest-push-scene`, objects using `make quest-push-object`. Flat files remain on device but no longer appear in standard pickers. The previous explicit legacy and performance routes remain available. New Quest presets use scale 0.70; saved settings take precedence. Linux renderer/viewer paths remain available.
 
-Candidate validation: the developer reported responsive viewing at 0.2 s and successful train/room viewing and level placement in earlier builds. RC4 build, final device regressions and LibraryHost runtime remain to be checked before release. The v0.1.4 performance measurements are historical, not v0.1.5 benchmark results.
+## Known limitations and deferred work
+
+No global cross-model transparency sort, real-world occlusion, whole-scene persistence, dynamic GLB selection, predictive head-motion selection, SPZ, SVG parser or LLM generation. Temporary memory demand can increase during scene replacement. External scans and generated GLBs are not included. This release is the intended base for later predictive prefetch and SPZ development.
+
+See [README](README.md), [Quest guide](QUEST.md), [release checklist](docs/V016-RELEASE-CHECK.md), and [third-party notices](docs/THIRD-PARTY-NOTICES.md).

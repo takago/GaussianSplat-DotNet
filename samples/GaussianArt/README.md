@@ -1,4 +1,4 @@
-# GaussianArt — Phase 1 (v0.1.6-dev4 candidate)
+# GaussianArt — Phase 1 (v0.1.6)
 
 Pure C# procedural animated Gaussian art. Two fixtures are available:
 
@@ -36,12 +36,11 @@ can still be limited by stroke width). The 12-second clip loops in the Viewer.
 For Quest, use the unified Viewer:
 
 ```sh
-make quest-push MODEL=samples/GaussianArt/output/magic-circle-namuamidabutsu.glb
-make quest-dynamic MODEL=magic-circle-namuamidabutsu.glb
+make quest-push-object MODEL=samples/GaussianArt/output/magic-circle-namuamidabutsu.glb
+make quest-start
 ```
 
-Select the model in Models if you do not pass `MODEL=...`. Quest animated
-playback and performance must be tested on device.
+Select the model under Add Object. Quest animated playback was qualitatively checked during development; verify the release APK and performance on device.
 
 Sample2 uses six fixed rendered text masks from Noto Serif CJK JP Bold
 (Noto CJK, SIL Open Font License 1.1). The masks are sample artwork converted

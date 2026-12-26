@@ -1,62 +1,48 @@
-# GaussianSplat-DotNet v0.1.5
+# GaussianSplat-DotNet v0.1.6
 
-[English](README.md) | [Quest操作](QUEST.md) | [train・roomの表示](docs/SAMPLE_MODELS.md) | [カメラ形式](docs/CAMERA_FORMATS.md) | [ライブラリ組み込み](docs/LIBRARY.md)
+Linux・Meta Quest向けの3D Gaussian Splatting描画ライブラリ／ビューワです．Pure C#によるモデル処理とCPUソート，HLSLによる描画，StereoKitを利用します．
 
-Pure C#によるモデル処理・視点依存選択・CPUソートと，HLSL・StereoKit 0.3.11によるGaussian Splatting描画ライブラリです．Linux・Meta Questに対応し，ビューワを使わず既存のStereoKitアプリにも組み込めます．新しいネイティブ依存はありません．
+## 特徴
 
-## Linuxで試す
+- Scene（背景）とObject（物体）を分けて管理し，同時描画できます（合計最大4個）．
+- QuestではObjectを直接つまんで移動・回転・拡縮できます．パススルーにも対応します．
+- PLY／SPLATのSceneは視点依存選択（Dynamic），ObjectはFixedが標準です．GLBのアニメーションは自動判定します．
+- GaussianArtでは2種類の動く魔法陣を生成できます．
 
-.NET 10 SDK，make，bash，Python 3，NumPy，動作するGPUドライバを用意します．
+## Questで使う
 
-```sh
-make build
-./run.sh "$HOME/Downloads/train.splat" --dynamic --max 50000 --radius 2 --interval 0.2
-```
-
-trainの取得と対応カメラの配置は[サンプルモデル](docs/SAMPLE_MODELS.md)を参照してください．任意の対応SPLAT・3DGS PLYでも起動できます．通常の固定描画やGLBアニメーションは `--dynamic` を付けないビューワを利用してください．
-
-## Questで試す
-
-.NET 10 Android workload，Android SDK・JDK・ADBとQuest開発者モードが必要です．
+.NET 10 SDKのAndroid workload，Android SDK／JDK，ADB，Quest開発者モードを用意します．
 
 ```sh
 make quest-apk
 make quest-install
-make quest-push MODEL="$HOME/Downloads/train.splat"
-make quest-push MODEL=samples/ViewCheck/train.cameras.json
-make quest-dynamic MODEL=train.splat COUNT=50000 RADIUS=2 SCALE=0.75
+make quest-push-scene MODEL=/path/to/train.splat
+make quest-push-scene MODEL=/path/to/train.cameras.json
+make quest-start
 ```
 
-Sceneを選び，Camera欄を確認してLoad selected modelを押してください．モデルを指定せず `make quest-dynamic` で起動するとモデル一覧から選択できます．APKの署名を維持して更新すれば，通常はアンインストールせずに転送済みデータを保持できます．詳細は[QUEST.md](QUEST.md)．
+Questのアプリアイコンからも同じ統合Viewerが起動します．`Select Scene` で背景を選び，`Add Object` で物体を追加します．Scene名の直下からカメラ位置を切り替えられます（対応するカメラデータが必要です）．パススルーはメインパネルの最上部です．背景の変更でObjectは消えません．`No Scene` で背景だけを取り除けます．
 
-開発候補版のQuest統合ビューワはPLY/SPLAT/GLBを同じ画面から読み込めます．AutoではモデルのGaussian数とGLBアニメーションの有無から描画方式を選択します．従来の `make quest-start` は残しています．[統合ビューワの操作と実機試験](docs/QUEST-UNIFIED-VIEWER.md)．
-
-## ObjectとScene
-
-- Object：手元の物体として表示．正面約45 cm，目線より約25 cm下，最大辺約30 cmを目安に配置．Questでは片手・両手のgrabが最初から有効です．
-- Scene：撮影時の視点から空間を観察．対応するカメラ情報がある場合は初期視点と水平補正，撮影視点間の移動を利用できます．Overview，Save Home／Go Homeも利用できます．
-
-標準のPLY/SPLATは撮影カメラや重力方向を保持しません．モデルとは別に対応するカメラファイルを配置します．
-
-```text
-models/
-  plush.splat
-  train.splat
-  train.cameras.json
-  room.ply
-  room.cameras.json
+```sh
+make gaussianart-generate
+make gaussianart-sample2
+make quest-push-object MODEL=samples/GaussianArt/output/magic-circle.glb
+make quest-push-object MODEL=samples/GaussianArt/output/magic-circle-namuamidabutsu.glb
 ```
 
-INRIAのcameras.json，対応するNerfstudio/NeRF transforms JSON，COLMAPテキストを自動探索・変換できます．同じ復元結果の座標系であることが必要です．平均カメラ上方向は水平の推定であり，地面の実測法線ではありません．カメラなしのSceneは手動で視点を設定してHomeを保存できます．[対応形式と制約](docs/CAMERA_FORMATS.md)．
+従来の平坦なmodels直下のファイルは通常メニューに表示されません．対応する分類フォルダへ再転送してください．既存データを自動削除する機能はありません．[詳細なQuest操作方法](QUEST.md)・[train／roomの取得](docs/SAMPLE_MODELS.md)．
 
-## 品質と性能
+## Linuxで使う
 
-初期設定は5万Gaussian，2.0σ，選択要求間隔0.2秒，コスト係数1，Quest解像度75％．既存の保存設定は上書きしません．Qualityで調整，Monitorで診断できます．旧v0.1.4のtrain実験ではQuest 2で平均約53.5 app FPSを記録しましたが，これはv0.1.5の測定値ではありません．新バージョンは最終実機試験が必要です．上限は約210万入力・30万描画，実際の性能は機種やモデルによります．
+```sh
+make build
+./run.sh /path/to/model.splat --dynamic --max 50000 --radius 2
+make gaussianart-demo
+make gaussianart-demo2
+```
 
-## StereoKitアプリに組み込む
+Linux側は従来のViewerです．Questの統合UIは含まれません．
 
-`GaussianSplat.StereoKit.csproj` をProjectReferenceとして追加し，対応するコンパイル済みGaussianシェーダをホストアプリのAssetsへ配置します．`DynamicGaussianSource` と `DynamicGaussianRenderer` を使用し，ホスト側のフレームループでUpdate・Drawを呼びます．SK.Initialize／Shutdownはホスト側の責任です．[APIと最小サンプル](docs/LIBRARY.md)を参照してください．
+## 開発と制約
 
-## 外部モデルの利用条件
-
-アプリ内ダウンロードはありません．外部モデルはPCで利用条件を確認して取得し，Questへ転送してください．本ライブラリはMITですが，外部モデルにそのライセンスを適用するものではありません．[train・roomの出典，ライセンス上の注意，取得と起動方法](docs/SAMPLE_MODELS.md)．
+`make release-check` で回帰検査を実行できます．[ライブラリ利用方法](docs/LIBRARY.md)・[GaussianArt](samples/GaussianArt/README.md)・[リリースノート](RELEASE_NOTES.md)．モデル間の透明合成は厳密な全体ソートではありません．パススルーに実物による遮蔽はありません．GLBのDynamic選択，予測型先読み，SPZ対応，LLM／SVGによる自動生成は未実装です．外部データは同梱しません．

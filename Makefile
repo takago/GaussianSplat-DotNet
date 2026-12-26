@@ -105,4 +105,4 @@ gaussianart-demo2: build gaussianart-sample2
 viewer-scene-test:
 	@d=$${DOTNET:-dotnet}; if ! command -v "$$d" >/dev/null; then d="$$HOME/.dotnet/dotnet"; fi; "$$d" run -c Release --project tests/ViewerSceneSmoke/ViewerSceneSmoke.csproj
 
-release-check: viewer-scene-test
+release-check: viewer-scene-test gaussianart-test

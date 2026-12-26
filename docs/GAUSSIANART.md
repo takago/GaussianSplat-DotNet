@@ -1,5 +1,7 @@
 # GaussianArt Phase 1 — design and verification
 
+> Historical development notes. For current v0.1.6 operation see [Quest guide](../QUEST.md) and [GaussianArt sample](../samples/GaussianArt/README.md).
+
 Base: v0.1.5, main 47d37ee8b30b35bfea9be902994148ba74f6f38e.
 This candidate adds an opt-in sample only. It does not modify the existing
 GaussianSplat.Core, StereoKit renderer, shader, Viewer, Android app, release

@@ -1,5 +1,7 @@
 # Quest multi-model viewer — dev5 candidate
 
+> Historical development notes. For current v0.1.6 operation see [Quest guide](../QUEST.md) and [GaussianArt sample](../samples/GaussianArt/README.md).
+
 The unified Quest viewer supports independent model instances. The shared SK
 frame loop and dev3 passthrough host are unchanged; the original render backends
 and shader are reused. Linux `--dynamic` and Quest legacy launch paths remain

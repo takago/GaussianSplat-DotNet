@@ -1,5 +1,7 @@
 # Quest unified viewer — dev9 UI and load policy
 
+> Historical development notes. For current v0.1.6 operation see [Quest guide](../QUEST.md) and [GaussianArt sample](../samples/GaussianArt/README.md).
+
 Describes the unified viewer (the default since dev8; see [startup](QUEST-STARTUP.md)).
 Dev9 simplifies loading and separates the load lifecycle. Existing scene/session ownership, render
 backends, shaders, aggregate reservations, XR lifecycle and passthrough host

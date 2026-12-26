@@ -1,5 +1,7 @@
 # Unified Quest load policy (dev9)
 
+> Historical development notes. For current v0.1.6 operation see [Quest guide](../QUEST.md) and [GaussianArt sample](../samples/GaussianArt/README.md).
+
 Choose a model file, then Scene (background) or Object (grabbable). The
 normal picker no longer cycles through rendering modes. PLY/SPLAT Scene is
 Dynamic even if it fits within the current budget; Object uses Fixed source

@@ -1,5 +1,7 @@
 # Quest startup (dev8)
 
+> Historical development notes. For current v0.1.6 operation see [Quest guide](../QUEST.md) and [GaussianArt sample](../samples/GaussianArt/README.md).
+
 The unified viewer is now the default Android Activity path. On a cold start
 from the Quest app icon, it opens the same viewer as `make quest-dynamic`,
 with no preselected model. The file picker is initially available. Choose a
