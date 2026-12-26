@@ -6,7 +6,7 @@ namespace GaussianSplat.StereoKit;
 public sealed partial class DynamicViewer
 {
     private sealed record LoadRequest(string Path,ViewerRenderMode Mode,bool Add,int ReplaceId,bool Scene,bool RestoreHome,
-        DynamicQuality Quality,string? CameraPath,string Cache);
+        DynamicQuality Quality,string? CameraPath,string Cache,string? ObjectQualityLabel,int RequestedBudget);
     private sealed record LoadResult(ViewerModelData Model,ReferenceCamera[] Cameras,string CameraStatus,double CpuLoadMs,long FileBytes);
     private LoadRequest? loadRequest;
     private Task<LoadResult>? loading;
@@ -15,21 +15,21 @@ public sealed partial class DynamicViewer
     private string? selectedPath;
     private CameraImporter.Candidate[] candidates=[];
     private int cameraIndex,page;
-    private bool selectedScene,restoreHome=true,loadOptions;
-    private ViewerRenderMode? manualMode;
+    private bool selectedScene,restoreHome=true,useExplicitObjectBudget;
+    private ObjectQualityPreset objectPreset=ObjectQualityPreset.Balanced;
     private string[] files=[];
 
     private ViewerRenderMode EffectiveLoadMode(string path)=>unified
-        ?ViewerRenderPolicy.ForPlacement(path,selectedScene,manualMode):ViewerRenderMode.Dynamic;
+        ?ViewerRenderPolicy.ForPlacement(path,selectedScene):ViewerRenderMode.Dynamic;
     private void ChoosePlacement(bool scene){
-        if(selectedScene!=scene){selectedScene=scene;manualMode=null;}
+        selectedScene=scene;
     }
     private void Refresh() {
         if(modelDirectory==null)return;
         files=unified?ViewerModelCatalog.Discover(modelDirectory,selectedScene):LocalModelFiles.Discover(modelDirectory);page=0;
     }
     private void SelectModel(string path){
-        selectedPath=path;loadOptions=false;manualMode=null;
+        selectedPath=path;objectPreset=ObjectQualityPreset.Balanced;useExplicitObjectBudget=explicitObjectBudget.HasValue;
         candidates=unified&&ViewerRenderPolicy.IsGlb(path)?[]:CameraImporter.Discover(path);
         cameraIndex=Array.FindIndex(candidates,c=>!c.Shared);if(cameraIndex<0&&candidates.Length>0&&files.Length==1)cameraIndex=0;
         if(!unified)selectedScene=cameraIndex>=0;showModels=true;
@@ -39,12 +39,13 @@ public sealed partial class DynamicViewer
         var plan=unified?PlanPlacement(selectedScene):default;
         bool adding=unified&&plan.RetainedCount>0;
         if(unified&&plan.RetainedCount>=ViewerSceneBudget.MaxModels){status="Scene model limit reached; remove a model";report(status);return;}
-        int budget=unified?PlacementBudget(plan):ModelLoadBudget(false);
+        int requestedBudget=unified&&!selectedScene?ObjectRequestedBudget:sceneStartupBudget;
+        int budget=unified?PlacementLoadBudget(plan):ModelLoadBudget(false);
         if(budget<=0){status="No scene budget left; remove a model or raise the scene cap";report(status);return;}
         var nextQuality=startupPreset with {Budget=budget};
         string? cameraPath=cameraIndex>=0&&cameraIndex<candidates.Length?candidates[cameraIndex].Path:null;
         string cache=Path.Combine(Path.GetDirectoryName(Path.GetFullPath(settingsPath))!,"camera-cache");
-        var request=new LoadRequest(path,EffectiveLoadMode(path),adding,plan.ReplaceId,selectedScene,restoreHome,nextQuality,cameraPath,cache);
+        var request=new LoadRequest(path,EffectiveLoadMode(path),adding,plan.ReplaceId,selectedScene,restoreHome,nextQuality,cameraPath,cache,unified&&!selectedScene?ObjectPresetLabel:null,requestedBudget);
         loadRequest=request;loadCancel=new();var token=loadCancel.Token;
         status="Loading "+Path.GetFileName(path);report(status);
         loading=Task.Run(()=>PrepareLoad(request,token));
@@ -54,8 +55,9 @@ public sealed partial class DynamicViewer
         var watch=System.Diagnostics.Stopwatch.StartNew();
         var experiment=unified&&!request.Scene&&!ViewerRenderPolicy.IsGlb(request.Path)&&modelDirectory!=null
             ?ObjectExperiment.LoadOptional(modelDirectory):null;
-        var model=experiment==null?ViewerModelData.Load(request.Path,request.Mode,request.Quality.Budget,size,flip,trim,token)
-            :ViewerModelData.LoadExperimental(request.Path,request.Quality,experiment,size,flip,trim,token);
+        var model=experiment!=null?ViewerModelData.LoadExperimental(request.Path,request.Quality,experiment,size,flip,trim,token)
+            :unified&&!request.Scene?ViewerModelData.LoadObject(request.Path,request.Quality,size,flip,trim,token)
+            :ViewerModelData.Load(request.Path,request.Mode,request.Quality.Budget,size,flip,trim,token);
         watch.Stop();
         token.ThrowIfCancellationRequested();
         ReferenceCamera[] refs=[];string message="No camera selected";
@@ -85,7 +87,8 @@ public sealed partial class DynamicViewer
             }
             var nextUp=refs.Length>0?LiveViewTransform.EstimateUp(refs):System.Numerics.Vector3.UnitY;
             var sessionWatch=System.Diagnostics.Stopwatch.StartNew();
-            var replacement=new ViewerRenderSession(model,shader,nextQuality,useRef?refs[0]:null);
+            var replacement=new ViewerRenderSession(model,shader,nextQuality,useRef?refs[0]:null,request.ObjectQualityLabel);
+            if(request.ObjectQualityLabel!=null)report(FormattableString.Invariant($"ObjectLoad profile={deviceProfile} preset={request.ObjectQualityLabel} requested={request.RequestedBudget} budget={nextQuality.Budget} mode={model.ObjectSelection?.ToString()??model.Mode.ToString()} experiment={model.Experiment!=null} valid={(model.ValidCount>0?model.ValidCount:model.SourceCount)} retained={model.Count} reserved={reserved} select_ms={model.SelectionMilliseconds:F2} model_ms={model.ModelPrepareMilliseconds:F2} data_upload_ms={replacement.DataUploadMilliseconds:F2} index_upload_ms={replacement.IndexUploadMilliseconds:F2}"));
             if(model.Experiment is {} experiment)report(FormattableString.Invariant($"ObjectExperiment mode={experiment.Mode} valid={model.ValidCount} source={model.SourceCount} retained={model.Count} budget={nextQuality.Budget} radius={nextQuality.Radius:F2} guard={(model.Mode==ViewerRenderMode.Dynamic||experiment.MatchDynamicGuard?"reject20":"none")} eligible={model.SelectionEligible} select_ms={model.SelectionMilliseconds:F2} model_ms={model.ModelPrepareMilliseconds:F2} session_ms={sessionWatch.Elapsed.TotalMilliseconds:F2} data_upload_ms={replacement.DataUploadMilliseconds:F2} index_upload_ms={replacement.IndexUploadMilliseconds:F2} managed_bytes={GC.GetTotalMemory(false)}"));
             if(unified)CommitPlacement(replacement,request.ReplaceId);else DisposeSession(engine);
             engine=replacement;quality=nextQuality;activeId=++nextSceneId;activePath=request.Path;capacity=quality.Budget;sceneMode=request.Scene;referenceSelection=useRef&&replacement.IsDynamic;
@@ -100,7 +103,7 @@ public sealed partial class DynamicViewer
             var extent=model.Maximum-model.Minimum;objectScale=.30f/Math.Max(.0001f,Math.Max(extent.X,Math.Max(extent.Y,extent.Z)));objectScale=Math.Clamp(objectScale,.2f,3f);
             activeMinimum=model.Minimum;activeMaximum=model.Maximum;
             grab.SetBounds(activeMinimum,activeMaximum);directGrab=true;overview=false;step=.5f;
-            status=$"{Path.GetFileName(activePath)} | {model.Experiment?.Mode.ToString()??model.Mode.ToString()} | {model.Count:N0}/{model.SourceCount:N0}";
+            status=$"{Path.GetFileName(activePath)} | {model.ObjectSelection?.ToString()??model.Mode.ToString()} | {model.Count:N0}/{model.SourceCount:N0}";
             if(!(request.RestoreHome&&GoHome(true))&&!(sceneMode&&ApplyReference())){Place();OffsetNewObject(adding);}
             if(cameraStatus.StartsWith("Camera ignored"))status=cameraStatus;report(status);draw=true;showModels=false;selectedPath=null;
             if(unified){CloseDetails();confirmRemoveId=0;report($"Scene {(adding?"added":"loaded")} #{activeId}; models={SceneCount} reserved={SceneReserved}/{sceneBudgetLimit}");}
@@ -132,6 +135,19 @@ public sealed partial class DynamicViewer
         }
         UI.WindowEnd();
     }
+    private int ObjectRequestedBudget=>useExplicitObjectBudget&&explicitObjectBudget.HasValue?explicitObjectBudget.Value:ViewerObjectQuality.Budget(objectPreset,deviceProfile);
+    private int PlacementLoadBudget(ViewerPlacementPlan plan)=>selectedScene?ViewerSceneBudget.LoadBudget(sceneStartupBudget,plan.Remaining)
+        :ViewerObjectQuality.EffectiveBudget(objectPreset,deviceProfile,plan.Remaining,useExplicitObjectBudget?explicitObjectBudget:null);
+    private string ObjectPresetLabel=>useExplicitObjectBudget&&explicitObjectBudget.HasValue?"Custom":objectPreset.ToString();
+    private void DrawObjectQuality(){
+        UI.Label("Object quality");
+        foreach(var preset in Enum.GetValues<ObjectQualityPreset>()){
+            int budget=ViewerObjectQuality.Budget(preset,deviceProfile);
+            bool selected=!useExplicitObjectBudget&&preset==objectPreset;
+            if(UI.Button($"{preset} | {budget:N0}{(selected?" [selected]":"")}")){objectPreset=preset;useExplicitObjectBudget=false;}
+        }
+        if(explicitObjectBudget is int custom&&UI.Button($"Custom | {custom:N0}{(useExplicitObjectBudget?" [selected]":"")}"))useExplicitObjectBudget=true;
+    }
     private void DrawSelectedFile(string path) {
         UI.Label(ShortName(DisplayName(path),36));
         if(unified&&modelDirectory!=null)UI.Label(ShortName(Path.GetRelativePath(modelDirectory,path),38));
@@ -143,27 +159,27 @@ public sealed partial class DynamicViewer
         }
         if(unified){
             UI.Label(selectedScene?"Scene / background":"Object / grabbable");
-            if(glb)UI.Label("GLB: animation detected automatically");
-            else UI.Label($"Rendering: {EffectiveLoadMode(path)}{(manualMode.HasValue?" (manual)":"")}");
-            if(UI.Button(loadOptions?"Hide load options":"Load options"))loadOptions=!loadOptions;
+            if(glb)UI.Label("GLB: all records required; animation automatic");
+            else UI.Label(selectedScene?"Rendering: Dynamic":"Rendering: Fixed / SurfaceArea");
+            if(!selectedScene){
+                DrawObjectQuality();
+                if(!glb&&modelDirectory!=null&&File.Exists(Path.Combine(modelDirectory,ObjectExperiment.FileName)))
+                    UI.Label("Developer selection override active");
+            }
         }
-        if(!unified||loadOptions||selectedScene){
+        if(!unified||selectedScene){
             UI.Label(cameraIndex<0?"Camera: none":Path.GetFileName(candidates[cameraIndex].Path));
             if(cameraIndex>=0&&candidates[cameraIndex].Shared)UI.Label("Shared camera file: verify it belongs to model");
             if(candidates.Length>0&&UI.Button("Next camera / none"))cameraIndex=cameraIndex+1>=candidates.Length?-1:cameraIndex+1;
-            if(!unified||loadOptions){if(UI.Button(restoreHome?"Restore Home: ON":"Restore Home: OFF"))restoreHome=!restoreHome;}
         }
-        if(unified&&loadOptions&&!glb){
-            UI.Label("Optional rendering override (this load)");
-            if(UI.Button(manualMode==null?"Placement default [selected]":"Placement default"))manualMode=null;
-            if(UI.Button(manualMode==ViewerRenderMode.Fixed?"Fixed [selected]":"Fixed"))manualMode=ViewerRenderMode.Fixed;
-            UI.SameLine();if(UI.Button(manualMode==ViewerRenderMode.Dynamic?"Dynamic [selected]":"Dynamic"))manualMode=ViewerRenderMode.Dynamic;
-            if(UI.Button(manualMode==ViewerRenderMode.Auto?"Count-based Auto [selected]":"Count-based Auto"))manualMode=ViewerRenderMode.Auto;
-        }
+        if(UI.Button(restoreHome?"Restore Home: ON":"Restore Home: OFF"))restoreHome=!restoreHome;
         if(selectedScene&&cameraIndex<0)UI.Label("No camera: start outside, use navigation");
         if(unified){
             var plan=PlanPlacement(selectedScene);
-            if(loadOptions)UI.Label($"Load budget {PlacementBudget(plan):N0}");
+            int requested=selectedScene?sceneStartupBudget:ObjectRequestedBudget;
+            int effective=PlacementLoadBudget(plan);
+            UI.Label($"Available {plan.Remaining:N0} | load up to {effective:N0}");
+            if(effective<requested)UI.Label("Limited by total budget");
             if(plan.CanLoad){if(UI.Button(selectedScene?"Load Scene":"Add Object"))BeginLoad(path);}
             else UI.Label("Load unavailable: model or budget limit");
         }else if(UI.Button("Load selected model"))BeginLoad(path);

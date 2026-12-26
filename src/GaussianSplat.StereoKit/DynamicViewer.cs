@@ -22,6 +22,8 @@ public sealed partial class DynamicViewer : IDisposable
     private DynamicQuality quality;
     private ViewerRenderSession? engine;
     private readonly bool unified;
+    private readonly ViewerDeviceProfile deviceProfile;
+    private readonly int? explicitObjectBudget;
     // Optional host-owned controls, invoked inside the main panel on the SK frame thread.
     public Action? DrawHostControls { get; set; }
     private bool showMonitor;
@@ -43,10 +45,15 @@ public sealed partial class DynamicViewer : IDisposable
         bool xr,Action<string> report,float size=.8f,bool flip=false,float trim=0,float fov=60)
         :this(shader,quality,settingsPath,initialPath,modelDirectory,xr,report,false,size,flip,trim,fov) {}
     public DynamicViewer(Shader shader,DynamicQuality quality,string settingsPath,string? initialPath,string? modelDirectory,
-        bool xr,Action<string> report,bool unified,float size=.8f,bool flip=false,float trim=0,float fov=60) {
+        bool xr,Action<string> report,bool unified,float size=.8f,bool flip=false,float trim=0,float fov=60,
+        ViewerDeviceProfile deviceProfile=ViewerDeviceProfile.Baseline,int? explicitObjectBudget=null) {
         quality.Validate();this.shader=shader;this.quality=quality;this.settingsPath=settingsPath;this.modelDirectory=modelDirectory;
         this.xr=xr;this.report=report;this.size=size;this.flip=flip;this.trim=trim;this.fov=fov;startupScale=xr?quality.RenderScale:1;
-        this.unified=unified;startupPreset=quality;sceneStartupBudget=quality.Budget;sceneBudgetLimit=ViewerQualityPresets.SceneCap(quality,xr);
+        this.unified=unified;this.deviceProfile=deviceProfile;this.explicitObjectBudget=explicitObjectBudget;
+        if(explicitObjectBudget is <1 or >DynamicQuality.MaxBudget)throw new ArgumentOutOfRangeException(nameof(explicitObjectBudget));
+        startupPreset=quality;sceneStartupBudget=quality.Budget;
+        sceneBudgetLimit=unified?ViewerObjectQuality.InitialTotal(deviceProfile,quality.Budget):ViewerQualityPresets.SceneCap(quality,xr);
+        if(unified)report($"ViewerDevice profile={deviceProfile} object_multiplier={ViewerObjectQuality.Multiplier(deviceProfile)} total_budget={sceneBudgetLimit} scene_budget={sceneStartupBudget} object_override={explicitObjectBudget?.ToString()??"none"}");
         pendingPath=initialPath;showModels=!unified||initialPath!=null;Refresh();
     }
     private Vec3 Forward(){var f=Input.Head.Forward;f=new Vec3(f.x,0,f.z);return f.Length>.001f?f/f.Length:new Vec3(0,0,-1);}
@@ -166,7 +173,7 @@ public sealed partial class DynamicViewer : IDisposable
         }
         if(now-lastReport>=2&&intervals.Count>0){intervals.Sort();double P(double p)=>intervals[Math.Clamp((int)Math.Ceiling(p*intervals.Count)-1,0,intervals.Count-1)];
             fps=$"FPS {1000/intervals.Average():F1} | P95 {P(.95):F1} ms | P99 {P(.99):F1} ms";
-            if(engine is {IsDynamic:true}){var s=engine.Statistics;report($"v0.2.1-dev2 {fps} N={s.SelectedCount} budget={quality.Budget} kernel={quality.SelectionKernelName} heap={(quality.DedicatedSelectionHeap?"fixed":"standard")} camera={CameraMode} display={w}x{h} scale={startupScale:F2} select_ms={s.SelectMilliseconds:F2} prepare_ms={s.PrepareMilliseconds:F2} commit_ms={s.CommitMilliseconds:F2} sort_ms={s.SortMilliseconds:F2} keep={s.Retention:F3} updates={s.Updates} discarded={s.Discarded} request_age_ms={s.RequestAgeMilliseconds:F1} selecting={s.Selecting} pending_age_ms={s.PendingAgeMilliseconds:F1} view_error_deg={s.ViewErrorDegrees:F1} eligible={s.EligibleCount} empty_results={s.EmptyResults} holding_previous={s.HoldingPrevious} managed_bytes={GC.GetTotalMemory(false)}");}
+            if(engine is {IsDynamic:true}){var s=engine.Statistics;report($"v0.2.1-dev3 {fps} N={s.SelectedCount} budget={quality.Budget} kernel={quality.SelectionKernelName} heap={(quality.DedicatedSelectionHeap?"fixed":"standard")} camera={CameraMode} display={w}x{h} scale={startupScale:F2} select_ms={s.SelectMilliseconds:F2} prepare_ms={s.PrepareMilliseconds:F2} commit_ms={s.CommitMilliseconds:F2} sort_ms={s.SortMilliseconds:F2} keep={s.Retention:F3} updates={s.Updates} discarded={s.Discarded} request_age_ms={s.RequestAgeMilliseconds:F1} selecting={s.Selecting} pending_age_ms={s.PendingAgeMilliseconds:F1} view_error_deg={s.ViewErrorDegrees:F1} eligible={s.EligibleCount} empty_results={s.EmptyResults} holding_previous={s.HoldingPrevious} managed_bytes={GC.GetTotalMemory(false)}");}
             else if(engine!=null){var s=engine.Statistics;report($"Unified {engine.Mode} {fps} N={s.SelectedCount}/{s.SourceCount} display={w}x{h} scale={startupScale:F2} sort_ms={s.SortMilliseconds:F2} pose_ms={engine.PoseMilliseconds:F2}");}
             if(unified&&SceneCount>0)report($"Scene {fps} models={SceneCount} visible={VisibleCount} N={DrawnCount} reserved={SceneReserved}/{sceneBudgetLimit} managed_bytes={GC.GetTotalMemory(false)}");
             // The active entry is a UI selection, not necessarily the background.

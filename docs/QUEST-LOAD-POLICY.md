@@ -1,5 +1,8 @@
 # Unified Quest load policy (dev9)
 
+> Historical design notes: current Object presets and load policy are in [v0.2.1-dev3](V021-DEV3-OBJECT.md).
+
+
 > Historical development notes. For current v0.1.6 operation see [Quest guide](../QUEST.md) and [GaussianArt sample](../samples/GaussianArt/README.md).
 
 Choose a model file, then Scene (background) or Object (grabbable). The

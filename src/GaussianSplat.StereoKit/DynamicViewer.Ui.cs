@@ -30,7 +30,7 @@ public sealed partial class DynamicViewer
     private void OpenModelPicker(bool scene){
         bool wasOpen=showModels&&selectedScene==scene;CloseDetails();confirmRemoveId=0;
         if(wasOpen)return;
-        selectedScene=scene;selectedPath=null;manualMode=null;loadOptions=false;showModels=true;Refresh();
+        selectedScene=scene;selectedPath=null;showModels=true;Refresh();
     }
     private void ToggleVisible(int id){
         if(loading!=null)return;
@@ -93,6 +93,7 @@ public sealed partial class DynamicViewer
         if(modelDirectory!=null&&UI.Button("+ Add Object"))OpenModelPicker(false);
         if(engine!=null){
             UI.Label($"Selected #{activeId} | {engine.Mode} | {(sceneMode?"Scene":"Object")}");
+            if(engine.ObjectQualityLabel is {} label)UI.Label($"{label} | {engine.ReservedCount:N0} Gaussians");
             if(engine.CanAnimate){
                 if(UI.Button(engine.Playing?"Pause":"Play"))engine.ToggleAnimation();
                 UI.SameLine();if(UI.Button("Restart"))engine.RestartAnimation();
@@ -121,7 +122,8 @@ public sealed partial class DynamicViewer
         UI.WindowBegin("Viewer quality",ref globalPanel,new Vec2(.35f,0));
         if(UI.Button("Close")){if(unified)CloseDetails();else showGlobal=false;UI.WindowEnd();return;}
         UI.Label($"Active: {ViewerQualityPresets.Name(startupPreset,xr)}");
-        UI.Label($"{startupPreset.Budget:N0} per model | resolution {startupScale:P0}");
+        UI.Label($"{startupPreset.Budget:N0} {(unified?"Scene budget":"per model")} | resolution {startupScale:P0}");
+        if(unified)UI.Label($"Device: {deviceProfile} | Object quality at load");
         UI.Label("Select and save for next launch");
         void PresetButton(ViewerQualityPreset preset,string description){
             var next=ViewerQualityPresets.Create(preset,xr);

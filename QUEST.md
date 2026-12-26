@@ -28,13 +28,22 @@ Scene/objects folders are distinct: `models/scenes/` and `models/objects/`. PLY/
 
 ## Settings and limits
 
-| Preset | Per-model budget | XR resolution | Initial total cap |
-| --- | ---: | ---: | ---: |
-| Fast | 30,000 | 60% | 75,000 |
-| Balanced (default) | 50,000 | 70% | 75,000 |
-| High | 75,000 | 100% | 100,000 |
+| Global preset | Scene budget | XR resolution |
+| --- | ---: | ---: |
+| Fast | 30,000 | 60% |
+| Balanced (default) | 50,000 | 70% |
+| High | 75,000 | 100% |
 
-Quality is global. Select a preset to save it, then exit and restart the viewer. Active settings and current scene are unchanged before restart; unsaved scene placement is lost on restart. Old JSON and explicit launch overrides retain precedence (Custom if not matching a preset). More capacity options expands the existing session-only total cap adjustment up to 300,000. Four instances maximum. High may be slow on Quest 2; choose Balanced or Fast if needed. A replacement can temporarily retain old and new resources; insufficient budgets or memory can prevent a load. GLB supports uncompressed Gaussian attributes/SH0 and node animation; no view-dependent GLB selection. Transparency is sorted per instance, not globally. Real-world occlusion and complete scene persistence are not implemented.
+Global Quality controls Scene budget and XR resolution for the next launch. Each Object has its own load-time quality preset:
+
+| Object preset | Quest 2 / fallback | Quest 3 / 3S |
+| --- | ---: | ---: |
+| Fast | 30,000 | 60,000 |
+| Balanced (default) | 50,000 | 100,000 |
+| High | 75,000 | 150,000 |
+| Ultra | 100,000 | 200,000 |
+
+The device is detected automatically. Initial total reservation is 100,000 or 200,000 respectively (or larger for an explicit startup Scene budget, up to the existing 300,000 ceiling). Quest 3/3S budgets are provisional, not measured performance guarantees. The picker shows remaining and effective budgets. PLY/SPLAT/SPZ Objects use Fixed SurfaceArea; all valid records are kept if they fit. GLB remains all-or-error, with automatic animation detection. See [Object presets](docs/V021-DEV3-OBJECT.md). Old JSON and explicit launch overrides retain precedence for global quality; an explicit launch COUNT is also offered as Custom Object quality. More capacity options expands the existing session-only total cap adjustment up to 300,000. Four instances maximum. High may be slow on Quest 2; choose Balanced or Fast if needed. A replacement can temporarily retain old and new resources; insufficient budgets or memory can prevent a load. GLB supports uncompressed Gaussian attributes/SH0 and node animation; no view-dependent GLB selection. Transparency is sorted per instance, not globally. Real-world occlusion and complete scene persistence are not implemented.
 
 ## Dynamic selection / 動的選別
 
@@ -68,4 +77,4 @@ make quest-start
 
 ## Remote models
 
-See [server integration](docs/V020-DEV1-SERVER.md). Import a profile with `make quest-servers CONFIG=/path/to/servers.json`; select Server models from Select Scene or Add Object. Only import a trusted public signing key. Keep TLS verification on except in deliberate development settings. Static high-density Objects retain the existing Fixed uniform sampling; sparse appearance is a known quality limitation, not a new network decoding mode.
+See [server integration](docs/V020-DEV1-SERVER.md). Import a profile with `make quest-servers CONFIG=/path/to/servers.json`; select Server models from Select Scene or Add Object. Only import a trusted public signing key. Keep TLS verification on except in deliberate development settings. Static high-density Objects use the same Fixed SurfaceArea policy as local models after download and verification.

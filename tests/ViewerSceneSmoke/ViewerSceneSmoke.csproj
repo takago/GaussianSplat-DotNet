@@ -4,6 +4,7 @@
     <ProjectReference Include="../../src/GaussianSplat.Core/GaussianSplat.Core.csproj" />
     <Compile Include="../../src/GaussianSplat.StereoKit/ViewerPlacementPlan.cs" Link="ViewerPlacementPlan.cs" />
     <Compile Include="../../src/GaussianSplat.StereoKit/ViewerSceneBudget.cs" Link="ViewerSceneBudget.cs" />
+    <Compile Include="../../src/GaussianSplat.StereoKit/ViewerObjectQuality.cs" Link="ViewerObjectQuality.cs" />
     <Compile Include="../../src/GaussianSplat.StereoKit/ViewerQualityPresets.cs" Link="ViewerQualityPresets.cs" />
     <Compile Include="../../src/GaussianSplat.StereoKit/ViewerObjectHit.cs" Link="ViewerObjectHit.cs" />
     <Compile Include="../../src/GaussianSplat.StereoKit/ViewerCameraNavigation.cs" Link="ViewerCameraNavigation.cs" />

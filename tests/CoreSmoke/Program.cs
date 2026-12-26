@@ -444,3 +444,22 @@ JacobianSmoke.Run();
         }
     } finally {Directory.Delete(dev2Dir,true);}
 }
+
+// v0.2.1-dev3: default Object is SurfaceArea without experiment flag; generic API unchanged.
+{
+    string path=Path.Combine(Path.GetTempPath(),"gs-dev3-"+Guid.NewGuid().ToString("N")+".ply");
+    try {
+        File.WriteAllText(path,ascii);
+        var q=DynamicQuality.ViewerDefaults(1);
+        var actual=ViewerModelData.LoadObject(path,q);
+        var reference=ViewerModelData.LoadExperimental(path,q,new ObjectExperiment(ObjectSelectionMode.SurfaceArea));
+        Check(actual.ObjectSelection==ObjectSelectionMode.SurfaceArea&&actual.Experiment==null&&actual.Mode==ViewerRenderMode.Fixed&&actual.Source==null,"dev3 production fixed mode");
+        Check(actual.Model!.Splats.SequenceEqual(reference.Model!.Splats)&&actual.Normalization==reference.Normalization,"dev3 default matches SurfaceArea experiment");
+        var full=ViewerModelData.LoadObject(path,q with {Budget=10});
+        var legacy=ViewerModelData.Load(path,ViewerRenderMode.Fixed,10);
+        Check(full.Count==full.ValidCount&&full.Model!.Splats.SequenceEqual(legacy.Model!.Splats),"dev3 all valid records within budget");
+        Check(legacy.ObjectSelection==null&&legacy.Experiment==null,"dev3 library fixed unchanged");
+        var scene=ViewerModelData.Load(path,ViewerRenderMode.Dynamic,1);
+        Check(scene.Mode==ViewerRenderMode.Dynamic&&scene.Source!=null&&scene.ObjectSelection==null,"dev3 Scene still Dynamic");
+    } finally { File.Delete(path); }
+}

@@ -1,5 +1,8 @@
 # Unified Quest Viewer — development candidate
 
+> Historical design notes: current Object presets and load policy are in [v0.2.1-dev3](V021-DEV3-OBJECT.md).
+
+
 > Historical development notes. For current operation see [Quest guide](../QUEST.md) and [GaussianArt sample](../samples/GaussianArt/README.md).
 
 This change layers per-model dispatch above the existing renderers. The normal

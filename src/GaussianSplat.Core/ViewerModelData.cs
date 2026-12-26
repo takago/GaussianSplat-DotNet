@@ -54,6 +54,7 @@ public sealed class ViewerModelData
     public int Count=>Source?.Count??Model!.Splats.Length;
     public int SourceCount=>Source?.SourceCount??Model!.SourceCount;
     public ObjectExperiment? Experiment {get;private init;}
+    public ObjectSelectionMode? ObjectSelection {get;private init;}
     public int ValidCount {get;private init;}
     public double SelectionMilliseconds {get;private init;}
     public double ModelPrepareMilliseconds {get;private init;}
@@ -71,7 +72,13 @@ public sealed class ViewerModelData
         if(ViewerRenderPolicy.IsGlb(path))throw new NotSupportedException("Object experiment excludes GLB.");
         return LoadInternal(path,experiment.Mode==ObjectSelectionMode.Dynamic?ViewerRenderMode.Dynamic:ViewerRenderMode.Fixed,quality.Budget,size,flip,trim,token,experiment,quality);
     }
-    private static ViewerModelData LoadInternal(string path,ViewerRenderMode requested,int budget,float size,bool flip,float trim,CancellationToken token,ObjectExperiment? experiment,DynamicQuality? quality) {
+    // Unified Object default: stable surface-area ranking; all valid records when budget fits.
+    public static ViewerModelData LoadObject(string path,DynamicQuality quality,float size=.8f,bool flip=false,float trim=0,CancellationToken token=default) {
+        quality.Validate();
+        if(ViewerRenderPolicy.IsGlb(path))return Load(path,ViewerRenderMode.Auto,quality.Budget,size,flip,trim,token);
+        return LoadInternal(path,ViewerRenderMode.Fixed,quality.Budget,size,flip,trim,token,new ObjectExperiment(ObjectSelectionMode.SurfaceArea),quality,false);
+    }
+    private static ViewerModelData LoadInternal(string path,ViewerRenderMode requested,int budget,float size,bool flip,float trim,CancellationToken token,ObjectExperiment? experiment,DynamicQuality? quality,bool isExperiment=true) {
         if(budget<=0||budget>DynamicQuality.MaxBudget||!float.IsFinite(size)||size<=0)throw new ArgumentOutOfRangeException();
         token.ThrowIfCancellationRequested();
         if(ViewerRenderPolicy.IsGlb(path)) {
@@ -88,7 +95,7 @@ public sealed class ViewerModelData
         }
         var source=DynamicGaussianSource.Load(path,size,flip,trim,token);
         var chosen=ViewerRenderPolicy.Resolve(path,requested,source.Count,budget);
-        if(chosen==ViewerRenderMode.Dynamic)return new(chosen,source,null,null,null,source.Normalization,source.Minimum,source.Maximum){Experiment=experiment,ValidCount=source.Count};
+        if(chosen==ViewerRenderMode.Dynamic)return new(chosen,source,null,null,null,source.Normalization,source.Minimum,source.Maximum){Experiment=isExperiment?experiment:null,ObjectSelection=experiment?.Mode,ValidCount=source.Count};
         var watch=System.Diagnostics.Stopwatch.StartNew();
         var selection=experiment==null?null:ObjectExperiment.Select(source,experiment.Mode,quality!,token:token);
         var ids=selection?.Ids??ViewerRenderPolicy.FixedIds(source.Count,budget);
@@ -96,7 +103,7 @@ public sealed class ViewerModelData
         var fixedModel=source.CreateModel(ids);
         token.ThrowIfCancellationRequested();
         return new(chosen,null,fixedModel,null,null,source.Normalization,source.Minimum,source.Maximum) {
-            Experiment=experiment,ValidCount=source.Count,SelectionMilliseconds=selectionMs,ModelPrepareMilliseconds=watch.Elapsed.TotalMilliseconds,
+            Experiment=isExperiment?experiment:null,ObjectSelection=experiment?.Mode,ValidCount=source.Count,SelectionMilliseconds=selectionMs,ModelPrepareMilliseconds=watch.Elapsed.TotalMilliseconds,
             SelectionEligible=selection?.Eligible??source.Count};
     }
 }

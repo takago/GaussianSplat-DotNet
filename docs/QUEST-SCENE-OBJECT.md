@@ -1,5 +1,8 @@
 # Quest unified viewer: Scene and Object (dev11)
 
+> Historical design notes: current Object presets and load policy are in [v0.2.1-dev3](V021-DEV3-OBJECT.md).
+
+
 The main panel separates Select Scene (one background, replaced only after a
 successful load) and Add Object (additional independently grabbable instances).
 Passthrough stays at the top, including minimized mode. The current background

@@ -23,7 +23,10 @@ internal static class QuestDynamicViewer
             var shader=Shader.FromFile("gaussian.hlsl.sks")??throw new InvalidOperationException("Gaussian shader missing");
             Report("Unified Quest viewer: Auto / Fixed / Dynamic / Animated");
             Report(FormattableString.Invariant($"Startup quality: budget={quality.Budget} radius={quality.Radius:F2} scale={quality.RenderScale:F2} kernel={quality.SelectionKernelName} heap={(quality.DedicatedSelectionHeap?"fixed":"standard")} prefetch={quality.PrefetchEnabled} method={(quality.DirectionalPrefetch?"directional":"dual")} model={requested??"(none)"}"));
-            using var viewer=new DynamicViewer(shader,quality,settings,path,models,true,Report,unified:true);
+            var model=global::Android.OS.Build.Model;var device=global::Android.OS.Build.Device;
+            var profile=ViewerObjectQuality.Detect(model,device);
+            Report($"Quest device model={model} device={device} profile={profile}");
+            using var viewer=new DynamicViewer(shader,quality,settings,path,models,true,Report,unified:true,deviceProfile:profile,explicitObjectBudget:budget);
             using var passthrough=new QuestPassthrough(Report);
             viewer.DrawHostControls=passthrough.DrawControls;
             void Frame(){viewer.Step();passthrough.Submit();}

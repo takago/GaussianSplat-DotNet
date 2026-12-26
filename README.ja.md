@@ -6,7 +6,7 @@ Linux・Meta Quest向けの3D Gaussian Splatting描画ライブラリ／ビュ�
 
 - Scene（背景）とObject（物体）を分けて管理し，同時描画できます（合計最大4個）．
 - QuestではObjectを直接つまんで移動・回転・拡縮できます．パススルーにも対応します．
-- PLY／SPLAT／SPZのSceneは視点依存選択（Dynamic），ObjectはFixedが標準です．GLBのアニメーションは自動判定します．
+- PLY／SPLAT／SPZのSceneは視点依存選択（Dynamic），ObjectはFixed SurfaceAreaが標準です．GLBのアニメーションは自動判定します．
 - Dynamic Sceneでは視点移動の予測とDirectional先読みを利用できます．Jacobian投影とFixed HeapでCPU選別を効率化します．
 - GaussianArtでは2種類の動く魔法陣を生成できます．
 
@@ -46,7 +46,7 @@ make gaussianart-demo2
 
 ## 品質設定
 
-QualityからFast（30,000個・60％），Balanced（50,000個・70％，推奨），High（75,000個・100％，Quest 2では重くなる場合あり）の3種類を選択できます．選択時に保存され，再起動後にモデル予算と描画解像度がまとめて反映されます．現在のモデルは変更されません．Linuxの非XR表示では解像度は100％です．
+QualityからFast（30,000個・60％），Balanced（50,000個・70％，推奨），High（75,000個・100％，Quest 2では重くなる場合あり）の3種類を選択できます．選択時に保存され，再起動後にモデル予算と描画解像度がまとめて反映されます．現在のモデルは変更されません．Linuxの非XR表示では解像度は100％です．Objectはロード時にFast／Balanced／High／Ultraを個別選択します．Quest 2は3万／5万／7.5万／10万個，Quest 3／3Sはその2倍です（暫定）．詳細は[Object品質設定](docs/V021-DEV3-OBJECT.md)を参照してください．
 
 いずれもRadius 2σ，Interval 0.20秒，Directional先読み，Jacobian，Fixed Heapを使用します．既存設定と起動引数は引き続き有効で，一致しない設定はCustomと表示します．内部アルゴリズムの切替は通常UIから除き，ライブラリAPIや設定JSONは維持します．
 先読みは頭部回転に伴う描画欠落を減らすためのもので，FPS向上を保証するものではありません．実測結果と制約は[選別技術資料](docs/V017-SELECTION.md)に記載しています．
@@ -71,6 +71,6 @@ make quest-start
 
 ## サーバ連携
 
-[サーバ連携手順](docs/V020-DEV1-SERVER.md)を参照してください．Linux／Quest共通のServer models，署名検証，キャッシュ，証明書検証の接続先別設定を追加しました．`make remote-test`で専用試験を実行できます．既存描画・ローカルモデルの形式は変更していません．[GaussianSplat-Server](https://github.com/takago/GaussianSplat-Server) v0.1.0と連携します．Questでサーバからのダウンロードと表示を確認済みです．高密度の静的Objectは既存のFixed均等間引きにより隙間が目立つことがあります．選別方式の改善は次期開発で評価します．
+[サーバ連携手順](docs/V020-DEV1-SERVER.md)を参照してください．Linux／Quest共通のServer models，署名検証，キャッシュ，証明書検証の接続先別設定を追加しました．`make remote-test`で専用試験を実行できます．既存描画・ローカルモデルの形式は変更していません．[GaussianSplat-Server](https://github.com/takago/GaussianSplat-Server) v0.1.0と連携します．Questでサーバからのダウンロードと表示を確認済みです．高密度の静的ObjectはSurfaceAreaによる固定選別を行います．予算によって細部が失われる場合があります．
 
-開発版 v0.2.1-dev2 のObject選別比較については，[SurfaceArea実験手順](docs/V021-DEV2-OBJECT.md)を参照してください．
+過去の開発版 v0.2.1-dev2 のObject選別比較については，[SurfaceArea実験手順](docs/V021-DEV2-OBJECT.md)を参照してください．

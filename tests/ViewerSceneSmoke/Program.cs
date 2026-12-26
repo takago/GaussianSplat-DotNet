@@ -134,3 +134,29 @@ Check(ViewerCameraNavigation.Offset(0,1,-1)==0&&ViewerCameraNavigation.Offset(0,
 Reject(()=>ViewerCameraNavigation.Offset(0,0,1));Reject(()=>ViewerCameraNavigation.Offset(12,12,1));
 Reject(()=>ViewerCameraNavigation.Offset(-1,12,-1));Reject(()=>ViewerCameraNavigation.Offset(0,12,0));
 Console.WriteLine("ViewerCameraNavigation PASS: previous/next wrap, single camera and invalid indices.");
+
+// v0.2.1-dev3 production Object quality policy (no XR/GPU dependency).
+foreach(var (model,device,expected) in new (string?,string?,ViewerDeviceProfile)[]{
+    ("Quest 2","hollywood",ViewerDeviceProfile.Quest2),
+    ("Meta Quest 3","eureka",ViewerDeviceProfile.Quest3),
+    (" Quest 3S ","PANTHER",ViewerDeviceProfile.Quest3S),
+    (null,"eureka",ViewerDeviceProfile.Quest3),
+    ("Oculus Quest 3S",null,ViewerDeviceProfile.Quest3S),
+    ("Quest 30","unknown",ViewerDeviceProfile.Baseline),
+    ("Quest Pro","seacliff",ViewerDeviceProfile.Baseline),
+    ("Quest 3","hollywood",ViewerDeviceProfile.Baseline),
+    (null,null,ViewerDeviceProfile.Baseline)})
+    Check(ViewerObjectQuality.Detect(model,device)==expected,"dev3 device classification");
+foreach(var profile in Enum.GetValues<ViewerDeviceProfile>()) {
+    int mult=profile is ViewerDeviceProfile.Quest3 or ViewerDeviceProfile.Quest3S?2:1;
+    int[] expected={30_000*mult,50_000*mult,75_000*mult,100_000*mult};
+    Check(Enum.GetValues<ObjectQualityPreset>().Select(p=>ViewerObjectQuality.Budget(p,profile)).SequenceEqual(expected),"dev3 preset budgets");
+    Check(ViewerObjectQuality.InitialTotal(profile,50_000)==100_000*mult,"dev3 initial total");
+    Check(ViewerObjectQuality.InitialTotal(profile,300_000)==300_000,"dev3 explicit upper bound");
+    var plan=ViewerPlacementPlan.Create(false,100_000*mult,new[]{(1,true,50_000)});
+    Check(ViewerObjectQuality.EffectiveBudget(ObjectQualityPreset.Ultra,profile,plan.Remaining)==plan.Remaining,"dev3 shared reservation clamp");
+    Check(ViewerObjectQuality.EffectiveBudget(ObjectQualityPreset.Fast,profile,plan.Remaining,12_345)==12_345,"dev3 exact CLI override not multiplied");
+    Check(ViewerObjectQuality.EffectiveBudget(ObjectQualityPreset.Balanced,profile,0)==0,"dev3 zero available");
+    Reject(()=>ViewerObjectQuality.EffectiveBudget(ObjectQualityPreset.Fast,profile,plan.Remaining,300_001));
+}
+Console.WriteLine("ViewerObjectQuality PASS: device detection, 2x budgets, safe fallback, explicit overrides and aggregate reservation.");

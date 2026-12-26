@@ -36,7 +36,6 @@ public sealed partial class DynamicViewer
         if(engine!=null)yield return (activeId,sceneMode,ActiveReserved);
     }
     private ViewerPlacementPlan PlanPlacement(bool scene)=>ViewerPlacementPlan.Create(scene,sceneBudgetLimit,PlacementEntries());
-    private int PlacementBudget(ViewerPlacementPlan plan)=>ViewerSceneBudget.LoadBudget(sceneStartupBudget,plan.Remaining);
     private void RemoveBackground() {
         int id=PlanPlacement(true).ReplaceId;if(id==0||loading!=null)return;
         if(id==activeId){RemoveActive();return;}

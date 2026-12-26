@@ -14,6 +14,8 @@ internal sealed class ViewerRenderSession : IDisposable
     private DynamicQuality quality;
     private readonly bool matchDynamicGuard;
     public ObjectExperiment? Experiment {get;}
+    public string? ObjectQualityLabel {get;}
+    public ObjectSelectionMode? ObjectSelection {get;}
     private int width,height,clip,sourceCount;
     private bool poseDirty,disposed;
     private Matrix transform;
@@ -30,8 +32,8 @@ internal sealed class ViewerRenderSession : IDisposable
     public double PoseMilliseconds=>fixedRenderer?.LastFrameUploadMilliseconds??0;
     public GaussianRenderStatistics Statistics=>dynamicRenderer?.Statistics??new(sourceCount,fixedRenderer!.Count,fixedRenderer.Count,false,0,0,0,fixedRenderer.LastSortMilliseconds,0,1,0,0,null);
 
-    public ViewerRenderSession(ViewerModelData model,Shader shader,DynamicQuality quality,ReferenceCamera? reference) {
-        this.quality=quality;Mode=model.Mode;sourceCount=model.SourceCount;Experiment=model.Experiment;matchDynamicGuard=model.Experiment?.MatchDynamicGuard==true;
+    public ViewerRenderSession(ViewerModelData model,Shader shader,DynamicQuality quality,ReferenceCamera? reference,string? objectQualityLabel=null) {
+        this.quality=quality;ObjectQualityLabel=objectQualityLabel;ObjectSelection=model.ObjectSelection;Mode=model.Mode;sourceCount=model.SourceCount;Experiment=model.Experiment;matchDynamicGuard=model.Experiment?.MatchDynamicGuard==true;
         if(Mode==ViewerRenderMode.Dynamic) {
             dynamicRenderer=new DynamicGaussianRenderer(model.Source!,shader,quality,quality.Budget,panelPriority:true,selectionReference:reference);
         } else {
