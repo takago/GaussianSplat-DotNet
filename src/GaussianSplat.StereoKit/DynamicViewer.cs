@@ -5,7 +5,7 @@ using System.Diagnostics;
 namespace GaussianSplat.StereoKit;
 
 /// <summary>Shared sample UI and frame loop; does not own SK initialization.</summary>
-public sealed class DynamicViewer : IDisposable
+public sealed partial class DynamicViewer : IDisposable
 {
     private readonly Shader shader;
     private readonly bool xr,flip;
@@ -55,7 +55,8 @@ public sealed class DynamicViewer : IDisposable
         bool xr,Action<string> report,bool unified,float size=.8f,bool flip=false,float trim=0,float fov=60) {
         quality.Validate();this.shader=shader;this.quality=quality;this.settingsPath=settingsPath;this.modelDirectory=modelDirectory;
         this.xr=xr;this.report=report;this.size=size;this.flip=flip;this.trim=trim;this.fov=fov;startupScale=xr?quality.RenderScale:1;
-        this.unified=unified;pendingPath=initialPath;showModels=true;Refresh();
+        this.unified=unified;sceneStartupBudget=quality.Budget;sceneBudgetLimit=ViewerSceneBudget.Total(quality.Budget);
+        pendingPath=initialPath;showModels=true;Refresh();
     }
     private void Refresh() {
         if(modelDirectory==null)return;
@@ -88,12 +89,17 @@ public sealed class DynamicViewer : IDisposable
             return true;
         }catch(Exception e){report("Reference alignment failed: "+e.Message);return false;}
     }
-    private void BeginLoad(string path) {
+    private void BeginLoad(string path,bool add=false) {
         if(loading!=null)return;
+        loadingAdd=unified&&add&&engine!=null;
+        if(loadingAdd&&SceneCount>=ViewerSceneBudget.MaxModels){status="Scene model limit reached; remove a model";report(status);return;}
+        int budget=ModelLoadBudget(loadingAdd);
+        if(budget<=0){status="No scene budget left; remove a model or raise the scene cap";report(status);return;}
+        loadingQuality=quality with {Budget=budget};
         loadCancel=new();var token=loadCancel.Token;loadingPath=path;loadingScene=selectedScene;loadingRestore=restoreHome;
         string? cameraPath=cameraIndex>=0&&cameraIndex<candidates.Length?candidates[cameraIndex].Path:null;
         string cache=Path.Combine(Path.GetDirectoryName(Path.GetFullPath(settingsPath))!,"camera-cache");
-        var mode=selectedMode;int budget=quality.Budget;
+        var mode=selectedMode;
         status="Loading "+Path.GetFileName(path);report(status);
         loading=Task.Run(()=>{var model=ViewerModelData.Load(path,mode,budget,size,flip,trim,token);token.ThrowIfCancellationRequested();
             ReferenceCamera[] refs=[];string message="No camera selected";
@@ -106,17 +112,32 @@ public sealed class DynamicViewer : IDisposable
         try {
             var result=loading.GetAwaiter().GetResult();loadCancel?.Token.ThrowIfCancellationRequested();var model=result.Model;
             var refs=result.Cameras;bool useRef=loadingScene&&refs.Length>0;
-            var replacement=new ViewerRenderSession(model,shader,quality,useRef?refs[0]:null);
-            engine?.Dispose();engine=replacement;activePath=loadingPath;capacity=quality.Budget;sceneMode=loadingScene;referenceSelection=useRef&&replacement.IsDynamic;
-            references=refs;referenceIndex=0;normalization=model.Normalization;sourceUp=refs.Length>0?LiveViewTransform.EstimateUp(refs):System.Numerics.Vector3.UnitY;
+            var nextQuality=loadingQuality!;
+            if(loadingAdd&&ViewerRenderPolicy.IsGlb(loadingPath!)&&model.SourceCount>model.Count)
+                throw new InvalidOperationException($"GLB requires {model.SourceCount:N0} Gaussians; add budget {nextQuality.Budget:N0} is insufficient. Raise the scene cap or remove another model; per-model budget also applies.");
+            int reserved=model.Mode==ViewerRenderMode.Dynamic?nextQuality.Budget:model.Count;
+            if(unified&&reserved>AvailableBudget(loadingAdd))throw new InvalidOperationException("Scene reservation would exceed the total budget.");
+            // Bound retained large CPU sources as well as allocated GPU slots.
+            if(unified&&model.Mode==ViewerRenderMode.Dynamic) {
+                long dynamicRecords=parked.Where(m=>m.Session.IsDynamic).Sum(m=>(long)m.Session.SourceCount);
+                if(loadingAdd&&engine is {IsDynamic:true})dynamicRecords+=engine.SourceCount;
+                if(dynamicRecords+model.SourceCount>DynamicGaussianSource.MaxRecords)throw new InvalidOperationException("Combined dynamic sources exceed the viewer record limit; remove a large model first.");
+            }
+            var nextUp=refs.Length>0?LiveViewTransform.EstimateUp(refs):System.Numerics.Vector3.UnitY;
+            var replacement=new ViewerRenderSession(model,shader,nextQuality,useRef?refs[0]:null);
+            if(loadingAdd)parked.Add(CaptureActive());else DisposeSession(engine);
+            engine=replacement;quality=nextQuality;activeId=++nextSceneId;activePath=loadingPath;capacity=quality.Budget;sceneMode=loadingScene;referenceSelection=useRef&&replacement.IsDynamic;
+            references=refs;referenceIndex=0;normalization=model.Normalization;sourceUp=nextUp;
             cameraStatus=result.CameraStatus;report(cameraStatus);if(referenceSelection)report($"Screen Area reference intrinsics {refs[0].Width}x{refs[0].Height}");
             var extent=model.Maximum-model.Minimum;objectScale=.30f/Math.Max(.0001f,Math.Max(extent.X,Math.Max(extent.Y,extent.Z)));objectScale=Math.Clamp(objectScale,.2f,3f);
-            grab.SetBounds(model.Minimum,model.Maximum);directGrab=true;overview=false;
+            activeMinimum=model.Minimum;activeMaximum=model.Maximum;
+            grab.SetBounds(activeMinimum,activeMaximum);directGrab=true;overview=false;step=.5f;
             status=$"{Path.GetFileName(activePath)} | {model.Mode} | {model.Count:N0}/{model.SourceCount:N0}";
-            if(!(loadingRestore&&GoHome(true))&&!(sceneMode&&ApplyReference()))Place();
+            if(!(loadingRestore&&GoHome(true))&&!(sceneMode&&ApplyReference())){Place();OffsetNewObject();}
             if(cameraStatus.StartsWith("Camera ignored"))status=cameraStatus;report(status);draw=true;showModels=false;selectedPath=null;
+            if(unified){showSceneObjects=loadingAdd;report($"Scene {(loadingAdd?"added":"loaded")} #{activeId}; models={SceneCount} reserved={SceneReserved}/{sceneBudgetLimit}");}
         }catch(Exception e){status="Load error: "+e.Message;report(status);}
-        finally{loading=null;loadingPath=null;loadCancel?.Dispose();loadCancel=null;}
+        finally{loading=null;loadingPath=null;loadingQuality=null;loadingAdd=false;loadCancel?.Dispose();loadCancel=null;}
     }
     private string CameraMode=>engine is {IsDynamic:false}?engine.Mode.ToString():referenceSelection?"Screen Area (v0.1.4 intrinsics)":"Screen Area (configured intrinsics)";
     public void Step() {
@@ -130,7 +151,10 @@ public sealed class DynamicViewer : IDisposable
         UI.Label(status);UI.Label(fps);var stat=engine?.Statistics;
         DrawHostControls?.Invoke();
         if(stat!=null)UI.Label($"{(sceneMode?"Scene":"Object")} | {engine!.Mode} | N {stat.SelectedCount:N0}/{stat.SourceCount:N0}");
-        if(modelDirectory!=null&&UI.Button("Models"))showModels=!showModels;
+        if(unified){UI.Label($"Scene {SceneCount} models | reserve {SceneReserved:N0}/{sceneBudgetLimit:N0}");
+            if(engine!=null)UI.Label($"Selected #{activeId}: {Path.GetFileName(activePath)}");}
+        if(modelDirectory!=null&&UI.Button("Models")){showModels=!showModels;if(showModels)showSceneObjects=false;}
+        if(unified&&UI.Button("Scene objects")){showSceneObjects=!showSceneObjects;if(showSceneObjects)showModels=false;}
         if(engine!=null){
             if(engine.CanAnimate){UI.Label(engine.ClipLabel);if(UI.Button(engine.Playing?"Pause animation":"Play animation"))engine.ToggleAnimation();UI.SameLine();if(UI.Button("Restart"))engine.RestartAnimation();if(engine.ClipCount>1&&UI.Button("Next clip"))engine.NextClip();}
             if(UI.Button(sceneMode?"Navigation / transform":"Object control"))showMove=!showMove;
@@ -141,9 +165,10 @@ public sealed class DynamicViewer : IDisposable
             if(!sceneMode&&UI.Button("Bring to hand")){Place();engine.RefreshSelection();}
         }
         if(UI.Button("Monitor"))showMonitor=!showMonitor;
-        if(UI.Button(draw?"Draw: ON":"Draw: OFF"))draw=!draw;
+        if(!unified||engine!=null){if(UI.Button(unified?(draw?"Selected visible: ON":"Selected visible: OFF"):(draw?"Draw: ON":"Draw: OFF"))){draw=!draw;grab.Reset();if(draw)engine?.RefreshSelection();}}
         if(UI.Button("Recenter panels"))PlacePanels();
         if(UI.Button("Exit"))SK.Quit();UI.WindowEnd();
+        if(unified&&showSceneObjects)DrawSceneObjectsPanel();
         if(showModels&&modelDirectory!=null) {
             UI.WindowBegin("Load model",ref modelsPanel,new Vec2(.35f,0));
             if(loading!=null){UI.Label("Loading "+Path.GetFileName(loadingPath));if(UI.Button("Cancel loading"))loadCancel?.Cancel();}
@@ -160,7 +185,12 @@ public sealed class DynamicViewer : IDisposable
                 if(candidates.Length>0&&UI.Button("Next camera / none"))cameraIndex=cameraIndex+1>=candidates.Length?-1:cameraIndex+1;
                 if(UI.Button(restoreHome?"Restore Home: ON":"Restore Home: OFF"))restoreHome=!restoreHome;
                 if(selectedScene&&cameraIndex<0)UI.Label("No camera: start outside, use navigation");
-                if(UI.Button("Load selected model"))BeginLoad(selectedPath);
+                if(unified&&engine!=null){
+                    UI.Label($"Add budget {ModelLoadBudget(true):N0} | replace {ModelLoadBudget(false):N0}");
+                    if(SceneCount<ViewerSceneBudget.MaxModels&&ModelLoadBudget(true)>0){if(UI.Button("Add to scene"))BeginLoad(selectedPath,true);}
+                    else UI.Label("Add unavailable: model or budget limit");
+                    if(UI.Button("Replace selected model"))BeginLoad(selectedPath);
+                }else if(UI.Button("Load selected model"))BeginLoad(selectedPath);
                 if(UI.Button("Back to models"))selectedPath=null;
             }else{
                 if(UI.Button("Refresh"))Refresh();
@@ -170,6 +200,7 @@ public sealed class DynamicViewer : IDisposable
             }
             UI.WindowEnd();
         }
+        stat=engine?.Statistics; // scene selection/removal may have changed the active entry
         if(showMonitor){UI.WindowBegin("Performance monitor",ref monitorPanel,new Vec2(.35f,0));UI.Label(fps);UI.Label(CameraMode);UI.Label(cameraStatus);
             if(stat!=null&&engine!.IsDynamic){UI.Label($"N {stat.SelectedCount:N0}/{stat.SourceCount:N0} | eligible {stat.EligibleCount:N0}");UI.Label($"Select {stat.SelectMilliseconds:F1} / commit {stat.CommitMilliseconds:F1} ms");UI.Label($"Prepare {stat.PrepareMilliseconds:F1} / sort {stat.SortMilliseconds:F1} ms");if(stat.Selecting)UI.Label($"Selecting... {stat.PendingAgeMilliseconds:F0} ms");if(stat.HoldingPrevious)UI.Label("Empty result: keeping previous set");UI.Label($"View error {stat.ViewErrorDegrees:F1} deg | empty {stat.EmptyResults}");if(stat.Error!=null)UI.Label(stat.Error);}
             else if(stat!=null){UI.Label($"N {stat.SelectedCount:N0}/{stat.SourceCount:N0} | sort {stat.SortMilliseconds:F1} ms");UI.Label($"Pose upload {engine!.PoseMilliseconds:F1} ms");}UI.WindowEnd();}
@@ -211,22 +242,22 @@ public sealed class DynamicViewer : IDisposable
         if(showQuality)QualityPanel();
         if(!beforeTransform.Equals((pose.position,pose.orientation,scale,pitch,yaw,roll)))grab.Reset();
         if(xr&&directGrab&&!sceneMode&&draw&&engine!=null)grab.Step(ref pose,ref scale,Quat.FromAngles(pitch,yaw,roll));
-        if(engine!=null&&draw) {
+        if((engine!=null&&draw)||(unified&&parked.Any(m=>m.Visible))) {
             var view=camera.Capture(xr,w,h,fov);
-            if(CameraMode!=lastMode){lastMode=CameraMode;report("Camera: "+lastMode);}
-            engine.Update(Matrix.TRS(pose.position,pose.orientation*Quat.FromAngles(pitch,yaw,roll),scale),view);engine.Draw();
+            if(unified&&parked.Count>0)DrawSceneFrame(view);else DrawActive(view);
         }
         if(now-lastReport>=2&&intervals.Count>0){intervals.Sort();double P(double p)=>intervals[Math.Clamp((int)Math.Ceiling(p*intervals.Count)-1,0,intervals.Count-1)];
             fps=$"FPS {1000/intervals.Average():F1} | P95 {P(.95):F1} ms | P99 {P(.99):F1} ms";
             if(engine is {IsDynamic:true}){var s=engine.Statistics;report($"v0.1.5 {fps} N={s.SelectedCount} budget={quality.Budget} camera={CameraMode} display={w}x{h} scale={startupScale:F2} select_ms={s.SelectMilliseconds:F2} prepare_ms={s.PrepareMilliseconds:F2} commit_ms={s.CommitMilliseconds:F2} sort_ms={s.SortMilliseconds:F2} keep={s.Retention:F3} updates={s.Updates} discarded={s.Discarded} request_age_ms={s.RequestAgeMilliseconds:F1} selecting={s.Selecting} pending_age_ms={s.PendingAgeMilliseconds:F1} view_error_deg={s.ViewErrorDegrees:F1} eligible={s.EligibleCount} empty_results={s.EmptyResults} holding_previous={s.HoldingPrevious} managed_bytes={GC.GetTotalMemory(false)}");}
             else if(engine!=null){var s=engine.Statistics;report($"Unified {engine.Mode} {fps} N={s.SelectedCount}/{s.SourceCount} display={w}x{h} scale={startupScale:F2} sort_ms={s.SortMilliseconds:F2} pose_ms={engine.PoseMilliseconds:F2}");}
+            if(unified&&SceneCount>0)report($"Scene {fps} models={SceneCount} visible={VisibleCount} N={DrawnCount} reserved={SceneReserved}/{sceneBudgetLimit} managed_bytes={GC.GetTotalMemory(false)}");
             intervals.Clear();lastReport=now;}
     }
     private void QualityPanel() {
         if(loading!=null)return; // keep the load's captured budget and policy consistent
         var next=quality;float radius=next.Radius,interval=next.IntervalSeconds,cost=next.CostPenalty,margin=next.Margin,retention=next.Retention,rs=next.RenderScale;
         bool live=engine==null||engine.IsDynamic;
-        int limit=engine is {IsDynamic:true}?capacity:DynamicQuality.MaxBudget;
+        int limit=engine is {IsDynamic:true}?capacity:AvailableBudget(false);
         UI.WindowBegin(unified?"Quality":"Dynamic quality",ref qualityPanel,new Vec2(.34f,0));
         UI.Label(live?$"Budget {next.Budget:N0} / capacity {(engine==null?next.Budget:capacity):N0}":$"Next load budget {next.Budget:N0} (reload model)");
         if(UI.Button("Half budget"))next=next with {Budget=Math.Max(1,next.Budget/2)};
@@ -252,5 +283,5 @@ public sealed class DynamicViewer : IDisposable
         }catch(Exception e){status=e.Message;report(status);}
         UI.WindowEnd();
     }
-    public void Dispose(){if(disposed)return;disposed=true;loadCancel?.Cancel();try{loading?.GetAwaiter().GetResult();}catch(Exception e){report("Load shutdown: "+e.Message);}finally{loadCancel?.Dispose();engine?.Dispose();}}
+    public void Dispose(){if(disposed)return;disposed=true;loadCancel?.Cancel();try{loading?.GetAwaiter().GetResult();}catch(Exception e){report("Load shutdown: "+e.Message);}finally{loadCancel?.Dispose();DisposeScene();}}
 }

@@ -3,9 +3,11 @@
 This change layers per-model dispatch above the existing renderers. The normal
 `make quest-start` path and legacy reference/train previews are unchanged. The
 Quest `make quest-dynamic` entry now opts into the unified UI; Linux's existing
-`--dynamic` path stays dynamic-only. One model is active at a time. The dev3
+`--dynamic` path stays dynamic-only. The dev3
 [optional passthrough mode](QUEST-PASSTHROUGH.md) is available for Quest testing.
-Multiple concurrent models, shared transparency sorting and VRM are not added.
+The dev5 [multi-model viewer](QUEST-MULTI-MODEL.md) adds independent Quest
+instances and Add / Replace / Select controls. Shared transparency sorting and
+VRM are not added. The original single-model flow below remains a regression test.
 
 ## Build and try
 
@@ -17,7 +19,7 @@ make quest-install
 make quest-dynamic MODEL=train.splat COUNT=50000 RADIUS=2 SCALE=0.75
 # In Models: Scene, Auto, matching camera, Load selected model.
 make quest-push MODEL=samples/GaussianArt/output/magic-circle.glb
-# In the same running app: Models -> Refresh -> magic-circle.glb -> Object -> Load.
+# In the same running app: Models -> Refresh -> magic-circle.glb -> Object -> Replace selected model.
 # Alternatively: make quest-dynamic MODEL=magic-circle.glb
 make quest-log
 ```

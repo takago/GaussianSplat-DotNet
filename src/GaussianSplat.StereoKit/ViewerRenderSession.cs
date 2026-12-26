@@ -4,7 +4,7 @@ using StereoKit;
 
 namespace GaussianSplat.StereoKit;
 
-/// <summary>One active model, one render backend; frame-thread ownership. No XR lifecycle calls.</summary>
+/// <summary>One model instance, one render backend; frame-thread ownership. No XR lifecycle calls.</summary>
 internal sealed class ViewerRenderSession : IDisposable
 {
     private readonly DynamicGaussianRenderer? dynamicRenderer;
@@ -17,6 +17,8 @@ internal sealed class ViewerRenderSession : IDisposable
     private Matrix transform;
     public ViewerRenderMode Mode {get;}
     public bool IsDynamic=>dynamicRenderer!=null;
+    public int ReservedCount=>dynamicRenderer?.Capacity??fixedRenderer?.Count??0;
+    public int SourceCount=>sourceCount;
     public bool CanAnimate=>ClipCount>0;
     public int ClipCount=>player?.Scene.Clips.Length??0;
     public bool Playing=>animationClock.IsRunning;
