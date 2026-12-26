@@ -8,6 +8,15 @@ public enum ViewerRenderMode { Auto, Fixed, Dynamic, Animated }
 public static class ViewerRenderPolicy
 {
     public static bool IsGlb(string path)=>Path.GetExtension(path).Equals(".glb",StringComparison.OrdinalIgnoreCase);
+    /// <summary>Default load policy for the unified viewer. GLB clip detection stays in Resolve.
+    /// A manual override is a one-load option, not a global preset.</summary>
+    public static ViewerRenderMode ForPlacement(string path,bool scene,ViewerRenderMode? manual=null) {
+        if(IsGlb(path))return ViewerRenderMode.Auto;
+        if(Path.GetExtension(path).ToLowerInvariant() is not (".ply" or ".splat"))throw new NotSupportedException("Expected PLY, SPLAT or GLB.");
+        if(manual.HasValue&&manual.Value is not (ViewerRenderMode.Auto or ViewerRenderMode.Fixed or ViewerRenderMode.Dynamic))
+            throw new ArgumentException("Invalid manual rendering mode.",nameof(manual));
+        return manual??(scene?ViewerRenderMode.Dynamic:ViewerRenderMode.Fixed);
+    }
     public static ViewerRenderMode Resolve(string path,ViewerRenderMode requested,int count,int budget,bool animated=false) {
         if(count<=0||budget<=0||budget>DynamicQuality.MaxBudget)throw new ArgumentOutOfRangeException(nameof(budget));
         if(IsGlb(path)) {

@@ -93,3 +93,10 @@ gaussianart-sample2:
 
 gaussianart-demo2: build gaussianart-sample2
 	./run.sh samples/GaussianArt/output/magic-circle-namuamidabutsu.glb --max "$(ART_MAX)" --size 1.2 --radius 3 --controls
+
+# CPU-only scene budgets, hand hit math and placement policy.
+.PHONY: viewer-scene-test
+viewer-scene-test:
+	@d=$${DOTNET:-dotnet}; if ! command -v "$$d" >/dev/null; then d="$$HOME/.dotnet/dotnet"; fi; "$$d" run -c Release --project tests/ViewerSceneSmoke/ViewerSceneSmoke.csproj
+
+release-check: viewer-scene-test

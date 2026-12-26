@@ -8,7 +8,7 @@ public sealed partial class DynamicViewer
     // Unified Quest presentation only. Existing scene sessions and renderer
     // lifetimes remain owned by DynamicViewer and DynamicViewer.Scene.
     private enum Detail { None, Files, Transform, Quality, Global, Monitor }
-    private bool compact,showGlobal,loadOptions;
+    private bool compact,showGlobal;
     private int confirmRemoveId;
     private float nextRenderScale;
     private DynamicQuality startupPreset=null!;
@@ -104,7 +104,7 @@ public sealed partial class DynamicViewer
             try{var next=startupPreset with {RenderScale=nextRenderScale};next.Save(settingsPath);startupPreset=next;status="Saved startup settings; restart to apply";report(status);}
             catch(Exception e){status="Settings error: "+e.Message;report(status);}
         }
-        if(UI.Button("Reset resolution"))nextRenderScale=.75f;
+        if(UI.Button("Reset resolution"))nextRenderScale=.70f;
         if(status.StartsWith("Saved startup")||status.StartsWith("Settings error"))UI.Label(status);
         UI.WindowEnd();
     }

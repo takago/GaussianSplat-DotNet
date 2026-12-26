@@ -1,4 +1,5 @@
 using System.Numerics;
+using GaussianSplat.Core;
 using GaussianSplat.StereoKit;
 
 static void Check(bool ok,string name) { if(!ok)throw new Exception(name); }
@@ -49,3 +50,22 @@ Check(!ViewerObjectHit.TryScore(Vector3.Zero,Vector3.Zero,identity,0,lo,hi,1,out
 Check(ViewerObjectHit.Eligible(false,true,true)&&!ViewerObjectHit.Eligible(true,true,true)
     &&!ViewerObjectHit.Eligible(false,false,true)&&!ViewerObjectHit.Eligible(false,true,false),"object eligibility");
 Console.WriteLine("ViewerObjectHit PASS: oriented bounds, world tolerance, overlap ranking and eligibility.");
+
+// The actual CPU-only policy used by the unified Quest picker.
+foreach(string path in new[]{"train.splat","room.PLY"}) {
+    foreach(int count in new[]{1000,50000,1000000}) {
+        Check(ViewerRenderPolicy.Resolve(path,ViewerRenderPolicy.ForPlacement(path,true),count,50000)==ViewerRenderMode.Dynamic,"Scene stays Dynamic regardless of count");
+        Check(ViewerRenderPolicy.Resolve(path,ViewerRenderPolicy.ForPlacement(path,false),count,50000)==ViewerRenderMode.Fixed,"Object stays Fixed regardless of count");
+    }
+    Check(ViewerRenderPolicy.ForPlacement(path,true,ViewerRenderMode.Fixed)==ViewerRenderMode.Fixed,"explicit Scene Fixed");
+    Check(ViewerRenderPolicy.ForPlacement(path,false,ViewerRenderMode.Dynamic)==ViewerRenderMode.Dynamic,"explicit Object Dynamic");
+    Check(ViewerRenderPolicy.ForPlacement(path,true,ViewerRenderMode.Auto)==ViewerRenderMode.Auto,"explicit count-based Auto");
+    Reject(()=>ViewerRenderPolicy.ForPlacement(path,true,ViewerRenderMode.Animated));
+}
+foreach(bool scene in new[]{false,true}) {
+    Check(ViewerRenderPolicy.ForPlacement("magic.GLB",scene)==ViewerRenderMode.Auto,"GLB auto detection");
+    Check(ViewerRenderPolicy.ForPlacement("magic.GLB",scene,ViewerRenderMode.Dynamic)==ViewerRenderMode.Auto,"GLB ignores override");
+    Check(ViewerRenderPolicy.Resolve("magic.GLB",ViewerRenderPolicy.ForPlacement("magic.GLB",scene),1000,50000,true)==ViewerRenderMode.Animated,"GLB animation preserved");
+    Check(ViewerRenderPolicy.Resolve("room.glb",ViewerRenderPolicy.ForPlacement("room.glb",scene),1000,50000)==ViewerRenderMode.Fixed,"static GLB fixed");
+}
+Console.WriteLine("ViewerRenderPolicy PASS: placement defaults, explicit overrides, GLB clip detection.");

@@ -1,7 +1,7 @@
-# Quest unified viewer — dev6 UI candidate
+# Quest unified viewer — dev9 UI and load policy
 
-Applies to the dev5 multi-model candidate. This is a UI-only change for the
-unified viewer (now the default from dev8; see [startup](QUEST-STARTUP.md)). Existing scene/session ownership, render
+Describes the unified viewer (the default since dev8; see [startup](QUEST-STARTUP.md)).
+Dev9 simplifies loading and separates the load lifecycle. Existing scene/session ownership, render
 backends, shaders, aggregate reservations, XR lifecycle and passthrough host
 are retained. The legacy Quest viewer (`make quest-legacy`) and Linux dynamic UI stay available.
 
@@ -24,8 +24,13 @@ are retained. The legacy Quest viewer (`make quest-legacy`) and Linux dynamic UI
   selection is suspended during model loading. Manual selection remains available.
 - `+ Add / load model` opens a refreshed file picker. Choose Object/Scene,
   check the camera for scenes, then Load selected model (first instance) or
-  Add to scene. The existing replacement operation is under Load options,
-  along with Restore Home and optional camera selection. Source files are
+  Add to scene. Scene defaults to Dynamic for PLY/SPLAT, Object to Fixed,
+  regardless of count; GLB detects static/animated automatically. The render
+  label is informational. Load options contains explicit placement-default,
+  Fixed, Dynamic and count-based Auto overrides for PLY/SPLAT, along with
+  replacement, Restore Home and camera selection. A manual override is reset
+  when a new file or different placement is chosen. Changing the override
+  affects the next load only; existing instances are not reloaded. Source files are
   never removed by Remove selected / Confirm remove.
 - Pause/Play, Restart, Next clip (when applicable), Bring to hand, Overview
   and Return to camera remain available for the selected model.

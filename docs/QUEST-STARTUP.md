@@ -31,7 +31,8 @@ Explicit COUNT/RADIUS/SCALE intent extras override a valid saved
 `dynamic-quality.json`, which overrides the Quest-only fresh defaults:
 50,000 budget, radius 2, render scale 0.70. The aggregate reservation cap
 starts at max(75,000, startup budget), limited by the existing budget policy.
-Auto rendering and passthrough OFF remain the default. A corrupt preset is
+Scene defaults to Dynamic for PLY/SPLAT; Object defaults to Fixed. GLB
+automatically detects animation. Passthrough OFF remains the startup default. A corrupt preset is
 ignored as before. The saved preset is not migrated or overwritten on launch;
 use Settings / Save startup settings to keep the desired render scale.
 Desktop defaults are unchanged. The scene list itself is not persisted.

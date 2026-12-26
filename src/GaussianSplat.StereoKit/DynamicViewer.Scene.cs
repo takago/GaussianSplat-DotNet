@@ -21,8 +21,6 @@ public sealed partial class DynamicViewer
     private readonly int sceneStartupBudget;
     private int activeId,nextSceneId;
     private NVector3 activeMinimum,activeMaximum;
-    private bool loadingAdd;
-    private DynamicQuality? loadingQuality;
     private int ActiveReserved=>engine?.ReservedCount??0;
     private int ParkedReserved=>parked.Sum(m=>m.Reserved);
     private int SceneCount=>parked.Count+(engine==null?0:1);
@@ -95,8 +93,8 @@ public sealed partial class DynamicViewer
     }
     // Default new objects to a nearby position without changing the background.
     // An explicit saved Home still wins over this default.
-    private void OffsetNewObject() {
-        if(!loadingAdd||sceneMode)return;
+    private void OffsetNewObject(bool adding) {
+        if(!adding||sceneMode)return;
         int objects=parked.Count(m=>!m.SceneMode);if(objects==0)return;
         var f=Forward();var right=new Vec3(-f.z,0,f.x);
         float offset=.24f*((objects+1)/2)*(objects%2==1?1:-1);
