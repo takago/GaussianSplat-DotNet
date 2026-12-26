@@ -62,12 +62,17 @@ public sealed partial class DynamicViewer : IDisposable
     private void SaveHome(){if(activePath==null||engine==null||overview)return;try{var v=ViewerHome.Capture(pose.position,pose.orientation,scale,pitch,yaw,roll,sceneMode,ViewerHome.Stamp(activePath,normalization),Input.Head.position,HeadHeading());v.Save(ViewerHome.PathFor(settingsPath,activePath,sceneMode));status="Home saved";}catch(Exception e){status=e.Message;report(status);}}
     private bool GoHome(bool quiet=false){if(activePath==null||engine==null)return false;try{var path=ViewerHome.PathFor(settingsPath,activePath,sceneMode);if(!File.Exists(path)){if(!quiet)status="No saved home";return false;}var v=ViewerHome.Load(path);if(v.Scene!=sceneMode||v.ModelStamp!=ViewerHome.Stamp(activePath,normalization))throw new InvalidDataException("Home belongs to a different model version/fit.");var t=v.Restore(Input.Head.position,HeadHeading());pose=new Pose(t.Position,t.Rotation);scale=v.Scale;pitch=v.Pitch;yaw=v.Yaw;roll=v.Roll;overview=false;grab.Reset();engine.RefreshSelection();status="Home restored";return true;}catch(Exception e){status=e.Message;report(status);return false;}}
     private void ToggleOverview(){if(engine==null||!sceneMode)return;if(overview){(pose,scale,pitch,yaw,roll)=overviewReturn;overview=false;}else{overviewReturn=(pose,scale,pitch,yaw,roll);var h=Input.Head;pose=new Pose(h.position+Forward()*.9f-new Vec3(0,.2f,0),pose.orientation);scale=objectScale*2;overview=true;}grab.Reset();engine.RefreshSelection();}
-    private bool ApplyReference() {
-        if(references.Length==0||engine==null)return false;
+    private static (Pose Pose,float Scale) ReferencePlacement(ReferenceCamera reference,ModelNormalization norm,System.Numerics.Vector3 up) {
+        var head=Input.Head;
+        var t=LiveViewTransform.AlignNormalizedLevel(reference,norm,up,head.position,head.orientation);
+        return (new Pose(t.Position,t.Rotation),t.Scale);
+    }
+    private bool ApplyReference(int? requestedIndex=null) {
+        int index=requestedIndex??referenceIndex;
+        if(engine==null||index<0||index>=references.Length)return false;
         try {
-            var head=Input.Head;
-            var t=LiveViewTransform.AlignNormalizedLevel(references[referenceIndex],normalization,sourceUp,head.position,head.orientation);
-            sceneMode=true;overview=false;grab.Reset();pitch=yaw=roll=0;scale=t.Scale;pose=new Pose(t.Position,t.Rotation);
+            var t=ReferencePlacement(references[index],normalization,sourceUp);
+            referenceIndex=index;sceneMode=true;overview=false;grab.Reset();pitch=yaw=roll=0;scale=t.Scale;pose=t.Pose;
             engine.RefreshSelection();
             report($"Reference camera {referenceIndex+1}/{references.Length}: {references[referenceIndex].Name}, scale={scale:G6}");
             return true;
@@ -119,10 +124,13 @@ public sealed partial class DynamicViewer : IDisposable
             if(!sceneMode&&xr){if(UI.Button(directGrab?"Hand grab: ON":"Hand grab: OFF")){directGrab=!directGrab;grab.Reset();}
                 if(UI.Button("Bring within reach")){Place();engine?.RefreshSelection();}}
             if(references.Length>0&&sceneMode){
-                UI.Label($"Camera {referenceIndex+1}/{references.Length}: {references[referenceIndex].Name}");
-                if(UI.Button("Previous view")){referenceIndex=(referenceIndex+references.Length-1)%references.Length;ApplyReference();}
-                UI.SameLine();if(UI.Button("Next view")){referenceIndex=(referenceIndex+1)%references.Length;ApplyReference();}
-                if(UI.Button("First view")){referenceIndex=0;ApplyReference();}
+                // Unified camera controls live below the background row, independently of selection.
+                if(!unified){
+                    UI.Label($"Camera {referenceIndex+1}/{references.Length}: {references[referenceIndex].Name}");
+                    if(UI.Button("Previous view"))ApplyReference(ViewerCameraNavigation.Offset(referenceIndex,references.Length,-1));
+                    UI.SameLine();if(UI.Button("Next view"))ApplyReference(ViewerCameraNavigation.Offset(referenceIndex,references.Length,1));
+                    if(UI.Button("First view"))ApplyReference(0);
+                }
                 float nominal=1f/normalization.Scale;
                 float relative=scale/nominal;
                 UI.Label($"Scene scale {relative:F2} m/unit");

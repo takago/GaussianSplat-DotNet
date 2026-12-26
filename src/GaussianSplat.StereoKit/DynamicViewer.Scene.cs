@@ -72,6 +72,19 @@ public sealed partial class DynamicViewer
         if(engine!=null)parked.Add(CaptureActive());
         RestoreActive(target);
     }
+    // Background camera commands must not select the background or reset a held object.
+    private void ApplyBackgroundReference(int id,int index) {
+        if(loading!=null)return;
+        if(id==activeId){if(sceneMode)ApplyReference(index);return;}
+        int slot=parked.FindIndex(m=>m.Id==id&&m.SceneMode);if(slot<0)return;
+        var m=parked[slot];if(index<0||index>=m.References.Length)return;
+        try {
+            var t=ReferencePlacement(m.References[index],m.Normalization,m.SourceUp);
+            m.Session.RefreshSelection();
+            parked[slot]=m with {ReferenceIndex=index,Pose=t.Pose,Scale=t.Scale,Pitch=0,Yaw=0,Roll=0,Overview=false};
+            report($"Background #{id} camera {index+1}/{m.References.Length}: {m.References[index].Name}, scale={t.Scale:G6}");
+        }catch(Exception e){report("Background reference alignment failed: "+e.Message);}
+    }
     // Run after all UI submissions and before the existing ModelGrab.Step.
     // A fresh pinch can select an inactive object and capture it in this frame.
     private void SelectObjectOnPinch() {

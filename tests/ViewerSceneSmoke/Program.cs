@@ -101,3 +101,12 @@ try {
     Reject(()=>ViewerModelCatalog.ResolveStartup(catalogRoot,"../train.splat"));
 } finally {if(Directory.Exists(catalogRoot))Directory.Delete(catalogRoot,true);}
 Console.WriteLine("ViewerPlacementPlan and catalog PASS: background replacement, strict category listing, explicit startup compatibility.");
+
+// Capture camera navigation is independent of selected Object and wraps at both ends.
+Check(ViewerCameraNavigation.Offset(0,12,-1)==11,"previous wraps to last camera");
+Check(ViewerCameraNavigation.Offset(11,12,1)==0,"next wraps to first camera");
+Check(ViewerCameraNavigation.Offset(5,12,-1)==4&&ViewerCameraNavigation.Offset(5,12,1)==6,"adjacent cameras");
+Check(ViewerCameraNavigation.Offset(0,1,-1)==0&&ViewerCameraNavigation.Offset(0,1,1)==0,"single camera");
+Reject(()=>ViewerCameraNavigation.Offset(0,0,1));Reject(()=>ViewerCameraNavigation.Offset(12,12,1));
+Reject(()=>ViewerCameraNavigation.Offset(-1,12,-1));Reject(()=>ViewerCameraNavigation.Offset(0,12,0));
+Console.WriteLine("ViewerCameraNavigation PASS: previous/next wrap, single camera and invalid indices.");

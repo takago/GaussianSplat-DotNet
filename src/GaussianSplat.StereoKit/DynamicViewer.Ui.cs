@@ -38,6 +38,23 @@ public sealed partial class DynamicViewer
         int i=parked.FindIndex(m=>m.Id==id);if(i<0)return;
         var m=parked[i];parked[i]=m with {Visible=!m.Visible};if(!m.Visible)m.Session.RefreshSelection();
     }
+    private void DrawSceneCameras(int id){
+        ReferenceCamera[] cameras;int index;
+        if(id==activeId&&engine!=null&&sceneMode){cameras=references;index=referenceIndex;}
+        else {
+            var m=parked.Find(m=>m.Id==id&&m.SceneMode);if(m==null)return;
+            cameras=m.References;index=m.ReferenceIndex;
+        }
+        if(cameras.Length==0){UI.Label("No capture cameras");return;}
+        UI.Label($"Camera {index+1}/{cameras.Length}: {ShortName(cameras[index].Name,20)}");
+        if(cameras.Length>1){
+            if(UI.Button("Previous view"))ApplyBackgroundReference(id,ViewerCameraNavigation.Offset(index,cameras.Length,-1));
+            UI.SameLine();if(UI.Button("Next view"))ApplyBackgroundReference(id,ViewerCameraNavigation.Offset(index,cameras.Length,1));
+            if(UI.Button("First view"))ApplyBackgroundReference(id,0);
+            UI.SameLine();
+        }
+        if(UI.Button("Return to camera"))ApplyBackgroundReference(id,index);
+    }
     private void DrawUnifiedMain(){
         UI.WindowBegin("Gaussian viewer",ref mainPanel,new Vec2(compact ? .27f : .36f,0));
         // Host-owned passthrough control is always first, even while loading or compact.
@@ -64,6 +81,7 @@ public sealed partial class DynamicViewer
                     if(m.Id!=activeId){SelectSceneEntry(m.Id);confirmRemoveId=0;if(overview&&showMove)CloseDetails();}
                 }
                 UI.SameLine();if(UI.Button(m.Visible?$"Hide #{m.Id}":$"Show #{m.Id}"))ToggleVisible(m.Id);
+                if(scene)DrawSceneCameras(m.Id);
             }
         }
         UI.Label("Scene");
@@ -82,7 +100,6 @@ public sealed partial class DynamicViewer
             }
             if(sceneMode){
                 if(UI.Button(overview?"Return from overview":"Overview")){ToggleOverview();if(overview&&showMove)CloseDetails();}
-                if(!overview&&references.Length>0&&UI.Button("Return to camera"))ApplyReference();
             }else if(UI.Button("Bring to hand")){Place();engine.RefreshSelection();}
             if(!overview){if(UI.Button(showMove?"Close transform":"Transform"))ToggleDetail(Detail.Transform);UI.SameLine();}
             if(UI.Button(showQuality?"Close quality":"Quality"))ToggleDetail(Detail.Quality);

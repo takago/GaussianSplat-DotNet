@@ -5,5 +5,6 @@
     <Compile Include="../../src/GaussianSplat.StereoKit/ViewerPlacementPlan.cs" Link="ViewerPlacementPlan.cs" />
     <Compile Include="../../src/GaussianSplat.StereoKit/ViewerSceneBudget.cs" Link="ViewerSceneBudget.cs" />
     <Compile Include="../../src/GaussianSplat.StereoKit/ViewerObjectHit.cs" Link="ViewerObjectHit.cs" />
+    <Compile Include="../../src/GaussianSplat.StereoKit/ViewerCameraNavigation.cs" Link="ViewerCameraNavigation.cs" />
   </ItemGroup>
 </Project>

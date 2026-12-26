@@ -10,6 +10,20 @@ when the background changes. A failed/cancelled preparation leaves the old
 background in place. The previous background and new renderer may coexist
 briefly during replacement; this can require extra transient memory.
 
+## Background camera controls (dev12)
+
+When a Scene is loaded, its capture-camera index and name appear immediately
+below the background row in the main panel. Previous/Next wrap around the
+camera list. First view returns to the first capture; Return to camera
+re-aligns the current capture after manual adjustments. These controls work
+without selecting the Scene, including while an Object is selected. Only
+background placement is changed; Object world transforms and animation state
+are retained. Camera jumps exit the background overview and use the existing
+level alignment and selection refresh. A single capture shows only Return
+to camera; without camera metadata, No capture cameras is shown. Transform
+still provides precise scene positioning and scaling. The non-unified UI
+retains its existing camera controls.
+
 ## Model files
 
 New uploads can explicitly specify the category:
