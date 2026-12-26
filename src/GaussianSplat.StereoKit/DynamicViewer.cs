@@ -255,6 +255,7 @@ public sealed partial class DynamicViewer : IDisposable
         if(showQuality)QualityPanel();
         if(unified&&showGlobal)DrawGlobalPanel();
         if(!beforeTransform.Equals((pose.position,pose.orientation,scale,pitch,yaw,roll)))grab.Reset();
+        SelectObjectOnPinch();
         if(xr&&directGrab&&!sceneMode&&draw&&engine!=null)grab.Step(ref pose,ref scale,Quat.FromAngles(pitch,yaw,roll));
         if((engine!=null&&draw)||(unified&&parked.Any(m=>m.Visible))) {
             var view=camera.Capture(xr,w,h,fov);

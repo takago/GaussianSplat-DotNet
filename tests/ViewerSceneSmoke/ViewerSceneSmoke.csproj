@@ -2,5 +2,6 @@
   <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
   <ItemGroup>
     <Compile Include="../../src/GaussianSplat.StereoKit/ViewerSceneBudget.cs" Link="ViewerSceneBudget.cs" />
+    <Compile Include="../../src/GaussianSplat.StereoKit/ViewerObjectHit.cs" Link="ViewerObjectHit.cs" />
   </ItemGroup>
 </Project>

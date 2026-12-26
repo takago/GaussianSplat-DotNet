@@ -1,3 +1,4 @@
+using System.Numerics;
 using GaussianSplat.StereoKit;
 
 static void Check(bool ok,string name) { if(!ok)throw new Exception(name); }
@@ -26,3 +27,25 @@ Reject(()=>ViewerSceneBudget.Remaining(total,50_000,26_000,false));
 Reject(()=>ViewerSceneBudget.Remaining(total,-1,0,true));
 Reject(()=>ViewerSceneBudget.LoadBudget(0,25_000));
 Console.WriteLine("ViewerSceneSmoke PASS: aggregate capacity, add/replace/remove and invalid budgets.");
+
+// Actual hit math is shared with the XR ModelGrab, without a graphics runtime.
+var lo=new Vector3(-.1f);var hi=new Vector3(.1f);var identity=Quaternion.Identity;
+Check(ViewerObjectHit.TryScore(Vector3.Zero,Vector3.Zero,identity,1,lo,hi,2,out var center),"inside object");
+Check(ViewerObjectHit.TryScore(new(.15f,0,0),Vector3.Zero,identity,1,lo,hi,1,out var margin),"8 cm tolerance");
+Check(!ViewerObjectHit.TryScore(new(.19f,0,0),Vector3.Zero,identity,1,lo,hi,1,out _),"outside tolerance");
+Check(ViewerObjectHit.Prefer(center,margin),"actual bounds before tolerance");
+Check(ViewerObjectHit.TryScore(new(.09f,0,0),Vector3.Zero,identity,1,lo,hi,1,out var edge),"inside edge");
+Check(ViewerObjectHit.Prefer(center,edge),"overlapping bounds prefer closest center");
+Check(ViewerObjectHit.TryScore(Vector3.Zero,Vector3.Zero,identity,1,lo,hi,1,out var tie),"identical boxes");
+Check(ViewerObjectHit.Prefer(tie,center)&&!ViewerObjectHit.Prefer(center,tie),"stable tie by ID");
+var rot=Quaternion.CreateFromAxisAngle(Vector3.UnitY,MathF.PI/2);
+var origin=new Vector3(1,2,3);var localPoint=new Vector3(.25f,0,0);
+var worldPoint=origin+Vector3.Transform(localPoint*2,rot);
+Check(ViewerObjectHit.TryScore(worldPoint,origin,rot,2,new(-.3f,-.05f,-.05f),new(.3f,.05f,.05f),3,out _),"rotated scaled object");
+Check(!ViewerObjectHit.TryScore(worldPoint,origin,identity,2,new(-.3f,-.05f,-.05f),new(.3f,.05f,.05f),3,out _),"rotation affects bounds");
+Check(ViewerObjectHit.TryScore(new(.25f,0,0),Vector3.Zero,identity,2,lo,hi,1,out _),"world tolerance at larger scale");
+Check(!ViewerObjectHit.TryScore(new(.29f,0,0),Vector3.Zero,identity,2,lo,hi,1,out _),"world tolerance does not scale up");
+Check(!ViewerObjectHit.TryScore(Vector3.Zero,Vector3.Zero,identity,0,lo,hi,1,out _),"reject zero scale");
+Check(ViewerObjectHit.Eligible(false,true,true)&&!ViewerObjectHit.Eligible(true,true,true)
+    &&!ViewerObjectHit.Eligible(false,false,true)&&!ViewerObjectHit.Eligible(false,true,false),"object eligibility");
+Console.WriteLine("ViewerObjectHit PASS: oriented bounds, world tolerance, overlap ranking and eligibility.");

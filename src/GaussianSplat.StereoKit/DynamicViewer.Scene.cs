@@ -53,6 +53,30 @@ public sealed partial class DynamicViewer
         if(engine!=null)parked.Add(CaptureActive());
         RestoreActive(target);
     }
+    // Run after all UI submissions and before the existing ModelGrab.Step.
+    // A fresh pinch can select an inactive object and capture it in this frame.
+    private void SelectObjectOnPinch() {
+        if(!unified||!xr||loading!=null||grab.IsHeld)return;
+        ViewerObjectHit.Score? best=null;
+        void Consider(Hand hand,int id,Pose p,float s,float pitch,float yaw,float roll,NVector3 lo,NVector3 hi) {
+            var q=p.orientation*Quat.FromAngles(pitch,yaw,roll);
+            if(ViewerObjectHit.TryScore(hand.pinchPt,p.position,(System.Numerics.Quaternion)q,s,lo,hi,id,out var score)
+                &&(!best.HasValue||ViewerObjectHit.Prefer(score,best.Value)))best=score;
+        }
+        void ConsiderHand(Handed handed) {
+            var hand=Input.Hand(handed);
+            if(!hand.IsTracked||!hand.IsPinched||!hand.IsJustPinched||UI.IsInteracting(handed))return;
+            if(engine!=null&&ViewerObjectHit.Eligible(sceneMode,draw,directGrab))
+                Consider(hand,activeId,pose,scale,pitch,yaw,roll,activeMinimum,activeMaximum);
+            foreach(var m in parked)if(ViewerObjectHit.Eligible(m.SceneMode,m.Visible,m.DirectGrab))
+                Consider(hand,m.Id,m.Pose,m.Scale,m.Pitch,m.Yaw,m.Roll,m.Minimum,m.Maximum);
+        }
+        ConsiderHand(Handed.Left);ConsiderHand(Handed.Right);
+        if(best is { } hit&&hit.Id!=activeId){
+            SelectSceneEntry(hit.Id);confirmRemoveId=0;
+            report($"Hand selected object #{activeId}");
+        }
+    }
     private void DisposeSession(ViewerRenderSession? session) {
         try{session?.Dispose();}catch(Exception e){report("Scene disposal: "+e.Message);}
     }

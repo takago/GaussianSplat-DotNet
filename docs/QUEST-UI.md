@@ -13,7 +13,15 @@ are retained. The ordinary Quest viewer and Linux dynamic UI stay available.
   animation continue. Expand before cancelling a load or exiting.
 - The main window lists loaded instances in stable ID order. Select by name
   (the `>` prefix marks the selected instance); Hide/Show affects only the
-  adjacent instance. Only the selected visible object accepts hand grab.
+  adjacent instance. A fresh pinch on a visible Object with Hand grab enabled
+  selects and grabs it directly, even with the main panel minimized. Scene
+  backgrounds, hidden objects and grab-disabled objects are excluded. A grab
+  stays with one object until released; two hands still manipulate that object.
+  The model list and open detail panel follow selection on the next frame.
+  Overlaps use approximate oriented rest bounds, preferring actual bounds,
+  then closest center, then lower instance ID. This is not per-splat picking.
+  Panel interactions take priority via StereoKit UI.IsInteracting. Automatic
+  selection is suspended during model loading. Manual selection remains available.
 - `+ Add / load model` opens a refreshed file picker. Choose Object/Scene,
   check the camera for scenes, then Load selected model (first instance) or
   Add to scene. The existing replacement operation is under Load options,
@@ -51,12 +59,17 @@ are retained. The ordinary Quest viewer and Linux dynamic UI stay available.
 3. Add a magic circle; confirm the train remains, the picker closes, and both
    rows are in the main panel. Select each in turn; order and visibility must
    remain stable. Grab the magic circle and change its 1 cm movement step.
-4. Open Transform -> Quality -> Monitor -> Settings -> Files; at most one
+4. With train selected, pinch an inactive magic circle directly; verify it
+   becomes selected without a panel press. Add a second object and alternate
+   pinches; test overlap, two-hand scaling, release, hidden/grab-disabled
+   objects, and pinching UI. Repeat with the panel minimized and passthrough
+   on. Scenes must not become selected by pinching.
+5. Open Transform -> Quality -> Monitor -> Settings -> Files; at most one
    secondary panel is visible. Minimize with a secondary panel open.
-5. Hide/show either model, cancel and then confirm removal, try replacement
+6. Hide/show either model, cancel and then confirm removal, try replacement
    through Load options, and test a cancelled/failed load. Check other models
    are preserved. Recenter and repeat with passthrough enabled.
-6. Save a different resolution while the magic circle is selected, then
+7. Save a different resolution while the magic circle is selected, then
    restart without SCALE. Check the initial model budget is not unintentionally
    replaced by the magic circle's reservation. Compare FPS and logs to dev5.
 

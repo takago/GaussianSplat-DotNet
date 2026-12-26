@@ -14,17 +14,14 @@ public sealed class ModelGrab
     Quaternion palmStart;
     Vector3 min=new(-.4f),max=new(.4f);
     public string Status => held switch {1=>"Left hand",2=>"Right hand",3=>"Two hands",_=>"Ready"};
+    public bool IsHeld=>held!=0;
     public void Reset()=>held=0;
     public void SetBounds(Vector3 lo,Vector3 hi) { min=lo;max=hi;Reset(); }
 
     bool Hit(Hand hand,Pose pose,Quat adjustment,float scale)
     {
-        var q=(Quaternion)(pose.orientation*adjustment);
-        var p=Vector3.Transform((Vector3)(hand.pinchPt-pose.position),Quaternion.Inverse(q))/scale;
-        // 8cm world-space tolerance; bounds are intentionally not a per-splat collider.
-        var margin=new Vector3(.08f/scale);
-        var lo=min-margin;var hi=max+margin;
-        return p.X>=lo.X&&p.X<=hi.X&&p.Y>=lo.Y&&p.Y<=hi.Y&&p.Z>=lo.Z&&p.Z<=hi.Z;
+        return ViewerObjectHit.TryScore(hand.pinchPt,pose.position,(Quaternion)(pose.orientation*adjustment),
+            scale,min,max,0,out _);
     }
 
     public void Step(ref Pose pose,ref float scale,Quat adjustment)
