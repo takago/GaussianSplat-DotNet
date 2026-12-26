@@ -9,7 +9,8 @@ internal static class QuestDynamicViewer
     private static void Report(string text)=>global::Android.Util.Log.Info("GaussianSplatViewer",text);
     public static void Run(string assets,string models,string settings,string? requested,int? budget,float? radius,float? renderScale,Func<bool> stopping) {
         if(stopping())return;
-        DynamicQuality quality=new();
+        // Quest-only defaults; a valid saved preset and explicit extras take precedence.
+        DynamicQuality quality=new(RenderScale:.70f);
         if(File.Exists(settings))try{quality=DynamicQuality.Load(settings);}catch(Exception e){Report("Settings ignored: "+e.Message);}
         quality=quality with {Budget=budget??quality.Budget,Radius=radius??quality.Radius,RenderScale=renderScale??quality.RenderScale};quality.Validate();
         string? path=null;
@@ -21,6 +22,7 @@ internal static class QuestDynamicViewer
             Renderer.EnableSky=false;Renderer.ClearColor=new Color(.12f,.14f,.17f,1);Renderer.SetClip(.05f,200);
             var shader=Shader.FromFile("gaussian.hlsl.sks")??throw new InvalidOperationException("Gaussian shader missing");
             Report("Unified Quest viewer: Auto / Fixed / Dynamic / Animated");
+            Report(FormattableString.Invariant($"Startup quality: budget={quality.Budget} radius={quality.Radius:F2} scale={quality.RenderScale:F2} model={requested??"(none)"}"));
             using var viewer=new DynamicViewer(shader,quality,settings,path,models,true,Report,unified:true);
             using var passthrough=new QuestPassthrough(Report);
             viewer.DrawHostControls=passthrough.DrawControls;

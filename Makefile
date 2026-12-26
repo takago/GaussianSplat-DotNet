@@ -11,13 +11,15 @@ clean:
 bench:
 	@d=$${DOTNET:-dotnet}; if ! command -v "$$d" >/dev/null; then d="$$HOME/.dotnet/dotnet"; fi; "$$d" run -c Release --project tests/SortBench/SortBench.csproj
 
-.PHONY: quest-apk quest-install quest-start quest-push quest-log quest-stop
+.PHONY: quest-apk quest-install quest-start quest-legacy quest-push quest-log quest-stop
 quest-apk:
 	./tools/quest.sh build
 quest-install:
 	./tools/quest.sh install
 quest-start:
 	./tools/quest.sh start
+quest-legacy:
+	./tools/quest.sh legacy-start
 quest-push:
 	./tools/quest.sh push "$(MODEL)"
 quest-log:
@@ -56,6 +58,7 @@ quest-dynamic:
 	./tools/quest.sh dynamic-start "$(notdir $(MODEL))" "$(COUNT)" "$(RADIUS)" "$(SCALE)"
 
 dynamic-test:
+	python3 tools/check-quest-default-launch.py
 	python3 tools/check-dynamic-launch.py
 	python3 tools/check-dynamic-math.py
 

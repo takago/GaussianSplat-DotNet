@@ -37,7 +37,13 @@ case "${1:-}" in
    "$ADB" install -r "$apk"
    ;;
  start)
+   # Cold launch with no extras, exactly the same mode as the Quest icon.
+   "$ADB" shell am force-stop "$pkg"
    "$ADB" shell am start -W -n "$pkg/.MainActivity"
+   ;;
+ legacy-start)
+   "$ADB" shell am force-stop "$pkg"
+   "$ADB" shell am start -W -n "$pkg/.MainActivity" --ez legacy_viewer true
    ;;
  preview-start)
    count=${2:-50000}; radius=${3:-2}; panel=${4:-false}
@@ -119,5 +125,5 @@ case "${1:-}" in
    ;;
  log) "$ADB" logcat -s GaussianSplat-XR GaussianSplatViewer StereoKit SK AndroidRuntime DEBUG ;;
  stop) "$ADB" shell am force-stop "$pkg" ;;
- *) echo 'quest.sh build|install|start|preview-start COUNT RADIUS PANEL|perf-start PROFILE [PANEL]|live-start COUNT RADIUS PANEL GRID STABLE UPDATE [SCALE DRAW FREEZE_SORT TIGHT FAST PERIOD COST PROJECT_FAST]|dynamic-start [MODEL COUNT RADIUS SCALE]|push MODEL|log|stop'; exit 2;;
+ *) echo 'quest.sh build|install|start|legacy-start|preview-start COUNT RADIUS PANEL|perf-start PROFILE [PANEL]|live-start COUNT RADIUS PANEL GRID STABLE UPDATE [SCALE DRAW FREEZE_SORT TIGHT FAST PERIOD COST PROJECT_FAST]|dynamic-start [MODEL COUNT RADIUS SCALE]|push MODEL|log|stop'; exit 2;;
 esac

@@ -1,9 +1,9 @@
 # Quest unified viewer — dev6 UI candidate
 
 Applies to the dev5 multi-model candidate. This is a UI-only change for the
-unified viewer (`make quest-dynamic`). Existing scene/session ownership, render
+unified viewer (now the default from dev8; see [startup](QUEST-STARTUP.md)). Existing scene/session ownership, render
 backends, shaders, aggregate reservations, XR lifecycle and passthrough host
-are retained. The ordinary Quest viewer and Linux dynamic UI stay available.
+are retained. The legacy Quest viewer (`make quest-legacy`) and Linux dynamic UI stay available.
 
 ## Everyday operation
 
