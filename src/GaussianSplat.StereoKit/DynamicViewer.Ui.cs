@@ -30,7 +30,7 @@ public sealed partial class DynamicViewer
     private void OpenModelPicker(bool scene){
         bool wasOpen=showModels&&selectedScene==scene;CloseDetails();confirmRemoveId=0;
         if(wasOpen)return;
-        selectedScene=scene;selectedPath=null;manualMode=null;loadOptions=false;otherLegacy=false;showModels=true;Refresh();
+        selectedScene=scene;selectedPath=null;manualMode=null;loadOptions=false;showModels=true;Refresh();
     }
     private void ToggleVisible(int id){
         if(loading!=null)return;

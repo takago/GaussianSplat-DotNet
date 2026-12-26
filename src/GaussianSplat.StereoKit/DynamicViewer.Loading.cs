@@ -15,7 +15,7 @@ public sealed partial class DynamicViewer
     private string? selectedPath;
     private CameraImporter.Candidate[] candidates=[];
     private int cameraIndex,page;
-    private bool selectedScene,restoreHome=true,loadOptions,otherLegacy;
+    private bool selectedScene,restoreHome=true,loadOptions;
     private ViewerRenderMode? manualMode;
     private string[] files=[];
 
@@ -26,7 +26,7 @@ public sealed partial class DynamicViewer
     }
     private void Refresh() {
         if(modelDirectory==null)return;
-        files=unified?ViewerModelCatalog.Discover(modelDirectory,selectedScene,otherLegacy):LocalModelFiles.Discover(modelDirectory);page=0;
+        files=unified?ViewerModelCatalog.Discover(modelDirectory,selectedScene):LocalModelFiles.Discover(modelDirectory);page=0;
     }
     private void SelectModel(string path){
         selectedPath=path;loadOptions=false;manualMode=null;
@@ -104,10 +104,9 @@ public sealed partial class DynamicViewer
         }else{
             if(unified){
                 if(selectedScene&&PlanPlacement(true).ReplaceId!=0&&UI.Button("No Scene (keep objects)")){RemoveBackground();CloseDetails();UI.WindowEnd();return;}
-                if(UI.Button(otherLegacy?"Hide other legacy files":"Show other legacy files")){otherLegacy=!otherLegacy;Refresh();}
             }
             if(UI.Button("Refresh"))Refresh();
-            if(unified&&files.Length==0)UI.Label("No files in this category");
+            if(unified&&files.Length==0)UI.Label(selectedScene?"No files in scenes/":"No files in objects/");
             for(int i=page*6;i<Math.Min(files.Length,page*6+6);i++)
                 if(UI.Button(unified?$"{i+1}. {ShortName(Path.GetFileName(files[i]),25)}":Path.GetRelativePath(modelDirectory,files[i])))SelectModel(files[i]);
             if(page>0&&UI.Button("Previous"))page--;

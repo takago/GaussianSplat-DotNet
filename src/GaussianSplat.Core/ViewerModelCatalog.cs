@@ -1,7 +1,7 @@
 namespace GaussianSplat.Core;
 
-/// <summary>Explicit folders determine placement. Existing flat files and previous
-/// online samples remain accessible without migration; their format is only a hint.</summary>
+/// <summary>The unified model picker lists only explicitly categorized files.
+/// Explicit command-line startup retains compatibility with old flat files.</summary>
 public static class ViewerModelCatalog
 {
     public static bool IsModel(string path)=>Path.GetExtension(path).ToLowerInvariant() is ".splat" or ".ply" or ".glb";
@@ -15,12 +15,11 @@ public static class ViewerModelCatalog
         if(InFolder(root,path,"objects"))return false;
         return !ViewerRenderPolicy.IsGlb(path);
     }
-    public static string[] Discover(string root,bool scene,bool otherLegacy=false) {
-        if(!Directory.Exists(root))return [];
+    public static string[] Discover(string root,bool scene) {
         var folder=Path.Combine(root,Folder(scene));
-        var explicitFiles=Directory.Exists(folder)?Directory.EnumerateFiles(folder).Where(IsModel):Enumerable.Empty<string>();
-        var legacy=LocalModelFiles.Discover(root,true).Where(p=>otherLegacy||SuggestedScene(root,p)==scene);
-        return explicitFiles.Concat(legacy).Distinct(StringComparer.Ordinal).OrderBy(p=>Path.GetFileName(p),StringComparer.OrdinalIgnoreCase).ThenBy(p=>p,StringComparer.Ordinal).ToArray();
+        if(!Directory.Exists(folder))return [];
+        return Directory.EnumerateFiles(folder).Where(IsModel)
+            .OrderBy(p=>Path.GetFileName(p),StringComparer.OrdinalIgnoreCase).ThenBy(p=>p,StringComparer.Ordinal).ToArray();
     }
     public static string ResolveStartup(string root,string name) {
         if(Path.GetFileName(name)!=name||!IsModel(name))throw new ArgumentException("Model must be a SPLAT, PLY or GLB filename.");

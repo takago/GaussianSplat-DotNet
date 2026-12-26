@@ -83,18 +83,21 @@ Check(ViewerPlacementPlan.Create(true,75000,new[]{(2,false,16400)}).ReplaceId==0
 Check(ViewerPlacementPlan.Create(true,75000,Array.Empty<(int,bool,int)>()).Remaining==75000,"empty scene");
 string catalogRoot=Path.Combine(Path.GetTempPath(),"gs-catalog-"+Guid.NewGuid().ToString("N"));
 try {
+    Directory.CreateDirectory(catalogRoot);
+    Check(ViewerModelCatalog.Discover(catalogRoot,true).Length==0&&ViewerModelCatalog.Discover(catalogRoot,false).Length==0,"missing category folders");
     Directory.CreateDirectory(Path.Combine(catalogRoot,"scenes"));Directory.CreateDirectory(Path.Combine(catalogRoot,"objects"));
-    foreach(string name in new[]{"train.splat","magic.glb","scenes/room.glb","objects/statue.ply","scenes/room.cameras.json","objects/ignore.txt"})File.WriteAllText(Path.Combine(catalogRoot,name),"");
-    string[] Names(bool scene,bool other=false)=>ViewerModelCatalog.Discover(catalogRoot,scene,other).Select(p=>Path.GetFileName(p)).ToArray();
-    Check(Names(true).SequenceEqual(new[]{"room.glb","train.splat"}),"scene folder plus legacy splat");
-    Check(Names(false).SequenceEqual(new[]{"magic.glb","statue.ply"}),"object folder plus legacy glb");
-    Check(Names(false,true).Contains("train.splat")&&!Names(false,true).Contains("room.glb"),"other legacy only, explicit folders isolated");
+    Directory.CreateDirectory(Path.Combine(catalogRoot,"online-samples","old"));
+    foreach(string name in new[]{"train.splat","magic.glb","scenes/room.glb","scenes/garden.SPLAT","objects/statue.ply","objects/magic2.GLB","scenes/room.cameras.json","objects/ignore.txt","online-samples/old/old.ply"})File.WriteAllText(Path.Combine(catalogRoot,name),"");
+    string[] Names(bool scene)=>ViewerModelCatalog.Discover(catalogRoot,scene).Select(p=>Path.GetFileName(p)).ToArray();
+    Check(Names(true).SequenceEqual(new[]{"garden.SPLAT","room.glb"}),"scene folder only, no flat or online samples");
+    Check(Names(false).SequenceEqual(new[]{"magic2.GLB","statue.ply"}),"object folder only, no flat or online samples");
+    Check(File.Exists(Path.Combine(catalogRoot,"train.splat"))&&File.Exists(Path.Combine(catalogRoot,"online-samples/old/old.ply")),"discovery never deletes old files");
     Check(ViewerModelCatalog.SuggestedScene(catalogRoot,Path.Combine(catalogRoot,"scenes/room.glb")),"explicit GLB scene");
     Check(!ViewerModelCatalog.SuggestedScene(catalogRoot,Path.Combine(catalogRoot,"objects/statue.ply")),"explicit PLY object");
     Check(ViewerModelCatalog.ResolveStartup(catalogRoot,"statue.ply")==Path.Combine(catalogRoot,"objects/statue.ply"),"startup object folder");
-    Check(ViewerModelCatalog.ResolveStartup(catalogRoot,"train.splat")==Path.Combine(catalogRoot,"train.splat"),"legacy startup");
+    Check(ViewerModelCatalog.ResolveStartup(catalogRoot,"train.splat")==Path.Combine(catalogRoot,"train.splat"),"explicit legacy startup retained");
     File.WriteAllText(Path.Combine(catalogRoot,"scenes/statue.ply"),"");
     Reject(()=>ViewerModelCatalog.ResolveStartup(catalogRoot,"statue.ply"));
     Reject(()=>ViewerModelCatalog.ResolveStartup(catalogRoot,"../train.splat"));
 } finally {if(Directory.Exists(catalogRoot))Directory.Delete(catalogRoot,true);}
-Console.WriteLine("ViewerPlacementPlan and catalog PASS: background replacement, category isolation, legacy compatibility.");
+Console.WriteLine("ViewerPlacementPlan and catalog PASS: background replacement, strict category listing, explicit startup compatibility.");
