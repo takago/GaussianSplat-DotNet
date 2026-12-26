@@ -116,3 +116,6 @@ release-check: viewer-scene-test gaussianart-test
 spz-test:
 	python3 tools/spz-fixtures.py generate test-logs/spz-fixtures
 	@d=$${DOTNET:-dotnet}; if ! command -v "$$d" >/dev/null; then d="$$HOME/.dotnet/dotnet"; fi; "$$d" run -c Release --project tests/SpzSmoke/SpzSmoke.csproj -- test-logs/spz-fixtures
+
+# Candidate release gates: independent fixtures and production load dispatch.
+release-check: spz-test

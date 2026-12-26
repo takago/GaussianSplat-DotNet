@@ -19,9 +19,11 @@ with tempfile.TemporaryDirectory() as d:
     assert run('train.splat')['model']=='train.splat'
     assert run('magic-circle.glb')['model']=='magic-circle.glb'
     assert run('ROBOT.GLB')['model']=='ROBOT.GLB'
+    assert run('room.spz')['model']=='room.spz'
+    assert run('OBJECT.SPZ')['model']=='OBJECT.SPZ'
     for args in [('a;echo.splat',),('../model.splat',),('../a.glb',),('a.gltf',),('x.ply','0'),('x.ply','300001'),('x.ply','abc'),('x.ply','','4'),('x.ply','','','0.1'),('x.ply','','','','bad')]:run(*args,ok=False)
     # Sidecars and models are pushed to the same flat model directory; no device I/O.
-    for name in ('room.ply','magic-circle.glb','train.cameras.json','room.transforms.json','room.transforms_train.json','cameras.json','transforms.json','transforms_train.json','cameras.txt','images.txt'):
+    for name in ('room.ply','room.spz','OBJECT.SPZ','magic-circle.glb','train.cameras.json','room.transforms.json','room.transforms_train.json','cameras.json','transforms.json','transforms_train.json','cameras.txt','images.txt'):
         f=pathlib.Path(d)/name;f.write_text('fixture')
         p=subprocess.run(['bash',str(root/'tools/quest.sh'),'push',str(f)],env=env,text=True,capture_output=True,timeout=5)
         assert p.returncode==0,(name,p.stderr)

@@ -10,7 +10,7 @@ ADB=${ADB:-$ANDROID_HOME/platform-tools/adb}
 if [[ ! -x "$ADB" ]]; then ADB=adb; fi
 pkg=jp.takago.gaussiansplat.viewer
 remote=/sdcard/Android/data/$pkg/files/models
-apk="$root/dist/GaussianSplat-Viewer-v0.1.8-arm64.apk"
+apk="$root/dist/GaussianSplat-Viewer-v0.1.9-dev2-arm64.apk"
 project=samples/Viewer.Android/Viewer.Android.csproj
 case "${1:-}" in
  build)
@@ -101,7 +101,7 @@ case "${1:-}" in
    # Model names passed via adb shell are deliberately restricted; arbitrary names
    # can be selected in the in-headset model list instead.
    if [[ -n "$model" ]]; then
-     [[ "$model" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]*\.(splat|ply|glb|SPLAT|PLY|GLB)$ ]] || { echo 'Use a simple SPLAT/PLY/GLB basename, or omit MODEL to select inside the viewer.' >&2; exit 2; }
+     [[ "$model" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]*\.(splat|ply|spz|glb|SPLAT|PLY|SPZ|GLB)$ ]] || { echo 'Use a simple SPLAT/PLY/SPZ/GLB basename, or omit MODEL to select inside the viewer.' >&2; exit 2; }
    fi
    [[ -z "$count" || ( "$count" =~ ^[0-9]{1,6}$ && $((10#$count)) -ge 1000 && $((10#$count)) -le 300000 ) ]] || { echo 'Budget must be 1000..300000.' >&2; exit 2; }
    case "$radius" in ''|1|1.0|1.25|1.5|1.75|2|2.0|2.25|2.5|2.75|3|3.0) ;; *) exit 2;; esac
@@ -118,7 +118,7 @@ case "${1:-}" in
    model=${2:-${MODEL:-}}
    [[ -f "$model" ]] || { echo 'Use make quest-push MODEL=/path/to/model.splat' >&2; exit 1; }
    name=${model##*/}
-   case "${name,,}" in *.splat|*.ply|*.glb|*.cameras.json|cameras.json|*.transforms.json|*.transforms_train.json|transforms.json|transforms_train.json|cameras.txt|images.txt) ;; *) echo 'Use .splat, .ply, self-contained .glb or a supported camera sidecar (JSON / COLMAP text)' >&2; exit 1;; esac
+   case "${name,,}" in *.splat|*.ply|*.spz|*.glb|*.cameras.json|cameras.json|*.transforms.json|*.transforms_train.json|transforms.json|transforms_train.json|cameras.txt|images.txt) ;; *) echo 'Use .splat, .ply, .spz, self-contained .glb or a supported camera sidecar (JSON / COLMAP text)' >&2; exit 1;; esac
    target=$remote
    case "$1" in push-scene) target="$remote/scenes";; push-object) target="$remote/objects";; esac
    "$ADB" shell mkdir -p "$target"

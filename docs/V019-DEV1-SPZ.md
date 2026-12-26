@@ -1,4 +1,6 @@
-# v0.1.9-dev1 — SPZ v4 decoder (CPU-only candidate)
+# v0.1.9-dev1 — SPZ v4 decoder (historical CPU-only candidate)
+
+See [dev2 integration](V019-DEV2-SPZ.md) for the current candidate; the scope and memory notes below describe dev1.
 
 Base: official v0.1.8 `b9cb2051c3160c97a0213070d581257a9700739c`. No release version, APK, viewer, model-format dispatch, rendering or selection-kernel changes in dev1. The dependency is pinned to `ZstdSharp.Port` 0.9.1; .NET 10 and Android build/runtime verification are pending.
 

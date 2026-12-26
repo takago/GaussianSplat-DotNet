@@ -29,7 +29,8 @@ public sealed class DynamicGaussianSource
         var m=Path.GetExtension(path).ToLowerInvariant() switch {
             ".splat"=>GaussianLoader.ReadSplat(s,MaxRecords,GaussianSampling.Uniform,token,true),
             ".ply"=>GaussianLoader.ReadPly(s,MaxRecords,GaussianSampling.Uniform,token,true),
-            _=>throw new NotSupportedException("Dynamic selection supports SPLAT and original 3DGS PLY.")};
+            ".spz"=>GaussianLoader.ReadSpz(s,MaxRecords,GaussianSampling.Uniform,token,true),
+            _=>throw new NotSupportedException("Dynamic selection supports SPLAT, original 3DGS PLY and SPZ v4.")};
         return new(m,size,flip,trim,token);
     }
     public static DynamicGaussianSource FromModel(GaussianModel model,float size=.8f,bool flip=false,float trim=0,CancellationToken token=default) {

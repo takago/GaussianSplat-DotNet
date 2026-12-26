@@ -10,7 +10,7 @@ try {
     string? sweepPath=null; double warmup=2,measure=4; int width=1280,height=800,msaa=0; float radius=3f,alphaCutoff=1f/255f; bool tightBounds=false,noDraw=false;
     float variance=-1,fitTrim=0,maxSigmaPx=0,minOpacity=0,splatScale=1; var guard=new ProjectionGuard(); bool controls=false; GaussianSampling sampling=GaussianSampling.Uniform;
     for(int i=0;i<args.Length;i++) switch(args[i]) {
-        case "--help": Console.WriteLine("Viewer [model.glb|model.gltf|model.ply|model.splat] [--clip N] [--static] [--once] [--rate X] [--inspect] [--max N] [--size meters] [--flip-y] [--xr] [--spin] [--raw-colors] [--sync-sort] [--sweep CSV] [--warmup SEC] [--measure SEC] [--width PX] [--height PX] [--radius 1..3] [--variance 0..4] [--max-sigma-px PX | --max-sigma-fraction F] [--oversize reject|clamp] [--center-margin 0|1..4] [--near-sigma 0..3] [--min-opacity 0..1] [--splat-scale X] [--fit-trim 0..0.24] [--sampling uniform|opacity|prefix|importance] [--controls] [--alpha-cutoff X] [--tight-bounds] [--no-draw (sweep only)] [--msaa 1|2|4|8 (XR only)] [--cameras FILE --camera-index N --capture FILE.ppm [--cpu-cull] | --scene-view --cameras FILE --camera-index N]"); return 0;
+        case "--help": Console.WriteLine("Viewer [model.glb|model.gltf|model.ply|model.splat|model.spz] [--clip N] [--static] [--once] [--rate X] [--inspect] [--max N] [--size meters] [--flip-y] [--xr] [--spin] [--raw-colors] [--sync-sort] [--sweep CSV] [--warmup SEC] [--measure SEC] [--width PX] [--height PX] [--radius 1..3] [--variance 0..4] [--max-sigma-px PX | --max-sigma-fraction F] [--oversize reject|clamp] [--center-margin 0|1..4] [--near-sigma 0..3] [--min-opacity 0..1] [--splat-scale X] [--fit-trim 0..0.24] [--sampling uniform|opacity|prefix|importance] [--controls] [--alpha-cutoff X] [--tight-bounds] [--no-draw (sweep only)] [--msaa 1|2|4|8 (XR only)] [--cameras FILE --camera-index N --capture FILE.ppm [--cpu-cull] | --scene-view --cameras FILE --camera-index N]"); return 0;
         case "--scene-view":sceneView=true;break;
         case "--cameras":camerasPath=args[++i];break;
         case "--camera-index":cameraIndex=int.Parse(args[++i],CultureInfo.InvariantCulture);break;
@@ -50,13 +50,13 @@ try {
     if(msaa!=0&&!xr)throw new ArgumentException("StereoKit 0.3.11 desktop target is hard-coded to 8x MSAA; --msaa is XR only.");
     if(noDraw&&sweepPath==null)throw new ArgumentException("--no-draw requires --sweep.");
     if(!float.IsFinite(radius)||radius<1||radius>3||!float.IsFinite(alphaCutoff)||alphaCutoff<=0||alphaCutoff>.25f)throw new ArgumentException("Radius must be 1..3; alpha cutoff must be >0 and <=0.25.");
-    bool external=path!=null&&(Path.GetExtension(path).ToLowerInvariant() is ".splat" or ".ply");
+    bool external=path!=null&&(Path.GetExtension(path).ToLowerInvariant() is ".splat" or ".ply" or ".spz");
     ReferenceCamera? reference=null;
     if(sceneView||camerasPath!=null||capturePath!=null||cpuCull||cameraIndex!=0) {
         if(sceneView) {
             if(camerasPath==null||capturePath!=null||!external||xr||sweepPath!=null||cpuCull||spin||flip||fitTrim!=0||inspect)
-                throw new ArgumentException("Scene preview requires PLY/SPLAT and --cameras FILE; no capture, XR, sweep, CPU culling, spin, flip, trim or inspect.");
-        } else if(camerasPath==null||capturePath==null||!external||xr||sweepPath!=null||controls||spin||flip||fitTrim!=0||inspect||!Path.GetExtension(capturePath).Equals(".ppm",StringComparison.OrdinalIgnoreCase))throw new ArgumentException("Reference capture requires PLY/SPLAT, --cameras FILE --capture FILE.ppm; no XR, sweep, controls, spin, flip, trim or inspect.");
+                throw new ArgumentException("Scene preview requires PLY/SPLAT/SPZ and --cameras FILE; no capture, XR, sweep, CPU culling, spin, flip, trim or inspect.");
+        } else if(camerasPath==null||capturePath==null||!external||xr||sweepPath!=null||controls||spin||flip||fitTrim!=0||inspect||!Path.GetExtension(capturePath).Equals(".ppm",StringComparison.OrdinalIgnoreCase))throw new ArgumentException("Reference capture requires PLY/SPLAT/SPZ, --cameras FILE --capture FILE.ppm; no XR, sweep, controls, spin, flip, trim or inspect.");
         var cameras=ReferenceCamera.Load(camerasPath);if((uint)cameraIndex>=(uint)cameras.Length)throw new ArgumentOutOfRangeException(nameof(cameraIndex));reference=cameras[cameraIndex];
         if(reference.Width>7680||reference.Height>4320)throw new ArgumentException("Reference output exceeds 7680x4320.");
         width=reference.Width;height=reference.Height;still=true;if(!sceneView)sync=true;
@@ -64,7 +64,7 @@ try {
     // Preserve test3's synthetic sweep settings; use classic 0.3 pixel^2 filter for desktop external-model viewing.
     if(variance==-1)variance=external && !xr && sweepPath==null && reference==null ? .3f : 0f;
     if(!float.IsFinite(variance)||variance<0||variance>4||!float.IsFinite(fitTrim)||fitTrim<0||fitTrim>=.25f||!float.IsFinite(maxSigmaPx)||maxSigmaPx<0||!float.IsFinite(minOpacity)||minOpacity<0||minOpacity>1||!float.IsFinite(splatScale)||splatScale<=0||splatScale>4)throw new ArgumentException("Invalid projection or fit settings.");
-    if((sampling!=GaussianSampling.Uniform||fitTrim!=0)&&!external)throw new ArgumentException("--sampling and --fit-trim apply only to PLY/SPLAT.");
+    if((sampling!=GaussianSampling.Uniform||fitTrim!=0)&&!external)throw new ArgumentException("--sampling and --fit-trim apply only to PLY/SPLAT/SPZ.");
     _=guard.ResolveSigma(maxSigmaPx,width,height);
     if(xr&&(variance!=0||maxSigmaPx!=0||guard!=default||controls))throw new ArgumentException("Pixel-space projection options and controls are desktop-only in test4.");
     if(controls&&sweepPath!=null)throw new ArgumentException("Interactive controls cannot be used in sweeps.");

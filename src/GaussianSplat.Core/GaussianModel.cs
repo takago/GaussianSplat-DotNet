@@ -33,7 +33,8 @@ public sealed class GaussianModel
         return Path.GetExtension(path).ToLowerInvariant() switch {
             ".ply" => GaussianLoader.ReadPly(stream, maxSplats,sampling),
             ".splat" => GaussianLoader.ReadSplat(stream, maxSplats,sampling),
-            _ => throw new NotSupportedException("Supported: original 3DGS .ply, 32-byte .splat, .glb, .gltf.") };
+            ".spz" => GaussianLoader.ReadSpz(stream, maxSplats,sampling),
+            _ => throw new NotSupportedException("Supported: original 3DGS .ply, 32-byte .splat, .spz (v4), .glb, .gltf.") };
     }
     // Uniform model-space normalization; preserve Gaussian shape and orientation.
     public GaussianModel Fit(float size, bool flipY = false,float trim=0)

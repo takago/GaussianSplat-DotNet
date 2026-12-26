@@ -12,7 +12,7 @@ public static class ViewerRenderPolicy
     /// A manual override is a one-load option, not a global preset.</summary>
     public static ViewerRenderMode ForPlacement(string path,bool scene,ViewerRenderMode? manual=null) {
         if(IsGlb(path))return ViewerRenderMode.Auto;
-        if(Path.GetExtension(path).ToLowerInvariant() is not (".ply" or ".splat"))throw new NotSupportedException("Expected PLY, SPLAT or GLB.");
+        if(Path.GetExtension(path).ToLowerInvariant() is not (".ply" or ".splat" or ".spz"))throw new NotSupportedException("Expected PLY, SPLAT, SPZ or GLB.");
         if(manual.HasValue&&manual.Value is not (ViewerRenderMode.Auto or ViewerRenderMode.Fixed or ViewerRenderMode.Dynamic))
             throw new ArgumentException("Invalid manual rendering mode.",nameof(manual));
         return manual??(scene?ViewerRenderMode.Dynamic:ViewerRenderMode.Fixed);
@@ -23,12 +23,12 @@ public static class ViewerRenderPolicy
             if(requested!=ViewerRenderMode.Auto)throw new NotSupportedException("GLB uses automatic static/animated selection.");
             return animated?ViewerRenderMode.Animated:ViewerRenderMode.Fixed;
         }
-        if(Path.GetExtension(path).ToLowerInvariant() is not (".ply" or ".splat"))throw new NotSupportedException("Expected PLY, SPLAT or GLB.");
+        if(Path.GetExtension(path).ToLowerInvariant() is not (".ply" or ".splat" or ".spz"))throw new NotSupportedException("Expected PLY, SPLAT, SPZ or GLB.");
         return requested switch {
             ViewerRenderMode.Auto=>count>budget?ViewerRenderMode.Dynamic:ViewerRenderMode.Fixed,
             ViewerRenderMode.Fixed=>ViewerRenderMode.Fixed,
             ViewerRenderMode.Dynamic=>ViewerRenderMode.Dynamic,
-            _=>throw new NotSupportedException("PLY/SPLAT cannot use node animation.")
+            _=>throw new NotSupportedException("PLY/SPLAT/SPZ cannot use node animation.")
         };
     }
     public static int[] FixedIds(int count,int budget) {

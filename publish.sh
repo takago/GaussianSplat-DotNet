@@ -20,6 +20,8 @@ HELP
 }
 mode=${1:-help}; case "$mode" in help|-h|--help) usage; exit 0;; esac
 shift
+# The historical v0.1.8 publisher must not publish a development candidate.
+if [[ $mode != --check-origin ]]; then fail "v0.1.9-dev2 is a test candidate; release script will be updated after device verification."; fi
 with_apk=false; device_verified=false
 case "$mode" in
   prepare|--check-origin) [[ $# == 0 ]] || fail 'Unexpected arguments';;

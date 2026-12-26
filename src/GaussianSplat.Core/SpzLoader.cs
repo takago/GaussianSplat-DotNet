@@ -61,7 +61,20 @@ public static class SpzLoader
         byte[] rotation = Expand(stream, entries[4], decoder, cancellationToken);
         float factor = MathF.ScaleB(1f, -info.FractionalBits);
         bool rdf = coordinates == SpzCoordinates.Rdf;
-        var result = new GaussianSelection(limit, sampling, count > limit);
+        // Full source reads do not need a selection list followed by a second full-size copy.
+        Gaussian[]? full = null;
+        int written = 0;
+        if (limit == count)
+        {
+            int eligible = 0;
+            for (int i = 0; i < count; ++i)
+            {
+                if ((i & 4095) == 0) cancellationToken.ThrowIfCancellationRequested();
+                if (alpha[i] != 0) ++eligible;
+            }
+            full = new Gaussian[eligible];
+        }
+        var result = full == null ? new GaussianSelection(limit, sampling, true) : null;
         for (int i = 0; i < count; ++i)
         {
             if ((i & 4095) == 0) cancellationToken.ThrowIfCancellationRequested();
@@ -84,11 +97,13 @@ public static class SpzLoader
             var sigma = new Vector3(DecodeScale(scale[c]), DecodeScale(scale[c + 1]), DecodeScale(scale[c + 2]));
             var rgba = new Vector4(DecodeColor(color[c]), DecodeColor(color[c + 1]),
                 DecodeColor(color[c + 2]), alpha[i] / 255f);
-            result.Add(i, Gaussian.Create(center, sigma, q, rgba));
+            var g = Gaussian.Create(center, sigma, q, rgba);
+            if (full != null) full[written++] = g;
+            else result!.Add(i, g);
         }
         cancellationToken.ThrowIfCancellationRequested();
         stream.Position = stream.Length;
-        return new GaussianModel(result.Finish(), count);
+        return new GaussianModel(full ?? result!.Finish(), count);
     }
 
     private static void RequireStream(Stream stream)
@@ -103,7 +118,7 @@ public static class SpzLoader
         if (length < 32 || length > MaxFileBytes) throw new InvalidDataException("Invalid SPZ file size.");
         Span<byte> h = stackalloc byte[32];
         s.ReadExactly(h);
-        if (h[0] == 0x1f && h[1] == 0x8b) throw new NotSupportedException("Legacy gzip SPZ (v1-v3) is not supported in dev1.");
+        if (h[0] == 0x1f && h[1] == 0x8b) throw new NotSupportedException("Legacy gzip SPZ (v1-v3) is not supported in this candidate.");
         if (BinaryPrimitives.ReadUInt32LittleEndian(h) != Magic) throw new InvalidDataException("Not an NGSP file.");
         uint version = BinaryPrimitives.ReadUInt32LittleEndian(h[4..]);
         if (version != 4) throw new NotSupportedException($"SPZ version {version} is not supported.");
@@ -112,7 +127,7 @@ public static class SpzLoader
         int degree = h[12], fractional = h[13], flags = h[14], streams = h[15];
         uint toc = BinaryPrimitives.ReadUInt32LittleEndian(h[16..]);
         if (degree > 4 || fractional > 30) throw new InvalidDataException("Invalid SPZ SH degree or fractional bits.");
-        if ((flags & ~1) != 0 || toc != 32) throw new NotSupportedException("SPZ extensions or unknown flags are not supported in dev1.");
+        if ((flags & ~1) != 0 || toc != 32) throw new NotSupportedException("SPZ extensions or unknown flags are not supported in this candidate.");
         for (int i = 20; i < 32; ++i) if (h[i] != 0) throw new NotSupportedException("Unknown SPZ header fields.");
         int expectedStreams = degree == 0 ? 5 : 6;
         if (streams != expectedStreams) throw new InvalidDataException("SPZ stream count mismatch.");

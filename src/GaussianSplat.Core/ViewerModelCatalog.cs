@@ -4,7 +4,7 @@ namespace GaussianSplat.Core;
 /// Explicit command-line startup retains compatibility with old flat files.</summary>
 public static class ViewerModelCatalog
 {
-    public static bool IsModel(string path)=>Path.GetExtension(path).ToLowerInvariant() is ".splat" or ".ply" or ".glb";
+    public static bool IsModel(string path)=>Path.GetExtension(path).ToLowerInvariant() is ".splat" or ".ply" or ".spz" or ".glb";
     private static string Folder(bool scene)=>scene?"scenes":"objects";
     private static bool InFolder(string root,string path,string folder) {
         var relative=Path.GetRelativePath(root,path);
@@ -22,7 +22,7 @@ public static class ViewerModelCatalog
             .OrderBy(p=>Path.GetFileName(p),StringComparer.OrdinalIgnoreCase).ThenBy(p=>p,StringComparer.Ordinal).ToArray();
     }
     public static string ResolveStartup(string root,string name) {
-        if(Path.GetFileName(name)!=name||!IsModel(name))throw new ArgumentException("Model must be a SPLAT, PLY or GLB filename.");
+        if(Path.GetFileName(name)!=name||!IsModel(name))throw new ArgumentException("Model must be a SPLAT, PLY, SPZ or GLB filename.");
         string flat=Path.Combine(root,name);if(File.Exists(flat))return flat;
         string scene=Path.Combine(root,"scenes",name),obj=Path.Combine(root,"objects",name);
         if(File.Exists(scene)&&File.Exists(obj))throw new ArgumentException("Model name is in both folders; select it in the viewer.");

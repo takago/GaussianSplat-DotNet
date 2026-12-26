@@ -31,11 +31,11 @@ if (info.displayWidth > 0 && info.displayHeight > 0) {
 
 New viewer presets use `DynamicQuality.ViewerDefaults(budget: 50000, renderScale: .75f)`. Existing `new DynamicQuality()` and old JSON remain compatible (Legacy, Standard, prefetch OFF unless explicitly set). Hosts may opt into Jacobian / Fixed independently, and should use `SetPrefetchAllowed(false)` for moving objects as appropriate. The bundled viewer limits prefetch to Scene placement. See [selection design](V017-SELECTION.md).
 
-For fixed rendering use `GaussianModel.Load(...).Fit(...)` and `GaussianRenderer` instead. Dynamic rendering accepts SPLAT and original 3DGS PLY; GLB support is the existing ordinary renderer path.
+For fixed rendering use `GaussianModel.Load(...).Fit(...)` and `GaussianRenderer` instead. Dynamic rendering accepts SPLAT, original 3DGS PLY and extension-free SPZ v4 (RDF output, SH0); GLB support is the existing ordinary renderer path.
 
 ## Scene placement with capture cameras / Sceneの初期配置
 
-A standard SPLAT/PLY does not include its capture-camera metadata. Supply the matching sidecar from the same world frame (see [camera formats](CAMERA_FORMATS.md) and [Train/Room](SAMPLE_MODELS.md)). For a host that wants to start at the first capture camera, load its metadata before creating the engine:
+A standard SPLAT/PLY/extension-free SPZ does not include its capture-camera metadata. Supply the matching sidecar from the same world frame (see [camera formats](CAMERA_FORMATS.md) and [Train/Room](SAMPLE_MODELS.md)). For a host that wants to start at the first capture camera, load its metadata before creating the engine:
 
 ```csharp
 var source = DynamicGaussianSource.Load("room.ply");

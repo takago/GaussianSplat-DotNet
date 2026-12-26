@@ -1,4 +1,4 @@
-# Quest Viewer v0.1.8
+# Quest Viewer v0.1.9-dev2 (candidate)
 
 ## Installation / 導入
 
@@ -13,7 +13,7 @@ make quest-push-object MODEL=/path/to/object.glb
 make quest-start
 ```
 
-APK: `dist/GaussianSplat-Viewer-v0.1.8-arm64.apk`. The app icon starts the unified viewer, too.
+APK: `dist/GaussianSplat-Viewer-v0.1.9-dev2-arm64.apk`. The app icon starts the unified viewer, too.
 
 ## Main panel / メインパネル
 
@@ -24,7 +24,7 @@ APK: `dist/GaussianSplat-Viewer-v0.1.8-arm64.apk`. The app icon starts the unifi
 - Transform: 選択モデルの位置・姿勢・拡縮・Home設定．Quality: アプリ全体の品質プリセット．Monitor: 性能情報．
 - Minimize panel: 詳細パネルを閉じ，パススルーと展開操作だけを残します．
 
-Scene/objects folders are distinct: `models/scenes/` and `models/objects/`. PLY/SPLAT/GLB are supported in either; camera sidecars stay next to their matching scene. Flat files are intentionally absent from normal menus. `make quest-push` is reserved for explicit legacy/benchmark paths. No automatic deletion or migration. Use [sample downloads](docs/SAMPLE_MODELS.md).
+Scene/objects folders are distinct: `models/scenes/` and `models/objects/`. PLY/SPLAT/extension-free SPZ v4/GLB are supported in either; camera sidecars stay next to their matching scene. Flat files are intentionally absent from normal menus. `make quest-push` is reserved for explicit legacy/benchmark paths. No automatic deletion or migration. Use [sample downloads](docs/SAMPLE_MODELS.md).
 
 ## Settings and limits
 
@@ -53,3 +53,15 @@ make quest-stop
 ```
 
 Explicit launches stop the previous process; unsaved placement is lost. Legacy performance tests (`make quest-live`) use the flat model directory and old benchmark route. See [startup details](docs/QUEST-STARTUP.md), [Scene/Object policy](docs/QUEST-SCENE-OBJECT.md), [passthrough](docs/QUEST-PASSTHROUGH.md), [camera formats](docs/CAMERA_FORMATS.md). Older dev-stage documents are historical; this page describes the current UI.
+
+## SPZ candidate check
+
+```sh
+make spz-test
+make quest-push-object MODEL=test-logs/spz-fixtures/demo.spz
+make quest-push-scene MODEL=/path/to/room.spz
+make quest-push-scene MODEL=/path/to/room.cameras.json
+make quest-start
+```
+
+`Add Object` / `Select Scene` で選択します．SPZはRDFへデコードされるため，カメラ情報も同一世界座標である必要があります．旧形式と拡張付きSPZは対象外です．[試験手順](docs/V019-DEV2-SPZ.md)．

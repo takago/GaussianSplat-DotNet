@@ -75,7 +75,7 @@ Check(ViewerObjectHit.Eligible(false,true,true)&&!ViewerObjectHit.Eligible(true,
 Console.WriteLine("ViewerObjectHit PASS: oriented bounds, world tolerance, overlap ranking and eligibility.");
 
 // The actual CPU-only policy used by the unified Quest picker.
-foreach(string path in new[]{"train.splat","room.PLY"}) {
+foreach(string path in new[]{"train.splat","room.PLY","room.SPZ"}) {
     foreach(int count in new[]{1000,50000,1000000}) {
         Check(ViewerRenderPolicy.Resolve(path,ViewerRenderPolicy.ForPlacement(path,true),count,50000)==ViewerRenderMode.Dynamic,"Scene stays Dynamic regardless of count");
         Check(ViewerRenderPolicy.Resolve(path,ViewerRenderPolicy.ForPlacement(path,false),count,50000)==ViewerRenderMode.Fixed,"Object stays Fixed regardless of count");
@@ -110,14 +110,15 @@ try {
     Check(ViewerModelCatalog.Discover(catalogRoot,true).Length==0&&ViewerModelCatalog.Discover(catalogRoot,false).Length==0,"missing category folders");
     Directory.CreateDirectory(Path.Combine(catalogRoot,"scenes"));Directory.CreateDirectory(Path.Combine(catalogRoot,"objects"));
     Directory.CreateDirectory(Path.Combine(catalogRoot,"online-samples","old"));
-    foreach(string name in new[]{"train.splat","magic.glb","scenes/room.glb","scenes/garden.SPLAT","objects/statue.ply","objects/magic2.GLB","scenes/room.cameras.json","objects/ignore.txt","online-samples/old/old.ply"})File.WriteAllText(Path.Combine(catalogRoot,name),"");
+    foreach(string name in new[]{"train.splat","magic.glb","scenes/room.glb","scenes/garden.SPLAT","objects/statue.ply","objects/magic2.GLB","scenes/room.cameras.json","objects/ignore.txt","scenes/room.spz","objects/plush.SPZ","objects/partial.spz.part","online-samples/old/old.ply"})File.WriteAllText(Path.Combine(catalogRoot,name),"");
     string[] Names(bool scene)=>ViewerModelCatalog.Discover(catalogRoot,scene).Select(p=>Path.GetFileName(p)).ToArray();
-    Check(Names(true).SequenceEqual(new[]{"garden.SPLAT","room.glb"}),"scene folder only, no flat or online samples");
-    Check(Names(false).SequenceEqual(new[]{"magic2.GLB","statue.ply"}),"object folder only, no flat or online samples");
+    Check(Names(true).SequenceEqual(new[]{"garden.SPLAT","room.glb","room.spz"}),"scene folder only, no flat or online samples");
+    Check(Names(false).SequenceEqual(new[]{"magic2.GLB","plush.SPZ","statue.ply"}),"object folder only, no flat or online samples");
     Check(File.Exists(Path.Combine(catalogRoot,"train.splat"))&&File.Exists(Path.Combine(catalogRoot,"online-samples/old/old.ply")),"discovery never deletes old files");
     Check(ViewerModelCatalog.SuggestedScene(catalogRoot,Path.Combine(catalogRoot,"scenes/room.glb")),"explicit GLB scene");
     Check(!ViewerModelCatalog.SuggestedScene(catalogRoot,Path.Combine(catalogRoot,"objects/statue.ply")),"explicit PLY object");
     Check(ViewerModelCatalog.ResolveStartup(catalogRoot,"statue.ply")==Path.Combine(catalogRoot,"objects/statue.ply"),"startup object folder");
+    Check(ViewerModelCatalog.ResolveStartup(catalogRoot,"plush.SPZ")==Path.Combine(catalogRoot,"objects/plush.SPZ"),"startup SPZ object folder");
     Check(ViewerModelCatalog.ResolveStartup(catalogRoot,"train.splat")==Path.Combine(catalogRoot,"train.splat"),"explicit legacy startup retained");
     File.WriteAllText(Path.Combine(catalogRoot,"scenes/statue.ply"),"");
     Reject(()=>ViewerModelCatalog.ResolveStartup(catalogRoot,"statue.ply"));

@@ -1,9 +1,9 @@
 # GaussianSplat-DotNet
 
-**v0.1.8 — interactive Gaussian splatting for Linux and Meta Quest.**
+**v0.1.9-dev2 (development candidate) — interactive Gaussian splatting for Linux and Meta Quest.**
 Pure C# model processing and CPU sorting, HLSL rendering, StereoKit 0.3.11. No dependency on Unity, MotionAI or VoiceEngine. [日本語](README.ja.md)
 
-- PLY/SPLAT: fixed or view-dependent Screen Area selection; self-contained Gaussian GLB: static geometry and node TRS animation.
+- PLY/SPLAT/SPZ v4 (extension-free): fixed or view-dependent Screen Area selection; self-contained Gaussian GLB: static geometry and node TRS animation.
 - Predictive Screen Area selection for dynamic scenes: Directional prefetch, shared Jacobian projection and fixed-capacity top-K heap; Fast/Legacy, Dual camera and OFF remain available to developers through settings and the library API.
 - Quest: one background Scene and independently movable Objects (up to four instances total), direct hand grabbing, capture-camera navigation, optional OpenXR passthrough.
 - GaussianArt: procedural animated magic circles, exported as standard-subset Gaussian GLB. No LLM or SVG parser yet.
@@ -45,7 +45,7 @@ make quest-push-object MODEL=samples/GaussianArt/output/magic-circle-namuamidabu
 
 Use `No Scene` for passthrough-only backgrounds. Scene replacement retains Objects. Open **Quality** for three global presets: Fast (30k / 60%), Balanced (50k / 70%, recommended), High (75k / 100%, may be slow on Quest 2). Selecting a preset saves it for the next launch; restart to apply both budget and resolution together. Current models and their allocations stay unchanged until restart. Existing settings and explicit launch overrides remain valid; nonmatching values appear as Custom. All three presets use radius 2, interval 0.20 s, Directional prefetch, Jacobian and Fixed Heap. The optional capacity controls are collapsed by default. Four instances maximum; capacity and device memory can limit loading. See [Quest operation](QUEST.md) and [sample models](docs/SAMPLE_MODELS.md).
 
-APK: `dist/GaussianSplat-Viewer-v0.1.8-arm64.apk`; app ID `jp.takago.gaussiansplat.viewer`.
+APK: `dist/GaussianSplat-Viewer-v0.1.9-dev2-arm64.apk`; app ID `jp.takago.gaussiansplat.viewer`.
 
 ## GaussianArt
 
@@ -71,12 +71,23 @@ Use project references to `src/GaussianSplat.Core` and `src/GaussianSplat.Stereo
 
 ## Limits and evidence
 
-GLB supports an uncompressed Gaussian subset (SH0, node TRS); no dynamic Gaussian selection for GLB. Separate transparent render sessions are not globally depth-sorted. Passthrough does not provide real-world occlusion. Scene replacement can temporarily need both old/new resources; no full scene persistence. Direct grab uses approximate bounds. Dynamic selection still scans the source (2,097,152 input records limit, up to 300,000 reservation ceiling). Directional prefetch anticipates rotation, not translation or pure roll; predictions may miss. CPU selection is not GPU projection or measured display latency. Full covariance precomputation, new SIMD projection and spatial indexing are deferred. SPZ and other compressed formats are not included. Linux does not gain the unified Quest UI. Quest 2 dev8 logs confirm Jacobian/Fixed operation; measurements are observational, not a controlled comparison against v0.1.6. See [selection design and results](docs/V017-SELECTION.md).
+GLB supports an uncompressed Gaussian subset (SH0, node TRS); no dynamic Gaussian selection for GLB. Separate transparent render sessions are not globally depth-sorted. Passthrough does not provide real-world occlusion. Scene replacement can temporarily need both old/new resources; no full scene persistence. Direct grab uses approximate bounds. Dynamic selection still scans the source (2,097,152 input records limit, up to 300,000 reservation ceiling). Directional prefetch anticipates rotation, not translation or pure roll; predictions may miss. CPU selection is not GPU projection or measured display latency. Full covariance precomputation, new SIMD projection and spatial indexing are deferred. Only extension-free SPZ v4 is supported among compressed formats; high SH is validated but rendered as SH0. Linux does not gain the unified Quest UI. Quest 2 dev8 logs confirm Jacobian/Fixed operation; measurements are observational, not a controlled comparison against v0.1.6. See [selection design and results](docs/V017-SELECTION.md).
 
 External scans are not bundled or downloaded by the viewer. Check their licenses before use or redistribution. See [release notes](RELEASE_NOTES.md), [release checklist](docs/V018-RELEASE-CHECK.md), [camera formats](docs/CAMERA_FORMATS.md), [third-party notices](docs/THIRD-PARTY-NOTICES.md).
 
 MIT license. [StereoKit](https://github.com/StereoKit/StereoKit) · [KHR_gaussian_splatting](https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Khronos/KHR_gaussian_splatting).
 
-### Development candidate: SPZ v4 (dev1)
+### SPZ v4 development candidate
 
-A CPU-only SPZ decoder candidate is available through `GaussianLoader.ReadSpz(Stream, ...)`. It is not yet integrated into file-path loading or the Viewer. Extension-free v4 only, SH0 rendering attributes. Run `make spz-test`; see [dev1 design, limits and official-reference tests](docs/V019-DEV1-SPZ.md). Build/runtime verification is pending.
+```sh
+make spz-test                       # .NET 10, Python 3, zstd CLI
+make build
+./run.sh test-logs/spz-fixtures/demo.spz --max 50000
+./run.sh test-logs/spz-fixtures/demo.spz --dynamic --max 50000
+make quest-apk
+make quest-install
+make quest-push-object MODEL=test-logs/spz-fixtures/demo.spz
+make quest-start
+```
+
+`GaussianModel.Load`, `DynamicGaussianSource.Load`, the shared Viewer and categorized Quest uploads accept `.spz`. Default decode coordinates are RDF; the sidecar must match the decoded world. Older gzip SPZ and extensions are explicitly rejected. See [dev2 verification and benchmark guide](docs/V019-DEV2-SPZ.md) and [dev1 decoder design](docs/V019-DEV1-SPZ.md). Candidate, not a release: C# integration, official parity and hardware verification remain required. The server and TLS options are separate later work.

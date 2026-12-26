@@ -51,3 +51,7 @@ Scene uses the captured camera position and estimated mean camera up; only the h
 カメラ座標系の変換と，モデルの世界座標への登録は別問題です．正規化や回転，原点・スケールが異なる別の復元結果を自動的に合わせることはできません．平均カメラ上方向は地面の法線の推定に過ぎません．必要に応じてPitch/Roll・Scene scaleを調整してSave Homeで保存します．
 
 References: [INRIA 3DGS](https://github.com/graphdeco-inria/gaussian-splatting), [Nerfstudio data conventions](https://docs.nerf.studio/quickstart/data_conventions.html), [COLMAP format](https://colmap.github.io/format.html). See [Train/Room walkthrough](SAMPLE_MODELS.md) and [library guide](LIBRARY.md).
+
+## SPZ v4 candidate / SPZの座標系
+
+Extension-free SPZ is encoded in RUB; the path-based decoder emits RDF (x,-y,-z), transforming orientations consistently. A PLY-to-SPZ conversion performed with the official encoder and `from_coord=RDF` can reuse its original matching RDF-world camera sidecar. For any other source world convention, convert camera world positions and world axes together with model data. CameraImporter continues to handle camera-local axes independently; it must not guess or apply a second SPZ world conversion. A same-name sidecar alone is not proof of alignment. No extensions or high-SH rendering are supported by this candidate.

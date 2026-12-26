@@ -13,7 +13,7 @@ with tempfile.TemporaryDirectory() as tmp:
     adb.write_text('#!/bin/sh\nprintf "%s\\n" "$*"\n')
     adb.chmod(0o755)
     env = dict(os.environ, ADB=str(adb))
-    for command, category, name in [('push', '', 'train.splat'), ('push-scene', '/scenes', 'train.splat'), ('push-scene', '/scenes', 'train.cameras.json'), ('push-object', '/objects', 'magic.glb'), ('push-object', '/objects', 'statue.ply')]:
+    for command, category, name in [('push', '', 'train.splat'), ('push-scene', '/scenes', 'train.splat'), ('push-scene', '/scenes', 'train.cameras.json'), ('push-object', '/objects', 'magic.glb'), ('push-object', '/objects', 'statue.ply'), ('push-scene', '/scenes', 'room.spz'), ('push-object', '/objects', 'statue.SPZ')]:
         path = folder / name
         path.touch()
         p = subprocess.run(['bash', str(root/'tools/quest.sh'), command, str(path)], env=env, capture_output=True, text=True, timeout=5)

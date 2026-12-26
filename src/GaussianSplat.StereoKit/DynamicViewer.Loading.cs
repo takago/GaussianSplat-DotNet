@@ -7,7 +7,7 @@ public sealed partial class DynamicViewer
 {
     private sealed record LoadRequest(string Path,ViewerRenderMode Mode,bool Add,int ReplaceId,bool Scene,bool RestoreHome,
         DynamicQuality Quality,string? CameraPath,string Cache);
-    private sealed record LoadResult(ViewerModelData Model,ReferenceCamera[] Cameras,string CameraStatus);
+    private sealed record LoadResult(ViewerModelData Model,ReferenceCamera[] Cameras,string CameraStatus,double CpuLoadMs,long FileBytes);
     private LoadRequest? loadRequest;
     private Task<LoadResult>? loading;
     private CancellationTokenSource? loadCancel;
@@ -50,20 +50,24 @@ public sealed partial class DynamicViewer
         loading=Task.Run(()=>PrepareLoad(request,token));
     }
     private LoadResult PrepareLoad(LoadRequest request,CancellationToken token) {
+        long bytes=new FileInfo(request.Path).Length;
+        var watch=System.Diagnostics.Stopwatch.StartNew();
         var model=ViewerModelData.Load(request.Path,request.Mode,request.Quality.Budget,size,flip,trim,token);
+        watch.Stop();
         token.ThrowIfCancellationRequested();
         ReferenceCamera[] refs=[];string message="No camera selected";
         if(request.CameraPath!=null&&!model.Normalization.FlipY){
             try{refs=CameraImporter.Load(request.CameraPath,request.Cache);message=$"{refs.Length} cameras: {Path.GetFileName(request.CameraPath)}";}
             catch(Exception e){message="Camera ignored: "+e.Message;}
         }else if(request.CameraPath!=null)message="Camera ignored: mirrored model";
-        token.ThrowIfCancellationRequested();return new LoadResult(model,refs,message);
+        token.ThrowIfCancellationRequested();return new LoadResult(model,refs,message,watch.Elapsed.TotalMilliseconds,bytes);
     }
     private void FinishLoad() {
         if(loading?.IsCompleted!=true)return;
         var request=loadRequest!;bool adding=request.Add;
         try {
             var result=loading.GetAwaiter().GetResult();loadCancel?.Token.ThrowIfCancellationRequested();var model=result.Model;
+            report(FormattableString.Invariant($"ModelLoad format={Path.GetExtension(request.Path)} file_bytes={result.FileBytes} source={model.SourceCount} retained={model.Count} cpu_load_ms={result.CpuLoadMs:F2} managed_heap_bytes={GC.GetTotalMemory(false)}"));
             var refs=result.Cameras;bool useRef=request.Scene&&refs.Length>0;
             var nextQuality=request.Quality;
             if(unified&&ViewerRenderPolicy.IsGlb(request.Path)&&model.SourceCount>model.Count)

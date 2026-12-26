@@ -101,15 +101,60 @@ def make(out):
     # Non-single-segment header with enormous requested window (not decompressed).
     data = bytearray(valid); data[116] = 0; data[117] = 0xff
     (out/'bad-window.spz').write_bytes(data)
+    # Asymmetric colorful torus suitable for an actual Viewer smoke test.
+    # RUB input coordinates, identity rotations, 2,880 points.
+    pts, aa, cc, ss, rr = bytearray(), bytearray(), bytearray(), bytearray(), bytearray()
+    for i in range(240):
+        u = 2*math.pi*i/240
+        for j in range(12):
+            v = 2*math.pi*j/12
+            radius = .32 + .045*math.cos(v)
+            p = (radius*math.cos(u), radius*math.sin(u), .045*math.sin(v)+.08*math.cos(u))
+            pts.extend(b''.join(round(x*4096).to_bytes(3,'little',signed=True) for x in p))
+            aa.append(220)
+            cc.extend([round(128+55*math.cos(u)),round(128+55*math.cos(u-2.094)),round(128+55*math.cos(u+2.094))])
+            ss.extend([round((math.log(.013)+10)*16)]*3)
+            rr.extend(struct.pack('<I',3<<30))
+    (out/'demo.spz').write_bytes(spz([pts,aa,cc,ss,rr],len(aa),0))
     print(f'Generated {len(list(out.glob("*.spz")))} SPZ fixtures in {out}')
 
 
-def official(path, expected, from_ply=None):
+def read_splat_cloud(path, np, spz):
+    # Legacy antimatter15 layout, matching GaussianLoader.ReadSplat.
+    dtype = np.dtype([('position','<f4',(3,)),('sigma','<f4',(3,)),
+                      ('rgba','u1',(4,)),('wxyz','u1',(4,))])
+    size = path.stat().st_size
+    if not size or size % dtype.itemsize or size // dtype.itemsize > 2097152:
+        raise ValueError('Expected 1..2097152 32-byte SPLAT records')
+    data = np.fromfile(path,dtype=dtype)
+    if not np.isfinite(data['position']).all() or not np.isfinite(data['sigma']).all() or (data['sigma']<=0).any():
+        raise ValueError('Invalid SPLAT geometry')
+    q = (data['wxyz'][:,[1,2,3,0]].astype(np.float32)-128)/128
+    length = np.linalg.norm(q,axis=1)
+    good = length > 1e-6
+    q[good] /= length[good,None]; q[~good] = [0,0,0,1]
+    alpha = np.clip(data['rgba'][:,3].astype(np.float32)/255,1e-7,1-1e-7)
+    cloud = spz.GaussianCloud(); cloud.sh_degree = 0
+    cloud.positions = data['position'].flatten()
+    cloud.scales = np.log(data['sigma']).flatten()
+    cloud.rotations = q.flatten()
+    cloud.alphas = np.log(alpha/(1-alpha))
+    cloud.colors = ((data['rgba'][:,:3].astype(np.float32)/255-.5)/.28209479177387814).flatten()
+    cloud.sh = np.empty(0,dtype=np.float32)
+    return cloud
+
+
+def official(path, expected, from_ply=None, from_splat=None):
     import numpy as np
     import spz
     opts = spz.UnpackOptions(); opts.to_coord = spz.CoordinateSystem.RDF
-    if from_ply is not None:
-        cloud = spz.load_splat_from_ply(str(from_ply), opts)
+    if from_ply is not None or from_splat is not None:
+        source = from_ply if from_ply is not None else from_splat
+        if source.resolve() in (path.resolve(), expected.resolve()):
+            raise ValueError('Conversion output must not overwrite input')
+        cloud = spz.load_splat_from_ply(str(from_ply), opts) if from_ply is not None else read_splat_cloud(from_splat,np,spz)
+        if not 0 < cloud.num_points <= 2097152:
+            raise ValueError('Source count outside candidate limit')
         pack = spz.PackOptions(); pack.from_coord = spz.CoordinateSystem.RDF; pack.version = 4
         if not spz.save_spz(cloud,pack,str(path)):
             raise RuntimeError('Official SPZ encode failed')
@@ -150,7 +195,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='mode',required=True)
     p = sub.add_parser('generate'); p.add_argument('out',type=Path)
-    p = sub.add_parser('official'); p.add_argument('spz',type=Path); p.add_argument('expected',type=Path); p.add_argument('--from-ply',type=Path)
+    p = sub.add_parser('official'); p.add_argument('spz',type=Path); p.add_argument('expected',type=Path); source=p.add_mutually_exclusive_group(); source.add_argument('--from-ply',type=Path); source.add_argument('--from-splat',type=Path)
     args = parser.parse_args()
     if args.mode == 'generate': make(args.out)
-    else: official(args.spz,args.expected,args.from_ply)
+    else: official(args.spz,args.expected,args.from_ply,args.from_splat)

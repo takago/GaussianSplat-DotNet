@@ -5,7 +5,7 @@ namespace GaussianSplat.Quest;
 internal sealed record Loaded(string Path, GaussianModel Model, GltfScene? Scene, GltfPlayer? Player, bool Linearize, Vec3 FitCenter=default, float FitSpan=0, (Vec3 P,Vec3 F,Vec3 U)[]? Views=null);
 
 internal static class QuestModelLoader {
-    public static bool Supported(string path)=>Path.GetExtension(path).ToLowerInvariant() is ".splat" or ".ply" or ".glb";
+    public static bool Supported(string path)=>Path.GetExtension(path).ToLowerInvariant() is ".splat" or ".ply" or ".spz" or ".glb";
     public static Loaded Read(string path,int max,GaussianSampling sampling) {
         if(Path.GetExtension(path).Equals(".glb",StringComparison.OrdinalIgnoreCase)) {
             var scene=GltfScene.Load(path,max);return new(path,scene.Model,scene,scene.CreatePlayer(.8f),scene.ColorSpace=="srgb_rec709_display");

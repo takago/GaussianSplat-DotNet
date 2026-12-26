@@ -1,4 +1,4 @@
-# GaussianSplat-DotNet v0.1.8
+# GaussianSplat-DotNet v0.1.9-dev2（開発候補）
 
 Linux・Meta Quest向けの3D Gaussian Splatting描画ライブラリ／ビューワです．Pure C#によるモデル処理とCPUソート，HLSLによる描画，StereoKitを利用します．
 
@@ -6,7 +6,7 @@ Linux・Meta Quest向けの3D Gaussian Splatting描画ライブラリ／ビュ�
 
 - Scene（背景）とObject（物体）を分けて管理し，同時描画できます（合計最大4個）．
 - QuestではObjectを直接つまんで移動・回転・拡縮できます．パススルーにも対応します．
-- PLY／SPLATのSceneは視点依存選択（Dynamic），ObjectはFixedが標準です．GLBのアニメーションは自動判定します．
+- PLY／SPLAT／SPZのSceneは視点依存選択（Dynamic），ObjectはFixedが標準です．GLBのアニメーションは自動判定します．
 - Dynamic Sceneでは視点移動の予測とDirectional先読みを利用できます．Jacobian投影とFixed HeapでCPU選別を効率化します．
 - GaussianArtでは2種類の動く魔法陣を生成できます．
 
@@ -53,8 +53,18 @@ QualityからFast（30,000個・60％），Balanced（50,000個・70％，推奨
 
 ## 開発と制約
 
-`make release-check` で回帰検査を実行できます．[ライブラリ利用方法](docs/LIBRARY.md)・[GaussianArt](samples/GaussianArt/README.md)・[リリースノート](RELEASE_NOTES.md)・[内部構成](docs/V018-REFACTORING.md)．モデル間の透明合成は厳密な全体ソートではありません．パススルーに実物による遮蔽はありません．GLBのDynamic選択，SPZ対応，LLM／SVGによる自動生成は未実装です．外部データは同梱しません．
+`make release-check` で回帰検査を実行できます．[ライブラリ利用方法](docs/LIBRARY.md)・[GaussianArt](samples/GaussianArt/README.md)・[リリースノート](RELEASE_NOTES.md)・[内部構成](docs/V018-REFACTORING.md)．モデル間の透明合成は厳密な全体ソートではありません．パススルーに実物による遮蔽はありません．GLBのDynamic選択，LLM／SVGによる自動生成は未実装です．外部データは同梱しません．
 
-### 開発候補：SPZ v4（dev1）
+### SPZ v4の試験
 
-`GaussianLoader.ReadSpz(Stream, ...)` によるCPU側の試験実装を追加．拡張なしのv4，SH0描画属性のみ．Viewer・ファイル名指定での読み込みには未統合．`make spz-test` と[技術資料](docs/V019-DEV1-SPZ.md)を参照．C#ビルド・実行・実機検証は未完了．
+```sh
+make spz-test
+make build
+./run.sh test-logs/spz-fixtures/demo.spz --dynamic --max 50000
+make quest-apk
+make quest-install
+make quest-push-object MODEL=test-logs/spz-fixtures/demo.spz
+make quest-start
+```
+
+拡張なしのSPZ v4を通常のローダーとViewerに統合しました．既定の出力はRDF座標系です．カメラJSONは変換後のモデルと同じ世界座標系のものを使用してください．SH1～4は検証・読み捨てし，描画はSH0です．旧形式・拡張付きSPZは明示的に拒否します．公式実装との比較，読み込みベンチマーク，実機確認は[技術資料](docs/V019-DEV2-SPZ.md)を参照してください．C#統合・実機の検証前の開発候補であり，正式公開版ではありません．
