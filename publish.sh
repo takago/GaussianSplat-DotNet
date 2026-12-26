@@ -21,6 +21,7 @@ HELP
 }
 mode=${1:-help}; case "$mode" in help|-h|--help) usage; exit 0;; esac
 shift
+[[ "$mode" == --check-origin ]] || fail "Development candidate; no publication. See docs/V020-DEV1-SERVER.md."
 with_apk=false; device_verified=false
 case "$mode" in
   prepare|--check-origin) [[ $# == 0 ]] || fail 'Unexpected arguments';;

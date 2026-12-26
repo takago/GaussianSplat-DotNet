@@ -109,12 +109,15 @@ public sealed partial class DynamicViewer
         if(loading!=null){
             UI.Label("Loading "+Path.GetFileName(loadingPath));
             if(UI.Button("Cancel loading"))loadCancel?.Cancel();
+        }else if(remoteMode){
+            DrawRemotePicker();
         }else if(selectedPath!=null){
             DrawSelectedFile(selectedPath);
         }else{
             if(unified){
                 if(selectedScene&&PlanPlacement(true).ReplaceId!=0&&UI.Button("No Scene (keep objects)")){RemoveBackground();CloseDetails();UI.WindowEnd();return;}
             }
+            if(unified&&UI.Button("Server models")){OpenRemote();UI.WindowEnd();return;}
             if(UI.Button("Refresh"))Refresh();
             if(unified&&files.Length==0)UI.Label(selectedScene?"No files in scenes/":"No files in objects/");
             for(int i=page*6;i<Math.Min(files.Length,page*6+6);i++)
@@ -125,7 +128,7 @@ public sealed partial class DynamicViewer
         UI.WindowEnd();
     }
     private void DrawSelectedFile(string path) {
-        UI.Label(Path.GetFileName(path));
+        UI.Label(ShortName(DisplayName(path),36));
         if(unified&&modelDirectory!=null)UI.Label(ShortName(Path.GetRelativePath(modelDirectory,path),38));
         bool glb=ViewerRenderPolicy.IsGlb(path);
         if(!unified){

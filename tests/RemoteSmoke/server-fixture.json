@@ -1,0 +1,38 @@
+{
+  "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEQK/+lLJafdNwswClRo3qEsZc0YGY\ncN3gNyttsjyibQpXbhcG9ieYt/Xfe3/JSQmptJBF3S05amTXw6E/9BIXYw==\n-----END PUBLIC KEY-----\n",
+  "envelope": {
+    "manifest": {
+      "schema": "gaussiansplat.manifest.v1",
+      "id": "169ac530-bc18-49ef-b0a1-98afc2f43613",
+      "revision": 1,
+      "kind": "scene",
+      "name": "Train model",
+      "description": "",
+      "tags": [
+        "one",
+        "two"
+      ],
+      "created_at": "2026-12-26T16:32:29.625009Z",
+      "source_format": "spz",
+      "viewer_baseline": "v0.1.9",
+      "files": {
+        "content": {
+          "filename": "model.spz",
+          "bytes": 231,
+          "sha256": "007bcebe82dd8d39dde532f7f60c727da20631036d9bc627876a45441426dba0",
+          "media_type": "application/octet-stream"
+        }
+      },
+      "format": "spz",
+      "gaussian_count": 3,
+      "retained_count": 3,
+      "sh_degree": 2,
+      "animated": false,
+      "coordinate_system": "RDF",
+      "stored_coordinate_system": "RUB",
+      "antialiased": false
+    },
+    "signature": "eyJhbGciOiJFUzI1NiIsImtpZCI6IjhlNjRlNzI3YjQwMzIyZWMxOTRmYzI5MDlmOTBiY2JhNWFlZDhiMDMxZjJlM2NjZWVkYzE5ZjQ5ZjY2MWY2ZTAiLCJ0eXAiOiJKV1MifQ.eyJhbmltYXRlZCI6ZmFsc2UsImFudGlhbGlhc2VkIjpmYWxzZSwiY29vcmRpbmF0ZV9zeXN0ZW0iOiJSREYiLCJjcmVhdGVkX2F0IjoiMjAyNi0xMi0yNlQxNjozMjoyOS42MjUwMDlaIiwiZGVzY3JpcHRpb24iOiIiLCJmaWxlcyI6eyJjb250ZW50Ijp7ImJ5dGVzIjoyMzEsImZpbGVuYW1lIjoibW9kZWwuc3B6IiwibWVkaWFfdHlwZSI6ImFwcGxpY2F0aW9uL29jdGV0LXN0cmVhbSIsInNoYTI1NiI6IjAwN2JjZWJlODJkZDhkMzlkZGU1MzJmN2Y2MGM3MjdkYTIwNjMxMDM2ZDliYzYyNzg3NmE0NTQ0MTQyNmRiYTAifX0sImZvcm1hdCI6InNweiIsImdhdXNzaWFuX2NvdW50IjozLCJpZCI6IjE2OWFjNTMwLWJjMTgtNDllZi1iMGExLTk4YWZjMmY0MzYxMyIsImtpbmQiOiJzY2VuZSIsIm5hbWUiOiJUcmFpbiBtb2RlbCIsInJldGFpbmVkX2NvdW50IjozLCJyZXZpc2lvbiI6MSwic2NoZW1hIjoiZ2F1c3NpYW5zcGxhdC5tYW5pZmVzdC52MSIsInNoX2RlZ3JlZSI6Miwic291cmNlX2Zvcm1hdCI6InNweiIsInN0b3JlZF9jb29yZGluYXRlX3N5c3RlbSI6IlJVQiIsInRhZ3MiOlsib25lIiwidHdvIl0sInZpZXdlcl9iYXNlbGluZSI6InYwLjEuOSJ9.ctYzIR2UMuoNcP51y736G8Fq-qwVy6rSpE-RUzN8eG0A52g8tm5J5umUHskR3qfuI8FCdkmXq98oPeBmukCFcA"
+  },
+  "contentBase64": "TkdTUAQAAAADAAAAAgwABiAAAAAAAAAAAAAAAAAAAAARAAAAAAAAABsAAAAAAAAADAAAAAAAAAADAAAAAAAAABIAAAAAAAAACQAAAAAAAAASAAAAAAAAAAkAAAAAAAAAFQAAAAAAAAAMAAAAAAAAABEAAAAAAAAASAAAAAAAAAAotS/9IBtFAAAQAAABAAvAAii1L/0gAxkAAMjIyCi1L/0gCUkAAICAgICAgICAgCi1L/0gCUkAAICAgICAgICAgCi1L/0gDGEAAAAAAMAAAADAAAAAwCi1L/0gSEUAABAAAAEAgwIs"
+}

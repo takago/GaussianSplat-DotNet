@@ -34,3 +34,7 @@
 **/__pycache__/
 .vs/
 .idea/
+
+# Server credentials and cache
+servers.json
+server-cache/

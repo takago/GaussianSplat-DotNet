@@ -84,7 +84,7 @@ public sealed partial class DynamicViewer : IDisposable
         if(w<=0||h<=0||++steps<3){lastFrame=0;return;}
         if(!placed){Place();PlacePanels();placed=true;}
         if(pendingPath!=null){if(unified&&modelDirectory!=null){selectedScene=ViewerModelCatalog.SuggestedScene(modelDirectory,pendingPath);Refresh();}SelectModel(pendingPath);pendingPath=null;}
-        FinishLoad();
+        FinishRemote();FinishLoad();
         double now=clock.Elapsed.TotalSeconds;if(lastFrame>0)intervals.Add((now-lastFrame)*1000);lastFrame=now;
         var stat=engine?.Statistics;
         if(unified)DrawUnifiedMain();
@@ -180,5 +180,5 @@ public sealed partial class DynamicViewer : IDisposable
         var s=session.Statistics;
         report(FormattableString.Invariant($"SelectionTiming id={id} scene={scene} N={s.SelectedCount} reserved={session.ReservedCount} source={s.SourceCount} applied={s.HasAppliedSelection} selecting={s.Selecting} select_ms={s.SelectMilliseconds:F2} prepare_ms={s.PrepareMilliseconds:F2} commit_ms={s.CommitMilliseconds:F2} sort_ms={s.SortMilliseconds:F2} request_age_ms={s.RequestAgeMilliseconds:F1} pending_age_ms={s.PendingAgeMilliseconds:F1} applied_age_ms={s.AppliedRequestAgeMilliseconds:F1} resident_age_ms={s.ResidentDataAgeMilliseconds:F1} first_draw_submit_age_ms={s.FirstDrawSubmitAgeMilliseconds:F1} view_error_deg={s.ViewErrorDegrees:F1} view_error_source_units={s.ViewPositionErrorSourceUnits:F5} keep={s.Retention:F3} updates={s.Updates} discarded={s.Discarded} empty_results={s.EmptyResults} holding_previous={s.HoldingPrevious}"));
     }
-    public void Dispose(){if(disposed)return;disposed=true;loadCancel?.Cancel();try{loading?.GetAwaiter().GetResult();}catch(Exception e){report("Load shutdown: "+e.Message);}finally{loadCancel?.Dispose();DisposeScene();}}
+    public void Dispose(){if(disposed)return;disposed=true;CancelRemote();try{remoteWork?.GetAwaiter().GetResult();}catch{}finally{remoteCancel?.Dispose();}loadCancel?.Cancel();try{loading?.GetAwaiter().GetResult();}catch(Exception e){report("Load shutdown: "+e.Message);}finally{loadCancel?.Dispose();DisposeScene();}}
 }

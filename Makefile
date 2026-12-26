@@ -119,3 +119,10 @@ spz-test:
 
 # SPZ release gates: independent fixtures and production load dispatch.
 release-check: spz-test
+
+.PHONY: remote-test quest-servers
+remote-test:
+	@d=$${DOTNET:-dotnet}; if ! command -v "$$d" >/dev/null; then d="$$HOME/.dotnet/dotnet"; fi; "$$d" run -c Release --project tests/RemoteSmoke/RemoteSmoke.csproj
+release-check: remote-test
+quest-servers:
+	./tools/quest.sh servers "$(CONFIG)"

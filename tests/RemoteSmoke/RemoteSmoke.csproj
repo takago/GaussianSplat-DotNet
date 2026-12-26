@@ -1,0 +1,1 @@
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType></PropertyGroup><ItemGroup><ProjectReference Include="../../src/GaussianSplat.Core/GaussianSplat.Core.csproj" /></ItemGroup><ItemGroup><None Update="server-fixture.json" CopyToOutputDirectory="PreserveNewest" /></ItemGroup></Project>

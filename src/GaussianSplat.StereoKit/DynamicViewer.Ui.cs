@@ -16,7 +16,7 @@ public sealed partial class DynamicViewer
     private Pose globalPanel;
 
     private static string ShortName(string name,int max=19)=>name.Length<=max?name:name[..(max-3)]+"...";
-    private void CloseDetails(){showModels=showMove=showMonitor=showGlobal=false;}
+    private void CloseDetails(){CloseRemote();showModels=showMove=showMonitor=showGlobal=false;}
     private void ToggleDetail(Detail detail){
         bool wasOpen=detail switch {Detail.Transform=>showMove,Detail.Global=>showGlobal,Detail.Monitor=>showMonitor,_=>false};
         CloseDetails();confirmRemoveId=0;
@@ -76,7 +76,7 @@ public sealed partial class DynamicViewer
         if(engine!=null)rows.Add((activeId,activePath!,draw,sceneMode));
         void DrawRows(bool scene){
             foreach(var m in rows.Where(m=>m.Scene==scene).OrderBy(m=>m.Id)){
-                string name=ShortName(Path.GetFileName(m.Path));
+                string name=ShortName(DisplayName(m.Path));
                 if(UI.Button($"{(m.Id==activeId?"> ":"")}#{m.Id} {name}")){
                     if(m.Id!=activeId){SelectSceneEntry(m.Id);confirmRemoveId=0;if(overview&&showMove)CloseDetails();}
                 }

@@ -91,3 +91,7 @@ make quest-start
 ```
 
 `GaussianModel.Load`, `DynamicGaussianSource.Load`, the shared Viewer and categorized Quest uploads accept `.spz`. Default decode coordinates are RDF; the sidecar must match the decoded world. Older gzip SPZ and extensions are explicitly rejected. See [conversion, tests and benchmark guide](docs/V019-DEV2-SPZ.md) and [v0.1.9 results](docs/V019-RESULTS.md). Linux full-load measurements on train (1,026,508 records): SPLAT 31.33 MiB / 137.01 ms / 167.3 MiB peak RSS; SPZ 15.92 MiB / 143.66 ms / 135.3 MiB peak RSS (three-run medians, warm/unflushed OS cache, no GPU). Quest 2 train.spz loaded and displayed successfully in developer testing; no new measured XR FPS or latency is claimed. Server networking and optional TLS bypass are separate later work.
+
+## Server connectivity (v0.2.0-dev1 candidate)
+
+Use the [server integration guide](docs/V020-DEV1-SERVER.md) for the new unified Linux/Quest server picker, ES256 verification, cache, explicit development transport overrides and profile transfer. Run `make remote-test` before building. Existing rendering and local formats are unchanged. Not a formal release.

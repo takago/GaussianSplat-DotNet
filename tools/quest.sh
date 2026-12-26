@@ -10,7 +10,7 @@ ADB=${ADB:-$ANDROID_HOME/platform-tools/adb}
 if [[ ! -x "$ADB" ]]; then ADB=adb; fi
 pkg=jp.takago.gaussiansplat.viewer
 remote=/sdcard/Android/data/$pkg/files/models
-apk="$root/dist/GaussianSplat-Viewer-v0.1.9-arm64.apk"
+apk="$root/dist/GaussianSplat-Viewer-v0.2.0-dev1-arm64.apk"
 project=samples/Viewer.Android/Viewer.Android.csproj
 case "${1:-}" in
  build)
@@ -124,6 +124,12 @@ case "${1:-}" in
    "$ADB" shell mkdir -p "$target"
    "$ADB" push "$model" "$target/"
    echo 'Select Refresh model list inside the viewer.'
+   ;;
+ servers)
+   [[ -f "${2:-}" ]] || { echo 'Specify servers.json' >&2; exit 2; }
+   "$ADB" shell mkdir -p "$remote"
+   "$ADB" push "$2" "$remote/servers.json"
+   echo 'Choose Server models > Import servers.json in Viewer. Remove the external file after import if it contains a key.'
    ;;
  log) "$ADB" logcat -s GaussianSplat-XR GaussianSplatViewer StereoKit SK AndroidRuntime DEBUG ;;
  stop) "$ADB" shell am force-stop "$pkg" ;;
