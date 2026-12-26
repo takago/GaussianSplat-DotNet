@@ -107,3 +107,7 @@ See [v0.1.4 release checklist](docs/V014-RELEASE-CHECK.md). `make release-check`
 Run `make spz-test`, `make release-check`, and the official-reference / fresh-process load benchmarks in [V019-DEV2-SPZ](docs/V019-DEV2-SPZ.md). Linux/Quest GPU and repeated-load checks remain manual.
 
 See [release checklist](docs/V019-RELEASE-CHECK.md) and [measured results](docs/V019-RESULTS.md). The release preparation also runs the synthetic SH0–4 official reference parity check.
+
+## v0.2.0 remote regression
+
+`make remote-test` (also in `make release-check`) validates the server-produced JWS fixture, trust policies, tamper rejection, cache and transport checks. See [release checklist](docs/V020-RELEASE-CHECK.md) for Linux and Quest final-build checks. Developer dev1 remote display passed; high-density Object quality remains a known limitation.

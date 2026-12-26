@@ -1,4 +1,4 @@
-# GaussianSplat-DotNet v0.1.9
+# GaussianSplat-DotNet v0.2.0
 
 Linux・Meta Quest向けの3D Gaussian Splatting描画ライブラリ／ビューワです．Pure C#によるモデル処理とCPUソート，HLSLによる描画，StereoKitを利用します．
 
@@ -42,7 +42,7 @@ make gaussianart-demo
 make gaussianart-demo2
 ```
 
-Linux側は従来のViewerです．Dynamic Viewerでは同じ品質プリセットを利用できますが，Questの統合Scene／Object UIは含まれません．
+通常のLinux起動は従来どおりです．`./run.sh --server-viewer --models /path/to/models` ではQuestと共通の統合Viewerを利用できます．
 
 ## 品質設定
 
@@ -67,8 +67,8 @@ make quest-push-object MODEL=test-logs/spz-fixtures/demo.spz
 make quest-start
 ```
 
-拡張なしのSPZ v4を通常のローダーとViewerに統合しました．既定の出力はRDF座標系です．カメラJSONは変換後のモデルと同じ世界座標系のものを使用してください．SH1～4は検証・読み捨てし，描画はSH0です．旧形式・拡張付きSPZは明示的に拒否します．公式実装との比較，読み込みベンチマーク，実機確認は[技術資料](docs/V019-DEV2-SPZ.md)を参照してください．Linuxでのtrain（1,026,508件）の3回測定中央値は，SPLATが31.33 MiB・137.01 ms・ピークRSS 167.3 MiB，SPZが15.92 MiB・143.66 ms・135.3 MiBでした．Quest 2でtrain.spzの読み込み・表示を確認しました．新たなXRのFPSや読み込み時間の定量値は未取得です．[測定結果](docs/V019-RESULTS.md)・[公開前チェック](docs/V019-RELEASE-CHECK.md)．サーバ通信と証明書検証の任意無効化は別開発です．
+拡張なしのSPZ v4を通常のローダーとViewerに統合しました．既定の出力はRDF座標系です．カメラJSONは変換後のモデルと同じ世界座標系のものを使用してください．SH1～4は検証・読み捨てし，描画はSH0です．旧形式・拡張付きSPZは明示的に拒否します．公式実装との比較，読み込みベンチマーク，実機確認は[技術資料](docs/V019-DEV2-SPZ.md)を参照してください．Linuxでのtrain（1,026,508件）の3回測定中央値は，SPLATが31.33 MiB・137.01 ms・ピークRSS 167.3 MiB，SPZが15.92 MiB・143.66 ms・135.3 MiBでした．Quest 2でtrain.spzの読み込み・表示を確認しました．新たなXRのFPSや読み込み時間の定量値は未取得です．[測定結果](docs/V019-RESULTS.md)・[公開前チェック](docs/V020-RELEASE-CHECK.md)．
 
-## サーバ連携（v0.2.0-dev1開発版）
+## サーバ連携
 
-[サーバ連携手順](docs/V020-DEV1-SERVER.md)を参照してください．Linux／Quest共通のServer models，署名検証，キャッシュ，証明書検証の接続先別設定を追加しました．`make remote-test`で専用試験を実行できます．既存描画・ローカルモデルの形式は変更していません．正式版ではありません．
+[サーバ連携手順](docs/V020-DEV1-SERVER.md)を参照してください．Linux／Quest共通のServer models，署名検証，キャッシュ，証明書検証の接続先別設定を追加しました．`make remote-test`で専用試験を実行できます．既存描画・ローカルモデルの形式は変更していません．[GaussianSplat-Server](https://github.com/takago/GaussianSplat-Server) v0.1.0と連携します．Questでサーバからのダウンロードと表示を確認済みです．高密度の静的Objectは既存のFixed均等間引きにより隙間が目立つことがあります．選別方式の改善は次期開発で評価します．

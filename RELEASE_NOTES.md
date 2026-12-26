@@ -1,19 +1,18 @@
-# GaussianSplat-DotNet v0.1.9 — SPZ v4
+# GaussianSplat-DotNet v0.2.0 — Server connectivity
 
-Adds extension-free SPZ v4 decoding to the existing Linux/Quest model loading paths. Pure C# model processing uses MIT-licensed ZstdSharp.Port 0.9.1. No new custom native runtime, shader, sorting or selection algorithm changes.
+Adds optional remote content retrieval from GaussianSplat-Server v0.1.0 without changing the local rendering, selection, shaders, quality presets or model formats of v0.1.9.
 
-- Load `.spz` with `GaussianModel.Load`, `DynamicGaussianSource.Load`, the Linux CLI, or the Quest Scene/Object selector. `make quest-push-scene` / `make quest-push-object` accept SPZ.
-- Standard RUB input converts to RDF by default; explicit RUB output is available through the stream decoder. Matching camera sidecars must use the decoded world frame. SH1–4 streams are validated but rendering remains SH0. Antialiased metadata does not change rendering.
-- Bounded header/TOC/frame checks, cancellation, malformed input tests, source-count limit and direct allocation on full loads. Older gzip SPZ and extension-bearing v4 are deliberately unsupported; convert to extension-free v4 with the official tools where appropriate.
-- Preserve v0.1.8 quality presets, Directional prediction, Jacobian, Fixed Heap, passthrough, hand grabbing, multiple models and GaussianArt.
-- Official-reference parity, conversion and fresh-process decode benchmark tools; see [SPZ guide](docs/V019-DEV2-SPZ.md).
+- Shared Linux (`--server-viewer`) and Quest remote model picker, Scene/Object catalogue search, thumbnail preview, download progress/cancellation and local cache.
+- Multiple server profiles, optional Bearer authentication, per-server TLS certificate validation (enabled by default), explicit development HTTP/TLS overrides, ES256 signature policies Required/Optional/Disabled and trusted public key import.
+- Verify manifest identity and asset digests/lengths before cache promotion and loading; reuse verified cached bytes. Cache hits still require server access. No automatic trust of remotely supplied signing keys.
+- SPZ v4 and compatible Gaussian GLB; preserve animation, matching camera files, existing local models and GaussianArt sources.
 
-## Developer evidence (dev2)
+## Developer evidence and limits
 
-Linux train (1,026,508 input records, 1,026,282 retained for each format), three-run medians: SPLAT 32,848,256 bytes / 137.01 ms / 167.3 MiB peak RSS; SPZ 16,689,160 bytes / 143.66 ms / 135.3 MiB. About 49.2% smaller, 4.9% longer CPU load, 19.1% lower peak process RSS. OS file cache not flushed; no GPU work. Quest 2 developer reported successful train.spz display and fast perceived loading. No new measured Quest FPS, first-display latency or PLY comparison is claimed. See [results and limitations](docs/V019-RESULTS.md).
+The developer confirmed download and display on Quest using dev1 with the Linux-hosted server. A high-density Object appeared sparse compared with SuperSplat. Static Objects still use Fixed uniform sampling under the existing budget; the cause has not been isolated by a controlled comparison. Dynamic Object selection/quality experiments are deferred to v0.2.1. No new XR FPS or transfer benchmark is claimed. No claim of independent device verification of every signature policy, GLB, TLS or cache scenario is made from this report alone. See [release checklist](docs/V020-RELEASE-CHECK.md).
+
+The cache has no automatic quota, offline catalogue, rollback/freshness protection or automatic repair. API keys are stored locally in plaintext; avoid distributing administrator keys and use validated HTTPS. The companion server's Docker deployment is not verified. Only trusted model sources should be used; signing is not a geometry safety guarantee.
 
 ## Upgrade
 
-Same app ID and signing policy; versionCode 19 (upgrades v0.1.8 and dev2). APK: `GaussianSplat-Viewer-v0.1.9-arm64.apk`. Install over the existing app with the same key; no model migration or deletion. External datasets are not bundled. See [README](README.md), [Quest guide](QUEST.md), and [release checklist](docs/V019-RELEASE-CHECK.md).
-
-Server networking, per-server opt-in TLS validation bypass, SPZ encoding in C#, higher SH rendering and new rendering optimizations are outside this release.
+App ID unchanged; versionCode 21 upgrades v0.1.9 and v0.2.0-dev1 when signed with the same key. APK: `GaussianSplat-Viewer-v0.2.0-arm64.apk`. No uninstall, retransfer, cache reset or GaussianArt migration required. See [README](README.md), [Quest guide](QUEST.md), [server integration](docs/V020-DEV1-SERVER.md) and [release checklist](docs/V020-RELEASE-CHECK.md).

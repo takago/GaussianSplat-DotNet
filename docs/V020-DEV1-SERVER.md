@@ -1,6 +1,6 @@
-# v0.2.0-dev1 — remote content candidate
+# Remote content — v0.2.0 integration guide
 
-Base: released v0.1.9 `71b23ba9daa619a4ec3ad81dfe4a404035fd4f1c`. Companion: GaussianSplat-Server v0.1.0 candidate (`/v1` API). No changes to shaders, projection, sorting, prediction, selection, GaussianArt, normalization or existing local model formats. Development candidate only, no publication. Android app ID unchanged, versionCode 20, APK `dist/GaussianSplat-Viewer-v0.2.0-dev1-arm64.apk`.
+Base: released v0.1.9 `71b23ba9daa619a4ec3ad81dfe4a404035fd4f1c`. Companion: GaussianSplat-Server v0.1.0 (`/v1` API). No changes to shaders, projection, sorting, prediction, selection, GaussianArt, normalization or existing local model formats. The implementation originated in dev1. Final version 0.2.0 uses Android versionCode 21 and APK `dist/GaussianSplat-Viewer-v0.2.0-arm64.apk`. See the [release checklist](V020-RELEASE-CHECK.md).
 
 ## Start with a trusted local network
 
@@ -64,4 +64,4 @@ Select Scene > Server models > Import servers.json (replace) > Test connection >
 
 ## Verification scope
 
-The archived v0.1.8 plus all three published v0.1.9 patches were reapplied locally, and GitHub main/tag checked. Python actual-server fixture created and signature verified; source includes C# tests of Python-produced signed payload, transport, cache/tamper, redirect and cancellation, and existing SPZ decode. Local environment lacks .NET SDK and Android workload; C# build/tests, live .NET HTTP and actual Linux/Quest UI are not verified. Do not release until local SDK and device test logs pass. Docker verification remains separate.
+The archived v0.1.8 plus all three published v0.1.9 patches were reapplied locally, and GitHub main/tag checked. Python actual-server fixture created and signature verified; source includes C# tests of Python-produced signed payload, transport, cache/tamper, redirect and cancellation, and existing SPZ decode. Local environment lacks .NET SDK and Android workload; C# build/tests and the final release APK cannot be executed here. The developer confirmed remote download and display on Quest using dev1; a high-density Object was reported sparse relative to SuperSplat. No controlled quality comparison or separate real-device cache/signature/GLB result was supplied. Complete the release checklist on the target system. Docker verification remains separate.

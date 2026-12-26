@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# v0.1.9 release: build/verify locally, then explicitly publish. No force push.
+# v0.2.0 release: build/verify locally, then explicitly publish. No force push.
 set -Eeuo pipefail
 repo=takago/GaussianSplat-DotNet
-tag=v0.1.9
+tag=v0.2.0
 base=
-apk=dist/GaussianSplat-Viewer-v0.1.9-arm64.apk
-state=test-logs/release-v0.1.9.state
+apk=dist/GaussianSplat-Viewer-v0.2.0-arm64.apk
+state=test-logs/release-v0.2.0.state
 fail(){ printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 usage(){ cat <<'HELP'
   bash publish.sh --check-origin
@@ -21,12 +21,11 @@ HELP
 }
 mode=${1:-help}; case "$mode" in help|-h|--help) usage; exit 0;; esac
 shift
-[[ "$mode" == --check-origin ]] || fail "Development candidate; no publication. See docs/V020-DEV1-SERVER.md."
 with_apk=false; device_verified=false
 case "$mode" in
   prepare|--check-origin) [[ $# == 0 ]] || fail 'Unexpected arguments';;
   publish) for arg in "$@"; do case "$arg" in --with-apk) [[ $with_apk == false ]] || fail 'Duplicate flag'; with_apk=true;; --device-verified) [[ $device_verified == false ]] || fail 'Duplicate flag'; device_verified=true;; *) fail 'Unknown option';; esac; done
-    [[ $device_verified == true ]] || fail 'Complete docs/V019-RELEASE-CHECK.md and pass --device-verified';;
+    [[ $device_verified == true ]] || fail 'Complete docs/V020-RELEASE-CHECK.md and pass --device-verified';;
   *) usage; exit 2;;
 esac
 for cmd in git python3 sha256sum; do command -v "$cmd" >/dev/null || fail "$cmd required"; done
@@ -49,25 +48,25 @@ if [[ $mode == --check-origin ]]; then
   git ls-remote --exit-code "$(git remote get-url --push origin)" refs/heads/main >/dev/null
   echo 'Origin connectivity: PASS'; exit 0
 fi
-base=$(git rev-parse --verify 'refs/tags/v0.1.8^{commit}') || fail 'Missing v0.1.8 base tag'
-[[ $base == b9cb2051c3160c97a0213070d581257a9700739c ]] || fail 'Unexpected v0.1.8 base; reconcile with the published v0.1.8 history'
+base=$(git rev-parse --verify 'refs/tags/v0.1.9^{commit}') || fail 'Missing v0.1.9 base tag'
+[[ $base == 71b23ba9daa619a4ec3ad81dfe4a404035fd4f1c ]] || fail 'Unexpected v0.1.9 base; reconcile with the published v0.1.9 history'
 check_tree(){
   [[ -n $(git branch --show-current) ]] || fail 'Expected a named branch'
   for x in rebase-apply rebase-merge MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD; do [[ ! -e $(git rev-parse --git-path "$x") ]] || fail 'Finish pending Git operation'; done
   [[ -z $(git status --porcelain) ]] || fail 'Commit/review working-tree changes before release'
-  [[ $(git rev-parse 'refs/tags/v0.1.8^{commit}') == "$base" ]] || fail 'Unexpected v0.1.8 tag'
-  git merge-base --is-ancestor "$base" HEAD || fail 'HEAD not based on v0.1.8'
+  [[ $(git rev-parse 'refs/tags/v0.1.9^{commit}') == "$base" ]] || fail 'Unexpected v0.1.9 tag'
+  git merge-base --is-ancestor "$base" HEAD || fail 'HEAD not based on v0.1.9'
   git diff --check "$base" HEAD
   python3 - <<'PY'
 import xml.etree.ElementTree as E, subprocess, sys
-assert E.parse('Directory.Build.props').findtext('.//Version')=='0.1.9'
+assert E.parse('Directory.Build.props').findtext('.//Version')=='0.2.0'
 p=E.parse('samples/Viewer.Android/Viewer.Android.csproj')
-assert p.findtext('.//ApplicationDisplayVersion')=='0.1.9' and int(p.findtext('.//ApplicationVersion'))==19
+assert p.findtext('.//ApplicationDisplayVersion')=='0.2.0' and int(p.findtext('.//ApplicationVersion'))==21
 assert p.findtext('.//ApplicationId')=='jp.takago.gaussiansplat.viewer'
 files=subprocess.check_output(['git','ls-files','-z']).decode().split('\0')
 for f in files:
     if not f: continue
-    if f.lower().endswith(('.splat','.ply','.apk','.aab','.keystore','.jks','.pfx','.pem','.log','.zip','.spz','.sog','.asog','.nupkg')) or f.startswith(('dist/','test-logs/','samples/External/')) or f.rsplit('/',1)[-1].startswith('.env'):
+    if f.lower().endswith(('.splat','.ply','.apk','.aab','.keystore','.jks','.pfx','.pem','.log','.zip','.spz','.sog','.asog','.nupkg')) or f.startswith(('dist/','test-logs/','samples/External/')) or f.rsplit('/',1)[-1]=='servers.json' or '/server-cache/' in '/'+f or f.rsplit('/',1)[-1].startswith('.env'):
         sys.exit('Unexpected tracked data/build/secret file: '+f)
     if f.lower().endswith('.glb') and f not in ['samples/GLB/'+n+'.glb' for n in ['torus-static','torus-animated','robot-animated']]+['samples/ViewCheck/'+n+'.glb' for n in ['torus-face-on','torus-face-on-node','torus-pitch']]:
         sys.exit('Unexpected tracked GLB: '+f)
@@ -90,7 +89,7 @@ if [[ $mode == prepare ]]; then
   printf '%s\n%s\n' "$head" "$hash" > "$state.tmp"
   mv "$state.tmp" "$state"
   printf 'Prepared locally; nothing pushed.\nCommit: %s\nAPK: %s\nSHA256: %s\n' "$head" "$apk" "$hash"
-  echo 'Install this APK and complete docs/V019-RELEASE-CHECK.md before publishing.'
+  echo 'Install this APK and complete docs/V020-RELEASE-CHECK.md before publishing.'
   echo 'Publish: bash publish.sh publish --with-apk --device-verified'
   exit 0
 fi
@@ -109,7 +108,7 @@ remote_tag=$(git ls-remote "$push_url" "refs/tags/$tag")
 [[ -z $remote_tag ]] || fail 'Push endpoint tag already exists; inspect manually'
 git fetch origin refs/heads/main
 remote_main=$(git rev-parse FETCH_HEAD)
-[[ $remote_main == "$base" ]] || fail 'Remote main changed since v0.1.8; reconcile before publishing'
+[[ $remote_main == "$base" ]] || fail 'Remote main changed since v0.1.9; reconcile before publishing'
 git merge-base --is-ancestor "$remote_main" "$head" || fail 'Remote main has divergent commits; reconcile manually'
 [[ $(git ls-remote --exit-code "$push_url" refs/heads/main | cut -f1) == "$remote_main" ]] || fail 'Fetch/push main differs'
 check_tree

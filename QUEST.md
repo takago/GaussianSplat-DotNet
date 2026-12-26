@@ -1,4 +1,4 @@
-# Quest Viewer v0.1.9
+# Quest Viewer v0.2.0
 
 ## Installation / 導入
 
@@ -13,7 +13,7 @@ make quest-push-object MODEL=/path/to/object.glb
 make quest-start
 ```
 
-APK: `dist/GaussianSplat-Viewer-v0.1.9-arm64.apk`. The app icon starts the unified viewer, too.
+APK: `dist/GaussianSplat-Viewer-v0.2.0-arm64.apk`. The app icon starts the unified viewer, too.
 
 ## Main panel / メインパネル
 
@@ -65,3 +65,7 @@ make quest-start
 ```
 
 `Add Object` / `Select Scene` で選択します．SPZはRDFへデコードされるため，カメラ情報も同一世界座標である必要があります．旧形式と拡張付きSPZは対象外です．[試験手順](docs/V019-DEV2-SPZ.md)．
+
+## Remote models
+
+See [server integration](docs/V020-DEV1-SERVER.md). Import a profile with `make quest-servers CONFIG=/path/to/servers.json`; select Server models from Select Scene or Add Object. Only import a trusted public signing key. Keep TLS verification on except in deliberate development settings. Static high-density Objects retain the existing Fixed uniform sampling; sparse appearance is a known quality limitation, not a new network decoding mode.
