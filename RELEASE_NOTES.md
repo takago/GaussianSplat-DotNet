@@ -1,16 +1,19 @@
-# GaussianSplat-DotNet v0.1.8
+# GaussianSplat-DotNet v0.1.9 — SPZ v4
 
-Usability and maintenance release based on v0.1.7. The existing projection, ranking, predictive selection, rendering and model formats are unchanged.
+Adds extension-free SPZ v4 decoding to the existing Linux/Quest model loading paths. Pure C# model processing uses MIT-licensed ZstdSharp.Port 0.9.1. No new custom native runtime, shader, sorting or selection algorithm changes.
 
-## Changes
+- Load `.spz` with `GaussianModel.Load`, `DynamicGaussianSource.Load`, the Linux CLI, or the Quest Scene/Object selector. `make quest-push-scene` / `make quest-push-object` accept SPZ.
+- Standard RUB input converts to RDF by default; explicit RUB output is available through the stream decoder. Matching camera sidecars must use the decoded world frame. SH1–4 streams are validated but rendering remains SH0. Antialiased metadata does not change rendering.
+- Bounded header/TOC/frame checks, cancellation, malformed input tests, source-count limit and direct allocation on full loads. Older gzip SPZ and extension-bearing v4 are deliberately unsupported; convert to extension-free v4 with the official tools where appropriate.
+- Preserve v0.1.8 quality presets, Directional prediction, Jacobian, Fixed Heap, passthrough, hand grabbing, multiple models and GaussianArt.
+- Official-reference parity, conversion and fresh-process decode benchmark tools; see [SPZ guide](docs/V019-DEV2-SPZ.md).
 
-- Global Quality presets: Fast (30k / 60% XR), Balanced (50k / 70% XR, recommended), High (75k / 100% XR). Select to save, then restart the viewer to apply; current model allocations stay unchanged until restart. High has a 100k initial scene cap; Fast and Balanced have 75k. High can be slow on Quest 2.
-- Remove per-model algorithm switches from the normal Viewer UI. All three presets use Directional prefetch, Jacobian, Fixed Heap, radius 2 and a 0.20 s selection interval. Existing JSON and explicit launch overrides retain their behavior (Custom if not matching a preset). Advanced scene capacity remains optional.
-- Separate selection orchestration, legacy/optimized projection kernels, quality settings, model source, renderer prediction/selection and statistics into focused files. Separate independent CPU test groups. No new dependencies, public API changes or hot-loop changes.
-- Preserve scene/object handling, direct grab, capture camera navigation, passthrough, animated GLB and GaussianArt. Existing library defaults remain unchanged.
+## Developer evidence (dev2)
 
-## Upgrade and verification
+Linux train (1,026,508 input records, 1,026,282 retained for each format), three-run medians: SPLAT 32,848,256 bytes / 137.01 ms / 167.3 MiB peak RSS; SPZ 16,689,160 bytes / 143.66 ms / 135.3 MiB. About 49.2% smaller, 4.9% longer CPU load, 19.1% lower peak process RSS. OS file cache not flushed; no GPU work. Quest 2 developer reported successful train.spz display and fast perceived loading. No new measured Quest FPS, first-display latency or PLY comparison is claimed. See [results and limitations](docs/V019-RESULTS.md).
 
-Same Android application ID and signing policy; version code 17 (also upgrades dev1's code 16). Install over the existing app with the same key. Existing files and settings remain. APK: `GaussianSplat-Viewer-v0.1.8-arm64.apk`.
+## Upgrade
 
-See [README](README.md), [Quest guide](QUEST.md), [release checklist](docs/V018-RELEASE-CHECK.md) and [refactoring notes](docs/V018-REFACTORING.md). No new performance claim is made. SPZ, covariance precomputation, new SIMD and new spatial indexing are outside this release. External model data are not bundled.
+Same app ID and signing policy; versionCode 19 (upgrades v0.1.8 and dev2). APK: `GaussianSplat-Viewer-v0.1.9-arm64.apk`. Install over the existing app with the same key; no model migration or deletion. External datasets are not bundled. See [README](README.md), [Quest guide](QUEST.md), and [release checklist](docs/V019-RELEASE-CHECK.md).
+
+Server networking, per-server opt-in TLS validation bypass, SPZ encoding in C#, higher SH rendering and new rendering optimizations are outside this release.

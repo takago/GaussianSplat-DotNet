@@ -1,4 +1,4 @@
-# GaussianSplat-DotNet v0.1.9-dev2（開発候補）
+# GaussianSplat-DotNet v0.1.9
 
 Linux・Meta Quest向けの3D Gaussian Splatting描画ライブラリ／ビューワです．Pure C#によるモデル処理とCPUソート，HLSLによる描画，StereoKitを利用します．
 
@@ -17,7 +17,7 @@ Linux・Meta Quest向けの3D Gaussian Splatting描画ライブラリ／ビュ�
 ```sh
 make quest-apk
 make quest-install
-make quest-push-scene MODEL=/path/to/train.splat
+make quest-push-scene MODEL=/path/to/train.spz
 make quest-push-scene MODEL=/path/to/train.cameras.json
 make quest-start
 ```
@@ -37,7 +37,7 @@ make quest-push-object MODEL=samples/GaussianArt/output/magic-circle-namuamidabu
 
 ```sh
 make build
-./run.sh /path/to/model.splat --dynamic --max 50000 --radius 2
+./run.sh /path/to/model.spz --dynamic --max 50000 --radius 2
 make gaussianart-demo
 make gaussianart-demo2
 ```
@@ -55,7 +55,7 @@ QualityからFast（30,000個・60％），Balanced（50,000個・70％，推奨
 
 `make release-check` で回帰検査を実行できます．[ライブラリ利用方法](docs/LIBRARY.md)・[GaussianArt](samples/GaussianArt/README.md)・[リリースノート](RELEASE_NOTES.md)・[内部構成](docs/V018-REFACTORING.md)．モデル間の透明合成は厳密な全体ソートではありません．パススルーに実物による遮蔽はありません．GLBのDynamic選択，LLM／SVGによる自動生成は未実装です．外部データは同梱しません．
 
-### SPZ v4の試験
+## SPZ v4
 
 ```sh
 make spz-test
@@ -67,4 +67,4 @@ make quest-push-object MODEL=test-logs/spz-fixtures/demo.spz
 make quest-start
 ```
 
-拡張なしのSPZ v4を通常のローダーとViewerに統合しました．既定の出力はRDF座標系です．カメラJSONは変換後のモデルと同じ世界座標系のものを使用してください．SH1～4は検証・読み捨てし，描画はSH0です．旧形式・拡張付きSPZは明示的に拒否します．公式実装との比較，読み込みベンチマーク，実機確認は[技術資料](docs/V019-DEV2-SPZ.md)を参照してください．C#統合・実機の検証前の開発候補であり，正式公開版ではありません．
+拡張なしのSPZ v4を通常のローダーとViewerに統合しました．既定の出力はRDF座標系です．カメラJSONは変換後のモデルと同じ世界座標系のものを使用してください．SH1～4は検証・読み捨てし，描画はSH0です．旧形式・拡張付きSPZは明示的に拒否します．公式実装との比較，読み込みベンチマーク，実機確認は[技術資料](docs/V019-DEV2-SPZ.md)を参照してください．Linuxでのtrain（1,026,508件）の3回測定中央値は，SPLATが31.33 MiB・137.01 ms・ピークRSS 167.3 MiB，SPZが15.92 MiB・143.66 ms・135.3 MiBでした．Quest 2でtrain.spzの読み込み・表示を確認しました．新たなXRのFPSや読み込み時間の定量値は未取得です．[測定結果](docs/V019-RESULTS.md)・[公開前チェック](docs/V019-RELEASE-CHECK.md)．サーバ通信と証明書検証の任意無効化は別開発です．

@@ -1,4 +1,4 @@
-# Quest Viewer v0.1.9-dev2 (candidate)
+# Quest Viewer v0.1.9
 
 ## Installation / 導入
 
@@ -13,7 +13,7 @@ make quest-push-object MODEL=/path/to/object.glb
 make quest-start
 ```
 
-APK: `dist/GaussianSplat-Viewer-v0.1.9-dev2-arm64.apk`. The app icon starts the unified viewer, too.
+APK: `dist/GaussianSplat-Viewer-v0.1.9-arm64.apk`. The app icon starts the unified viewer, too.
 
 ## Main panel / メインパネル
 
@@ -54,7 +54,7 @@ make quest-stop
 
 Explicit launches stop the previous process; unsaved placement is lost. Legacy performance tests (`make quest-live`) use the flat model directory and old benchmark route. See [startup details](docs/QUEST-STARTUP.md), [Scene/Object policy](docs/QUEST-SCENE-OBJECT.md), [passthrough](docs/QUEST-PASSTHROUGH.md), [camera formats](docs/CAMERA_FORMATS.md). Older dev-stage documents are historical; this page describes the current UI.
 
-## SPZ candidate check
+## SPZ v4 check
 
 ```sh
 make spz-test

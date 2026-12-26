@@ -102,6 +102,8 @@ See [v0.1.4 release checklist](docs/V014-RELEASE-CHECK.md). `make release-check`
 
 `make viewer-scene-test` checks the actual preset definitions, settings roundtrip, custom detection and total-cap headroom, in addition to the existing scene tests. CoreSmoke runs the separated prediction, prefetch, fast kernel, fixed heap and Jacobian groups in the original order, including optional model benchmarks. `make release-check` is required before publishing. See [release checklist](docs/V018-RELEASE-CHECK.md) and [refactoring notes](docs/V018-REFACTORING.md).
 
-## v0.1.9-dev2 candidate
+## v0.1.9 SPZ regression
 
 Run `make spz-test`, `make release-check`, and the official-reference / fresh-process load benchmarks in [V019-DEV2-SPZ](docs/V019-DEV2-SPZ.md). Linux/Quest GPU and repeated-load checks remain manual.
+
+See [release checklist](docs/V019-RELEASE-CHECK.md) and [measured results](docs/V019-RESULTS.md). The release preparation also runs the synthetic SH0–4 official reference parity check.

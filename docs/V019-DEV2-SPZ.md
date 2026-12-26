@@ -1,5 +1,7 @@
 # v0.1.9-dev2 — SPZ integration and validation candidate
 
+Historical integration candidate; the final version and publication procedure are in [release checklist](V019-RELEASE-CHECK.md), and developer measurements in [results](V019-RESULTS.md). The commands below also apply to v0.1.9.
+
 Base: v0.1.8 `b9cb2051c3160c97a0213070d581257a9700739c` + dev1 patch. Combines planned dev2/3/4 implementation work; actual build/device results must be obtained before release. No changes to HLSL, GaussianRenderer, sort, Screen Area, Directional, Jacobian, Fixed Heap, budgets, or quality presets. No server networking in this version. Future remote-client HTTPS verification bypass remains per-server, explicit opt-in, default off.
 
 ## Implementation
