@@ -7,22 +7,22 @@ public sealed partial class DynamicViewer
 {
     // Unified Quest presentation only. Existing scene sessions and renderer
     // lifetimes remain owned by DynamicViewer and DynamicViewer.Scene.
-    private enum Detail { None, Transform, Quality, Global, Monitor }
-    private bool compact,showGlobal;
+    private enum Detail { None, Transform, Global, Monitor }
+    private bool compact,showGlobal,showCapacity;
     private int confirmRemoveId;
-    private float nextRenderScale;
-    private DynamicQuality startupPreset=null!;
+    private readonly DynamicQuality startupPreset;
+    private DynamicQuality? savedPreset;
+    private string presetStatus="";
     private Pose globalPanel;
 
     private static string ShortName(string name,int max=19)=>name.Length<=max?name:name[..(max-3)]+"...";
-    private void CloseDetails(){showModels=showMove=showQuality=showMonitor=showGlobal=false;}
+    private void CloseDetails(){showModels=showMove=showMonitor=showGlobal=false;}
     private void ToggleDetail(Detail detail){
-        bool wasOpen=detail switch {Detail.Transform=>showMove,Detail.Quality=>showQuality,Detail.Global=>showGlobal,Detail.Monitor=>showMonitor,_=>false};
+        bool wasOpen=detail switch {Detail.Transform=>showMove,Detail.Global=>showGlobal,Detail.Monitor=>showMonitor,_=>false};
         CloseDetails();confirmRemoveId=0;
         if(wasOpen)return;
         switch(detail){
             case Detail.Transform:showMove=true;break;
-            case Detail.Quality:showQuality=true;break;
             case Detail.Global:showGlobal=true;break;
             case Detail.Monitor:showMonitor=true;break;
         }
@@ -101,15 +101,14 @@ public sealed partial class DynamicViewer
             if(sceneMode){
                 if(UI.Button(overview?"Return from overview":"Overview")){ToggleOverview();if(overview&&showMove)CloseDetails();}
             }else if(UI.Button("Bring to hand")){Place();engine.RefreshSelection();}
-            if(!overview){if(UI.Button(showMove?"Close transform":"Transform"))ToggleDetail(Detail.Transform);UI.SameLine();}
-            if(UI.Button(showQuality?"Close quality":"Quality"))ToggleDetail(Detail.Quality);
+            if(!overview&&UI.Button(showMove?"Close transform":"Transform"))ToggleDetail(Detail.Transform);
             if(confirmRemoveId==activeId){
                 UI.Label($"Remove instance #{activeId}? (file kept)");
                 if(UI.Button("Confirm remove")){RemoveActive();CloseDetails();confirmRemoveId=0;}
                 UI.SameLine();if(UI.Button("Cancel remove"))confirmRemoveId=0;
             }else if(UI.Button("Remove selected"))confirmRemoveId=activeId;
         }
-        if(UI.Button(showGlobal?"Close settings":"Settings"))ToggleDetail(Detail.Global);
+        if(UI.Button(showGlobal?"Close quality":"Quality"))ToggleDetail(Detail.Global);
         UI.SameLine();if(UI.Button(showMonitor?"Close monitor":"Monitor"))ToggleDetail(Detail.Monitor);
         if(UI.Button("Recenter panels"))PlacePanels();
         UI.SameLine();if(UI.Button("Exit"))SK.Quit();
@@ -119,21 +118,37 @@ public sealed partial class DynamicViewer
     }
     private void DrawGlobalPanel(){
         if(loading!=null)return;
-        UI.WindowBegin("Viewer settings",ref globalPanel,new Vec2(.35f,0));
-        if(UI.Button("Close"))CloseDetails();
-        UI.Label($"Scene reserve {SceneReserved:N0}/{sceneBudgetLimit:N0}");
-        UI.Label("Total cap (session only)");
-        if(UI.Button("Cap -25k"))sceneBudgetLimit=ViewerSceneBudget.AdjustTotal(sceneBudgetLimit,SceneReserved,-1);
-        UI.SameLine();if(UI.Button("Cap +25k"))sceneBudgetLimit=ViewerSceneBudget.AdjustTotal(sceneBudgetLimit,SceneReserved,1);
-        UI.Label($"Resolution {nextRenderScale:P0} (active {startupScale:P0})");
-        UI.HSlider("Resolution",ref nextRenderScale,.5f,1,.05f);
-        UI.Label("Save and restart to apply resolution");
-        if(UI.Button("Save startup settings")){
-            try{var next=startupPreset with {RenderScale=nextRenderScale};next.Save(settingsPath);startupPreset=next;status="Saved startup settings; restart to apply";report(status);}
-            catch(Exception e){status="Settings error: "+e.Message;report(status);}
+        UI.WindowBegin("Viewer quality",ref globalPanel,new Vec2(.35f,0));
+        if(UI.Button("Close")){if(unified)CloseDetails();else showGlobal=false;UI.WindowEnd();return;}
+        UI.Label($"Active: {ViewerQualityPresets.Name(startupPreset,xr)}");
+        UI.Label($"{startupPreset.Budget:N0} per model | resolution {startupScale:P0}");
+        UI.Label("Select and save for next launch");
+        void PresetButton(ViewerQualityPreset preset,string description){
+            var next=ViewerQualityPresets.Create(preset,xr);
+            bool selected=next==(savedPreset??startupPreset);
+            if(UI.Button($"{preset}{(selected?" [selected]":"")}")){
+                try{
+                    next.Save(settingsPath);savedPreset=next;
+                    presetStatus=next==startupPreset?"Saved; already active":"Saved; restart viewer to apply";
+                    report($"Quality preset saved: {preset}; budget={next.Budget}; scale={next.RenderScale:F2}");
+                }catch(Exception e){presetStatus="Settings error: "+e.Message;report(presetStatus);}
+            }
+            UI.Label(description);
         }
-        if(UI.Button("Reset resolution"))nextRenderScale=.70f;
-        if(status.StartsWith("Saved startup")||status.StartsWith("Settings error"))UI.Label(status);
+        PresetButton(ViewerQualityPreset.Fast,xr?"30k | 60% resolution":"30k | faster");
+        PresetButton(ViewerQualityPreset.Balanced,xr?"50k | 70% (recommended)":"50k | recommended");
+        PresetButton(ViewerQualityPreset.High,xr?"75k | 100% (may be slow)":"75k | higher detail");
+        if(savedPreset!=null&&savedPreset!=startupPreset)UI.Label($"Next launch: {ViewerQualityPresets.Name(savedPreset,xr)}");
+        if(presetStatus.Length>0)UI.Label(presetStatus);
+        if(unified){
+            UI.Label($"Scene reserve {SceneReserved:N0}/{sceneBudgetLimit:N0}");
+            if(UI.Button(showCapacity?"Hide capacity options":"More capacity options"))showCapacity=!showCapacity;
+            if(showCapacity){
+                UI.Label("Total cap (session only)");
+                if(UI.Button("Cap -25k"))sceneBudgetLimit=ViewerSceneBudget.AdjustTotal(sceneBudgetLimit,SceneReserved,-1);
+                UI.SameLine();if(UI.Button("Cap +25k"))sceneBudgetLimit=ViewerSceneBudget.AdjustTotal(sceneBudgetLimit,SceneReserved,1);
+            }
+        }
         UI.WindowEnd();
     }
 }

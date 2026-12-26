@@ -86,4 +86,4 @@ VRM co-rendering, global transparency sort, automatic budget redistribution,
 scene serialization and further GaussianArt generators are deferred.
 
 For the dev6 UI, see [Quest UI](QUEST-UI.md). The scene list now lives in the
-main panel, total cap in Settings, and Replace selected model in Load options.
+main panel, total cap in Quality / More capacity options, and Replace selected model in Load options.

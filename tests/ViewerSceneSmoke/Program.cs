@@ -7,6 +7,29 @@ static void Reject(Action action) {
     try { action(); } catch(ArgumentException) { return; }
     throw new Exception("Invalid budget accepted");
 }
+// Actual viewer preset policy, with no StereoKit/GPU dependency.
+foreach(bool xr in new[]{false,true}) {
+    var fast=ViewerQualityPresets.Create(ViewerQualityPreset.Fast,xr);
+    var balanced=ViewerQualityPresets.Create(ViewerQualityPreset.Balanced,xr);
+    var high=ViewerQualityPresets.Create(ViewerQualityPreset.High,xr);
+    Check(fast.Budget==30_000&&balanced.Budget==50_000&&high.Budget==75_000,"preset budgets");
+    Check(fast.RenderScale==(xr ? .60f : 1f)&&balanced.RenderScale==(xr ? .70f : 1f)&&high.RenderScale==1f,"preset render scales");
+    foreach(var q in new[]{fast,balanced,high}) {
+        q.Validate();
+        Check(q.Radius==2&&q.IntervalSeconds==.2f&&q.PrefetchEnabled&&q.DirectionalPrefetch&&q.JacobianSelection&&q.DedicatedSelectionHeap&&!q.ProfileSelection,"common preset algorithm");
+        Check(q.PrefetchFraction==.10f&&q.PredictionGain==.75f&&q.Enabled&&q.StaticShader&&q.TightBounds,"common preset tuning");
+        string file=Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".json");
+        try{q.Save(file);Check(DynamicQuality.Load(file)==q,"preset settings roundtrip");}finally{File.Delete(file);}
+    }
+    Check(ViewerQualityPresets.Name(fast,xr)=="Fast"&&ViewerQualityPresets.Name(balanced,xr)=="Balanced"&&ViewerQualityPresets.Name(high,xr)=="High","preset names");
+    Check(ViewerQualityPresets.Name(balanced with {JacobianSelection=false},xr)=="Custom","legacy/custom kernel not mislabelled");
+    Check(ViewerQualityPresets.Name(balanced with {Budget=12345},xr)=="Custom","explicit override not mislabelled");
+    Check(ViewerQualityPresets.SceneCap(fast,xr)==75_000&&ViewerQualityPresets.SceneCap(balanced,xr)==75_000&&ViewerQualityPresets.SceneCap(high,xr)==100_000,"scene headroom");
+    Check(ViewerQualityPresets.SceneCap(balanced with {Budget=200_000},xr)==200_000,"custom scene cap");
+    Check(ViewerSceneBudget.Remaining(ViewerQualityPresets.SceneCap(high,xr),0,high.Budget,true)==25_000,"High leaves object headroom");
+}
+Console.WriteLine("ViewerQualityPresets PASS: budgets, scales, tuning, roundtrip, custom detection and capacity.");
+
 int total=ViewerSceneBudget.Total(50_000);
 Check(total==75_000,"Quest default total");
 Check(ViewerSceneBudget.Total(100_000)==100_000,"large startup override");

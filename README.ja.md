@@ -1,4 +1,4 @@
-# GaussianSplat-DotNet v0.1.7
+# GaussianSplat-DotNet v0.1.8
 
 Linux・Meta Quest向けの3D Gaussian Splatting描画ライブラリ／ビューワです．Pure C#によるモデル処理とCPUソート，HLSLによる描画，StereoKitを利用します．
 
@@ -42,14 +42,15 @@ make gaussianart-demo
 make gaussianart-demo2
 ```
 
-Linux側は従来のViewerです．Questの統合UIは含まれません．
+Linux側は従来のViewerです．Dynamic Viewerでは同じ品質プリセットを利用できますが，Questの統合Scene／Object UIは含まれません．
 
-## 動的選別の設定
+## 品質設定
 
-新規Viewer設定ではPrefetch ON，Directional，Jacobian，Fixed Heap（予測gain 0.75，先読み予算最大10％）を標準とします．既存の保存設定は自動上書きしません．QualityのReset qualityで初期値に戻し，Save settingsで保存できます．Advancedで従来方式との切替もできます．Questの解像度設定は別途維持されます．
+QualityからFast（30,000個・60％），Balanced（50,000個・70％，推奨），High（75,000個・100％，Quest 2では重くなる場合あり）の3種類を選択できます．選択時に保存され，再起動後にモデル予算と描画解像度がまとめて反映されます．現在のモデルは変更されません．Linuxの非XR表示では解像度は100％です．
 
+いずれもRadius 2σ，Interval 0.20秒，Directional先読み，Jacobian，Fixed Heapを使用します．既存設定と起動引数は引き続き有効で，一致しない設定はCustomと表示します．内部アルゴリズムの切替は通常UIから除き，ライブラリAPIや設定JSONは維持します．
 先読みは頭部回転に伴う描画欠落を減らすためのもので，FPS向上を保証するものではありません．実測結果と制約は[選別技術資料](docs/V017-SELECTION.md)に記載しています．
 
 ## 開発と制約
 
-`make release-check` で回帰検査を実行できます．[ライブラリ利用方法](docs/LIBRARY.md)・[GaussianArt](samples/GaussianArt/README.md)・[リリースノート](RELEASE_NOTES.md)．モデル間の透明合成は厳密な全体ソートではありません．パススルーに実物による遮蔽はありません．GLBのDynamic選択，SPZ対応，LLM／SVGによる自動生成は未実装です．外部データは同梱しません．
+`make release-check` で回帰検査を実行できます．[ライブラリ利用方法](docs/LIBRARY.md)・[GaussianArt](samples/GaussianArt/README.md)・[リリースノート](RELEASE_NOTES.md)・[内部構成](docs/V018-REFACTORING.md)．モデル間の透明合成は厳密な全体ソートではありません．パススルーに実物による遮蔽はありません．GLBのDynamic選択，SPZ対応，LLM／SVGによる自動生成は未実装です．外部データは同梱しません．

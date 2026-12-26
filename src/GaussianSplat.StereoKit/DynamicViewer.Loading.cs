@@ -41,7 +41,7 @@ public sealed partial class DynamicViewer
         if(unified&&plan.RetainedCount>=ViewerSceneBudget.MaxModels){status="Scene model limit reached; remove a model";report(status);return;}
         int budget=unified?PlacementBudget(plan):ModelLoadBudget(false);
         if(budget<=0){status="No scene budget left; remove a model or raise the scene cap";report(status);return;}
-        var nextQuality=(unified?startupPreset:quality) with {Budget=budget,RenderScale=unified?nextRenderScale:quality.RenderScale};
+        var nextQuality=startupPreset with {Budget=budget};
         string? cameraPath=cameraIndex>=0&&cameraIndex<candidates.Length?candidates[cameraIndex].Path:null;
         string cache=Path.Combine(Path.GetDirectoryName(Path.GetFullPath(settingsPath))!,"camera-cache");
         var request=new LoadRequest(path,EffectiveLoadMode(path),adding,plan.ReplaceId,selectedScene,restoreHome,nextQuality,cameraPath,cache);

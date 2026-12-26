@@ -97,3 +97,7 @@ See [v0.1.4 release checklist](docs/V014-RELEASE-CHECK.md). `make release-check`
 ## v0.1.7 release regression
 
 `make release-check` includes the dev6/7/8 independent math and mock launch tests, CoreSmoke preset/backward compatibility and selection parity, library build, scene and GaussianArt checks. See [v0.1.7 checklist](docs/V017-RELEASE-CHECK.md) and [observational Quest results](docs/V017-SELECTION.md). The release preparation environment does not have .NET/Android SDK or a Quest headset; local compilation, C# tests and the exact final APK device checks are mandatory before publication.
+
+## v0.1.8 preset and refactoring regression
+
+`make viewer-scene-test` checks the actual preset definitions, settings roundtrip, custom detection and total-cap headroom, in addition to the existing scene tests. CoreSmoke runs the separated prediction, prefetch, fast kernel, fixed heap and Jacobian groups in the original order, including optional model benchmarks. `make release-check` is required before publishing. See [release checklist](docs/V018-RELEASE-CHECK.md) and [refactoring notes](docs/V018-REFACTORING.md).

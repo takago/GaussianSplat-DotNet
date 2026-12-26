@@ -76,7 +76,7 @@ make quest-start # Select Scene -> room.ply
 ## 3. In the viewer / ビューワでの操作
 
 1. In the unified Quest viewer, choose **Select Scene**, select the model, confirm its matching `.cameras.json` and load. Camera controls are below the background name. Linux retains the existing load UI.
-2. Quality: 50,000 Gaussians, 2.0 sigma, Interval 0.20 s (new default; old saved settings take precedence), Quest 70% fresh render scale. Use Reset quality if necessary; scale changes require restart.
+2. Quality: choose Balanced (50,000 Gaussians, 2.0 sigma, interval 0.20 s, Quest 70%) and restart if necessary. Old saved settings and explicit launch overrides take precedence.
 3. Navigation / transform: Previous view / Next view / First view. Use Forward/Back/Left/Right/Up/Down to move, Scene scale to adjust scale and Pitch/Roll for level correction. Return to camera returns to the selected captured viewpoint.
 4. Save Home preserves placement per model and mode; Go Home restores it. Overview temporarily shows a miniature view. Models selects another file.
 5. For a hand-held model use **Add Object** on Quest and transfer it with `make quest-push-object`. Camera metadata is optional.

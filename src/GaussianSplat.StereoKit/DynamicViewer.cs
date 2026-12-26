@@ -24,7 +24,7 @@ public sealed partial class DynamicViewer : IDisposable
     private readonly bool unified;
     // Optional host-owned controls, invoked inside the main panel on the SK frame thread.
     public Action? DrawHostControls { get; set; }
-    private bool showMonitor,advanced;
+    private bool showMonitor;
     private string cameraStatus="";
     private float objectScale=.375f;
     private bool overview;
@@ -34,8 +34,8 @@ public sealed partial class DynamicViewer : IDisposable
     private ReferenceCamera[] references=[];
     private System.Numerics.Vector3 sourceUp=System.Numerics.Vector3.UnitY;
     private ModelNormalization normalization;
-    private Pose pose,mainPanel,movePanel,qualityPanel,modelsPanel,monitorPanel;
-    private bool placed,showMove,showQuality,showModels,sceneMode,draw=true,disposed;
+    private Pose pose,mainPanel,movePanel,modelsPanel,monitorPanel;
+    private bool placed,showMove,showModels,sceneMode,draw=true,disposed;
     private float scale=1,pitch,yaw,roll,step=.5f;
     private double lastFrame,lastReport;
     private string status="Choose a model",fps="Measuring",lastMode="";
@@ -46,7 +46,7 @@ public sealed partial class DynamicViewer : IDisposable
         bool xr,Action<string> report,bool unified,float size=.8f,bool flip=false,float trim=0,float fov=60) {
         quality.Validate();this.shader=shader;this.quality=quality;this.settingsPath=settingsPath;this.modelDirectory=modelDirectory;
         this.xr=xr;this.report=report;this.size=size;this.flip=flip;this.trim=trim;this.fov=fov;startupScale=xr?quality.RenderScale:1;
-        this.unified=unified;startupPreset=quality;nextRenderScale=quality.RenderScale;sceneStartupBudget=quality.Budget;sceneBudgetLimit=ViewerSceneBudget.Total(quality.Budget);
+        this.unified=unified;startupPreset=quality;sceneStartupBudget=quality.Budget;sceneBudgetLimit=ViewerQualityPresets.SceneCap(quality,xr);
         pendingPath=initialPath;showModels=!unified||initialPath!=null;Refresh();
     }
     private Vec3 Forward(){var f=Input.Head.Forward;f=new Vec3(f.x,0,f.z);return f.Length>.001f?f/f.Length:new Vec3(0,0,-1);}
@@ -54,8 +54,8 @@ public sealed partial class DynamicViewer : IDisposable
         var h=Input.Head;var f=Forward();var r=new Vec3(-f.z,0,f.x);var p=h.position+f*front+r*side+new Vec3(0,up,0);return new Pose(p,Quat.LookAt(p,h.position));
     }
     private void PlacePanels(){
-        if(unified){mainPanel=Panel(.33f,.16f,.78f);modelsPanel=movePanel=qualityPanel=monitorPanel=globalPanel=Panel(-.33f,.16f,.78f);}
-        else {mainPanel=Panel(.47f,.18f,.78f);modelsPanel=Panel(-.48f,.18f,.78f);movePanel=Panel(-.48f,-.23f,.78f);qualityPanel=Panel(.48f,-.23f,.78f);monitorPanel=Panel(0,.32f,1f);}
+        if(unified){mainPanel=Panel(.33f,.16f,.78f);modelsPanel=movePanel=monitorPanel=globalPanel=Panel(-.33f,.16f,.78f);}
+        else {mainPanel=Panel(.47f,.18f,.78f);modelsPanel=Panel(-.48f,.18f,.78f);movePanel=Panel(-.48f,-.23f,.78f);globalPanel=Panel(.48f,-.23f,.78f);monitorPanel=Panel(0,.32f,1f);}
     }
     private void Place(){grab.Reset();overview=false;var h=Input.Head;pose=new Pose(h.position+Forward()*(sceneMode?2f:.45f)-new Vec3(0,sceneMode?1f:.25f,0),Quat.Identity);scale=sceneMode?10:objectScale;pitch=yaw=roll=0;}
     private System.Numerics.Quaternion HeadHeading(){var h=Input.Head;return ViewerHome.Heading(h.Forward,System.Numerics.Vector3.Transform(System.Numerics.Vector3.UnitX,(System.Numerics.Quaternion)h.orientation));}
@@ -97,12 +97,12 @@ public sealed partial class DynamicViewer : IDisposable
             if(engine!=null){
                 if(engine.CanAnimate){UI.Label(engine.ClipLabel);if(UI.Button(engine.Playing?"Pause animation":"Play animation"))engine.ToggleAnimation();UI.SameLine();if(UI.Button("Restart"))engine.RestartAnimation();if(engine.ClipCount>1&&UI.Button("Next clip"))engine.NextClip();}
                 if(UI.Button(sceneMode?"Navigation / transform":"Object control"))showMove=!showMove;
-                UI.SameLine();if(UI.Button("Quality"))showQuality=!showQuality;
                 if(UI.Button("Save Home"))SaveHome();UI.SameLine();if(UI.Button("Go Home"))GoHome();
                 if(sceneMode&&UI.Button(overview?"Return from overview":"Overview"))ToggleOverview();
                 if(!overview&&sceneMode&&references.Length>0&&UI.Button("Return to camera"))ApplyReference();
                 if(!sceneMode&&UI.Button("Bring to hand")){Place();engine.RefreshSelection();}
             }
+            if(UI.Button(showGlobal?"Close quality":"Quality"))showGlobal=!showGlobal;
             if(UI.Button("Monitor"))showMonitor=!showMonitor;
             if(UI.Button(draw?"Draw: ON":"Draw: OFF")){draw=!draw;grab.Reset();if(draw)engine?.RefreshSelection();}
             if(UI.Button("Recenter panels"))PlacePanels();
@@ -156,8 +156,7 @@ public sealed partial class DynamicViewer : IDisposable
             UI.SameLine();if(UI.Button("Down"))pose.position-=new Vec3(0,step*sign,0);
             if(UI.Button("Reset transform")){if(!sceneMode||!ApplyReference()){Place();engine?.RefreshSelection();}}UI.WindowEnd();
         }
-        if(showQuality)QualityPanel();
-        if(unified&&showGlobal)DrawGlobalPanel();
+        if(showGlobal)DrawGlobalPanel();
         if(!beforeTransform.Equals((pose.position,pose.orientation,scale,pitch,yaw,roll)))grab.Reset();
         SelectObjectOnPinch();
         if(xr&&directGrab&&!sceneMode&&draw&&engine!=null)grab.Step(ref pose,ref scale,Quat.FromAngles(pitch,yaw,roll));
@@ -167,7 +166,7 @@ public sealed partial class DynamicViewer : IDisposable
         }
         if(now-lastReport>=2&&intervals.Count>0){intervals.Sort();double P(double p)=>intervals[Math.Clamp((int)Math.Ceiling(p*intervals.Count)-1,0,intervals.Count-1)];
             fps=$"FPS {1000/intervals.Average():F1} | P95 {P(.95):F1} ms | P99 {P(.99):F1} ms";
-            if(engine is {IsDynamic:true}){var s=engine.Statistics;report($"v0.1.7 {fps} N={s.SelectedCount} budget={quality.Budget} kernel={quality.SelectionKernelName} heap={(quality.DedicatedSelectionHeap?"fixed":"standard")} camera={CameraMode} display={w}x{h} scale={startupScale:F2} select_ms={s.SelectMilliseconds:F2} prepare_ms={s.PrepareMilliseconds:F2} commit_ms={s.CommitMilliseconds:F2} sort_ms={s.SortMilliseconds:F2} keep={s.Retention:F3} updates={s.Updates} discarded={s.Discarded} request_age_ms={s.RequestAgeMilliseconds:F1} selecting={s.Selecting} pending_age_ms={s.PendingAgeMilliseconds:F1} view_error_deg={s.ViewErrorDegrees:F1} eligible={s.EligibleCount} empty_results={s.EmptyResults} holding_previous={s.HoldingPrevious} managed_bytes={GC.GetTotalMemory(false)}");}
+            if(engine is {IsDynamic:true}){var s=engine.Statistics;report($"v0.1.8 {fps} N={s.SelectedCount} budget={quality.Budget} kernel={quality.SelectionKernelName} heap={(quality.DedicatedSelectionHeap?"fixed":"standard")} camera={CameraMode} display={w}x{h} scale={startupScale:F2} select_ms={s.SelectMilliseconds:F2} prepare_ms={s.PrepareMilliseconds:F2} commit_ms={s.CommitMilliseconds:F2} sort_ms={s.SortMilliseconds:F2} keep={s.Retention:F3} updates={s.Updates} discarded={s.Discarded} request_age_ms={s.RequestAgeMilliseconds:F1} selecting={s.Selecting} pending_age_ms={s.PendingAgeMilliseconds:F1} view_error_deg={s.ViewErrorDegrees:F1} eligible={s.EligibleCount} empty_results={s.EmptyResults} holding_previous={s.HoldingPrevious} managed_bytes={GC.GetTotalMemory(false)}");}
             else if(engine!=null){var s=engine.Statistics;report($"Unified {engine.Mode} {fps} N={s.SelectedCount}/{s.SourceCount} display={w}x{h} scale={startupScale:F2} sort_ms={s.SortMilliseconds:F2} pose_ms={engine.PoseMilliseconds:F2}");}
             if(unified&&SceneCount>0)report($"Scene {fps} models={SceneCount} visible={VisibleCount} N={DrawnCount} reserved={SceneReserved}/{sceneBudgetLimit} managed_bytes={GC.GetTotalMemory(false)}");
             // The active entry is a UI selection, not necessarily the background.
@@ -180,55 +179,6 @@ public sealed partial class DynamicViewer : IDisposable
     private void ReportSelectionTiming(int id,bool scene,ViewerRenderSession session) {
         var s=session.Statistics;
         report(FormattableString.Invariant($"SelectionTiming id={id} scene={scene} N={s.SelectedCount} reserved={session.ReservedCount} source={s.SourceCount} applied={s.HasAppliedSelection} selecting={s.Selecting} select_ms={s.SelectMilliseconds:F2} prepare_ms={s.PrepareMilliseconds:F2} commit_ms={s.CommitMilliseconds:F2} sort_ms={s.SortMilliseconds:F2} request_age_ms={s.RequestAgeMilliseconds:F1} pending_age_ms={s.PendingAgeMilliseconds:F1} applied_age_ms={s.AppliedRequestAgeMilliseconds:F1} resident_age_ms={s.ResidentDataAgeMilliseconds:F1} first_draw_submit_age_ms={s.FirstDrawSubmitAgeMilliseconds:F1} view_error_deg={s.ViewErrorDegrees:F1} view_error_source_units={s.ViewPositionErrorSourceUnits:F5} keep={s.Retention:F3} updates={s.Updates} discarded={s.Discarded} empty_results={s.EmptyResults} holding_previous={s.HoldingPrevious}"));
-    }
-    private void QualityPanel() {
-        if(loading!=null)return; // keep the load's captured budget and policy consistent
-        var next=quality;float radius=next.Radius,interval=next.IntervalSeconds,cost=next.CostPenalty,margin=next.Margin,retention=next.Retention,rs=next.RenderScale;
-        bool live=engine==null||engine.IsDynamic;
-        int limit=engine is {IsDynamic:true}?capacity:AvailableBudget(false);
-        UI.WindowBegin(unified?"Model quality":"Dynamic quality",ref qualityPanel,new Vec2(.34f,0));
-        if(unified){if(UI.Button("Close"))CloseDetails();if(engine!=null)UI.Label($"#{activeId} {Path.GetFileName(activePath)}");}
-        UI.Label(live?$"Budget {next.Budget:N0} / capacity {(engine==null?next.Budget:capacity):N0}":$"Next load budget {next.Budget:N0} (reload model)");
-        if(UI.Button("Half budget"))next=next with {Budget=Math.Max(1,next.Budget/2)};
-        if(UI.Button("Double budget"))next=next with {Budget=Math.Min(limit,next.Budget*2)};
-        UI.Label($"Radius {radius:F2}");UI.HSlider("Radius",ref radius,1,3,.25f);
-        if(live){
-            UI.Label($"Interval {interval:F2}s");UI.HSlider("Interval",ref interval,.2f,3,.1f);
-            if(UI.Button(advanced?"Hide advanced":"Advanced"))advanced=!advanced;
-            if(advanced){UI.Label($"Cost {cost:F1}");UI.HSlider("Cost",ref cost,0,4,.25f);
-                UI.Label($"Margin {margin:P0}");UI.HSlider("Margin",ref margin,0,.5f,.05f);
-                UI.Label($"Retention {retention:P0}");UI.HSlider("Retention",ref retention,0,1,.05f);}
-            if(UI.Button(next.Enabled?"Selection: live":"Selection: frozen"))next=next with {Enabled=!next.Enabled};
-            if(sceneMode&&engine is {IsDynamic:true}) {
-                if(UI.Button(next.PrefetchEnabled?"Prefetch: ON":"Prefetch: OFF"))next=next with {PrefetchEnabled=!next.PrefetchEnabled};
-                if(advanced) {
-                    if(UI.Button(next.DirectionalPrefetch?"Method: Directional":"Method: Dual camera"))
-                        next=next with {DirectionalPrefetch=!next.DirectionalPrefetch};
-                    float gain=next.PredictionGain,reserve=next.PrefetchFraction;
-                    UI.Label($"Prediction gain {gain:P0}");UI.HSlider("Prediction gain",ref gain,0,1,.25f);
-                    UI.Label($"Prefetch reserve {reserve:P0}");UI.HSlider("Prefetch reserve",ref reserve,0,.10f,.05f);
-                    next=next with {PredictionGain=gain,PrefetchFraction=reserve};
-                }
-            }
-            if(advanced&&UI.Button(next.JacobianSelection?"Kernel: Jacobian":next.FastSelection?"Kernel: Fast":"Kernel: Legacy"))
-                next=next.JacobianSelection?next with {FastSelection=false,JacobianSelection=false}:
-                    next.FastSelection?next with {JacobianSelection=true}:next with {FastSelection=true};
-            if(advanced&&UI.Button(next.DedicatedSelectionHeap?"Heap: Fixed":"Heap: Standard"))next=next with {DedicatedSelectionHeap=!next.DedicatedSelectionHeap};
-            if(advanced&&UI.Button(next.ProfileSelection?"Selection profile: ON":"Selection profile: OFF"))next=next with {ProfileSelection=!next.ProfileSelection};
-        }
-        if(xr&&!unified){UI.Label($"Render scale {rs:P0} (restart; active {startupScale:P0})");UI.HSlider("Resolution",ref rs,.5f,1,.05f);}
-        if(!live||advanced){if(UI.Button(next.TightBounds?"Tight: ON":"Tight: OFF"))next=next with {TightBounds=!next.TightBounds};
-            if(live&&UI.Button(next.StaticShader?"Static shader: ON":"Static shader: OFF"))next=next with {StaticShader=!next.StaticShader};}
-        next=next with {Radius=radius,IntervalSeconds=interval,CostPenalty=cost,Margin=margin,Retention=retention,RenderScale=rs};
-        try {
-            if(UI.Button("Load settings")){next=DynamicQuality.Load(settingsPath);if(next.Budget>limit)throw new InvalidOperationException("Saved budget exceeds capacity; restart to apply");}
-            if(UI.Button("Reset quality"))next=DynamicQuality.ViewerDefaults(budget:Math.Min(50000,limit),renderScale:unified&&xr ? .70f : xr ? .75f : 1);
-            if(unified)next=next with {RenderScale=nextRenderScale};
-            if(next!=quality){engine?.SetQuality(next);quality=next;}
-            if(UI.Button("Save settings")){quality.Save(settingsPath);if(unified)startupPreset=quality;status="Saved settings";}
-        }catch(Exception e){status=e.Message;report(status);}
-        if(unified)UI.Label(status);
-        UI.WindowEnd();
     }
     public void Dispose(){if(disposed)return;disposed=true;loadCancel?.Cancel();try{loading?.GetAwaiter().GetResult();}catch(Exception e){report("Load shutdown: "+e.Message);}finally{loadCancel?.Dispose();DisposeScene();}}
 }

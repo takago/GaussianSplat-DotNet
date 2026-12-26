@@ -3,7 +3,7 @@
 The main panel separates Select Scene (one background, replaced only after a
 successful load) and Add Object (additional independently grabbable instances).
 Passthrough stays at the top, including minimized mode. The current background
-and object list are separate. Select a loaded entry for Transform or Quality.
+and object list are separate. Select a loaded entry for Transform. Quality is global and applies after restart.
 No Scene removes only the background, without deleting its source file.
 Objects retain their render sessions, poses, visibility and animation state
 when the background changes. A failed/cancelled preparation leaves the old

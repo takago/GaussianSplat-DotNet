@@ -1,21 +1,16 @@
-# GaussianSplat-DotNet v0.1.7
+# GaussianSplat-DotNet v0.1.8
 
-Predictive view-dependent Gaussian selection and CPU selection optimizations for Linux and Quest, based on v0.1.6's unified viewer.
+Usability and maintenance release based on v0.1.7. The existing projection, ranking, predictive selection, rendering and model formats are unchanged.
 
 ## Changes
 
-- Predict head motion and reserve up to 10% of the existing Gaussian budget for anticipated view changes. Directional is the recommended single-scan approximation; Dual camera and OFF are available.
-- Faster CPU selection: shared perspective Jacobian rows and a fixed-capacity top-K heap. Legacy/Fast and Standard heap remain selectable for comparison and fallback. No new dependencies or GPU shader changes.
-- New dynamic Viewer presets enable Directional prefetch, Jacobian and Fixed Heap. Existing saved settings and explicit library defaults remain compatible; use Reset quality and Save settings to adopt the new preset.
-- Keep concise per-request selection diagnostics and optional profiling; verbose prediction comparisons are opt-in in the bundled Viewer.
-- Preserve scene/object management, direct grab, passthrough, reference camera navigation, GaussianArt and existing PLY/SPLAT/GLB paths.
+- Global Quality presets: Fast (30k / 60% XR), Balanced (50k / 70% XR, recommended), High (75k / 100% XR). Select to save, then restart the viewer to apply; current model allocations stay unchanged until restart. High has a 100k initial scene cap; Fast and Balanced have 75k. High can be slow on Quest 2.
+- Remove per-model algorithm switches from the normal Viewer UI. All three presets use Directional prefetch, Jacobian, Fixed Heap, radius 2 and a 0.20 s selection interval. Existing JSON and explicit launch overrides retain their behavior (Custom if not matching a preset). Advanced scene capacity remains optional.
+- Separate selection orchestration, legacy/optimized projection kernels, quality settings, model source, renderer prediction/selection and statistics into focused files. Separate independent CPU test groups. No new dependencies, public API changes or hot-loop changes.
+- Preserve scene/object handling, direct grab, capture camera navigation, passthrough, animated GLB and GaussianArt. Existing library defaults remain unchanged.
 
-## Evidence and limitations
+## Upgrade and verification
 
-Quest 2 dev8 logs show successful Jacobian + Fixed operation on train.splat at 50,000 selected Gaussians and 0.75 render scale. With active prefetch and 50k results, the observed mean selection time was 302.7 ms (135 requests), compared with 320.2 ms for dev7 Fast + Fixed (79 requests). Head trajectories and thermal conditions were not controlled; these are not guaranteed speedups or a comparison against v0.1.6. No empty selections were reported by the periodic counters in those logs. Visual coverage, exact release APK and full regression checks require local verification. Directional prefetch does not anticipate translation or pure roll, and does not guarantee lower latency or higher FPS.
+Same Android application ID and signing policy; version code 17 (also upgrades dev1's code 16). Install over the existing app with the same key. Existing files and settings remain. APK: `GaussianSplat-Viewer-v0.1.8-arm64.apk`.
 
-## Upgrade
-
-Same Android application ID and signing key; application version code 15. Install over the existing app, retaining models and settings. APK: `GaussianSplat-Viewer-v0.1.7-arm64.apk`. External scan data are not bundled. No full covariance precomputation, new projection SIMD, spatial index or SPZ support in this release.
-
-See [README](README.md), [Quest guide](QUEST.md), [selection design](docs/V017-SELECTION.md), [release checklist](docs/V017-RELEASE-CHECK.md) and [notices](docs/THIRD-PARTY-NOTICES.md).
+See [README](README.md), [Quest guide](QUEST.md), [release checklist](docs/V018-RELEASE-CHECK.md) and [refactoring notes](docs/V018-REFACTORING.md). No new performance claim is made. SPZ, covariance precomputation, new SIMD and new spatial indexing are outside this release. External model data are not bundled.

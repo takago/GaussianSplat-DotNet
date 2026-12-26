@@ -56,7 +56,7 @@ public sealed partial class DynamicViewer
         normalization,sourceUp,activeMinimum,activeMaximum,cameraStatus,pose,scale,pitch,yaw,roll,objectScale,step,draw,directGrab,overview,overviewReturn);
 
     private void RestoreActive(SceneEntry m) {
-        activeId=m.Id;activePath=m.Path;engine=m.Session;quality=unified?m.Quality with {RenderScale=nextRenderScale}:m.Quality;capacity=m.Capacity;
+        activeId=m.Id;activePath=m.Path;engine=m.Session;quality=m.Quality;capacity=m.Capacity;
         sceneMode=m.SceneMode;referenceSelection=m.ReferenceSelection;references=m.References;referenceIndex=m.ReferenceIndex;
         normalization=m.Normalization;sourceUp=m.SourceUp;activeMinimum=m.Minimum;activeMaximum=m.Maximum;cameraStatus=m.CameraStatus;
         pose=m.Pose;scale=m.Scale;pitch=m.Pitch;yaw=m.Yaw;roll=m.Roll;objectScale=m.ObjectScale;step=m.Step;
@@ -120,8 +120,8 @@ public sealed partial class DynamicViewer
             var target=parked[0];parked.RemoveAt(0);RestoreActive(target);
         } else {
             status="Choose a model";cameraStatus="";references=[];referenceIndex=0;referenceSelection=false;
-            sceneMode=false;overview=false;draw=true;showMove=false;showQuality=false;lastMode="";
-            quality=quality with {Budget=sceneStartupBudget};
+            sceneMode=false;overview=false;draw=true;showMove=false;lastMode="";
+            quality=startupPreset;
         }
         report($"Scene removed #{oldId}; models={SceneCount}");
     }
