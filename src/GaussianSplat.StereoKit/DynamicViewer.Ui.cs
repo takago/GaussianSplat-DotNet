@@ -1,0 +1,111 @@
+using GaussianSplat.Core;
+using StereoKit;
+
+namespace GaussianSplat.StereoKit;
+
+public sealed partial class DynamicViewer
+{
+    // Unified Quest presentation only. Existing scene sessions and renderer
+    // lifetimes remain owned by DynamicViewer and DynamicViewer.Scene.
+    private enum Detail { None, Files, Transform, Quality, Global, Monitor }
+    private bool compact,showGlobal,loadOptions;
+    private int confirmRemoveId;
+    private float nextRenderScale;
+    private DynamicQuality startupPreset=null!;
+    private Pose globalPanel;
+
+    private static string ShortName(string name,int max=19)=>name.Length<=max?name:name[..(max-3)]+"...";
+    private void CloseDetails(){showModels=showMove=showQuality=showMonitor=showGlobal=false;}
+    private void ToggleDetail(Detail detail){
+        bool wasOpen=detail switch {Detail.Files=>showModels,Detail.Transform=>showMove,Detail.Quality=>showQuality,Detail.Global=>showGlobal,Detail.Monitor=>showMonitor,_=>false};
+        CloseDetails();confirmRemoveId=0;
+        if(wasOpen)return;
+        switch(detail){
+            case Detail.Files:showModels=true;if(loading==null){selectedPath=null;Refresh();}break;
+            case Detail.Transform:showMove=true;break;
+            case Detail.Quality:showQuality=true;break;
+            case Detail.Global:showGlobal=true;break;
+            case Detail.Monitor:showMonitor=true;break;
+        }
+    }
+    private void ToggleVisible(int id){
+        if(loading!=null)return;
+        if(id==activeId&&engine!=null){draw=!draw;grab.Reset();if(draw)engine.RefreshSelection();return;}
+        int i=parked.FindIndex(m=>m.Id==id);if(i<0)return;
+        var m=parked[i];parked[i]=m with {Visible=!m.Visible};if(!m.Visible)m.Session.RefreshSelection();
+    }
+    private void DrawUnifiedMain(){
+        UI.WindowBegin("Gaussian viewer",ref mainPanel,new Vec2(compact ? .27f : .36f,0));
+        // Host-owned passthrough control is always first, even while loading or compact.
+        DrawHostControls?.Invoke();
+        if(UI.Button(compact?"Expand panel":"Minimize panel")){
+            compact=!compact;CloseDetails();confirmRemoveId=0;
+        }
+        if(compact){UI.WindowEnd();return;}
+        UI.Label(fps.Split('|')[0].Trim());
+        UI.Label($"Draw {DrawnCount:N0} | reserve {SceneReserved:N0}/{sceneBudgetLimit:N0}");
+        if(loading!=null){
+            UI.Label("Loading "+ShortName(Path.GetFileName(loadingPath!),26));
+            if(UI.Button("Cancel load"))loadCancel?.Cancel();
+            if(UI.Button("Recenter panels"))PlacePanels();
+            UI.WindowEnd();return;
+        }
+        UI.Label($"Scene {SceneCount}/{ViewerSceneBudget.MaxModels} | visible {VisibleCount}");
+        if(modelDirectory!=null&&UI.Button(showModels?"Close files":"+ Add / load model"))ToggleDetail(Detail.Files);
+        // Stable ID order: selecting an object never reorders the list.
+        var rows=parked.Select(m=>(Id:m.Id,Path:m.Path,Visible:m.Visible)).ToList();
+        if(engine!=null)rows.Add((activeId,activePath!,draw));
+        foreach(var m in rows.OrderBy(m=>m.Id)){
+            string name=ShortName(Path.GetFileName(m.Path));
+            if(UI.Button($"{(m.Id==activeId?"> ":"")}#{m.Id} {name}")){
+                if(m.Id!=activeId){SelectSceneEntry(m.Id);confirmRemoveId=0;if(overview&&showMove)CloseDetails();}
+            }
+            UI.SameLine();if(UI.Button(m.Visible?$"Hide #{m.Id}":$"Show #{m.Id}"))ToggleVisible(m.Id);
+        }
+        if(engine!=null){
+            UI.Label($"Selected #{activeId} | {engine.Mode} | {(sceneMode?"Scene":"Object")}");
+            if(engine.CanAnimate){
+                if(UI.Button(engine.Playing?"Pause":"Play"))engine.ToggleAnimation();
+                UI.SameLine();if(UI.Button("Restart"))engine.RestartAnimation();
+                if(engine.ClipCount>1){UI.Label(engine.ClipLabel);if(UI.Button("Next clip"))engine.NextClip();}
+            }
+            if(sceneMode){
+                if(UI.Button(overview?"Return from overview":"Overview")){ToggleOverview();if(overview&&showMove)CloseDetails();}
+                if(!overview&&references.Length>0&&UI.Button("Return to camera"))ApplyReference();
+            }else if(UI.Button("Bring to hand")){Place();engine.RefreshSelection();}
+            if(!overview){if(UI.Button(showMove?"Close transform":"Transform"))ToggleDetail(Detail.Transform);UI.SameLine();}
+            if(UI.Button(showQuality?"Close quality":"Quality"))ToggleDetail(Detail.Quality);
+            if(confirmRemoveId==activeId){
+                UI.Label($"Remove instance #{activeId}? (file kept)");
+                if(UI.Button("Confirm remove")){RemoveActive();CloseDetails();confirmRemoveId=0;}
+                UI.SameLine();if(UI.Button("Cancel remove"))confirmRemoveId=0;
+            }else if(UI.Button("Remove selected"))confirmRemoveId=activeId;
+        }
+        if(UI.Button(showGlobal?"Close settings":"Settings"))ToggleDetail(Detail.Global);
+        UI.SameLine();if(UI.Button(showMonitor?"Close monitor":"Monitor"))ToggleDetail(Detail.Monitor);
+        if(UI.Button("Recenter panels"))PlacePanels();
+        UI.SameLine();if(UI.Button("Exit"))SK.Quit();
+        // Full paths and loading errors remain available; normal status is compact.
+        if(status.StartsWith("Load error:")||status.StartsWith("Camera ignored")||status.StartsWith("No scene budget")||status.StartsWith("Scene model limit"))UI.Label(status);
+        UI.WindowEnd();
+    }
+    private void DrawGlobalPanel(){
+        if(loading!=null)return;
+        UI.WindowBegin("Viewer settings",ref globalPanel,new Vec2(.35f,0));
+        if(UI.Button("Close"))CloseDetails();
+        UI.Label($"Scene reserve {SceneReserved:N0}/{sceneBudgetLimit:N0}");
+        UI.Label("Total cap (session only)");
+        if(UI.Button("Cap -25k"))sceneBudgetLimit=ViewerSceneBudget.AdjustTotal(sceneBudgetLimit,SceneReserved,-1);
+        UI.SameLine();if(UI.Button("Cap +25k"))sceneBudgetLimit=ViewerSceneBudget.AdjustTotal(sceneBudgetLimit,SceneReserved,1);
+        UI.Label($"Resolution {nextRenderScale:P0} (active {startupScale:P0})");
+        UI.HSlider("Resolution",ref nextRenderScale,.5f,1,.05f);
+        UI.Label("Save and restart to apply resolution");
+        if(UI.Button("Save startup settings")){
+            try{var next=startupPreset with {RenderScale=nextRenderScale};next.Save(settingsPath);startupPreset=next;status="Saved startup settings; restart to apply";report(status);}
+            catch(Exception e){status="Settings error: "+e.Message;report(status);}
+        }
+        if(UI.Button("Reset resolution"))nextRenderScale=.75f;
+        if(status.StartsWith("Saved startup")||status.StartsWith("Settings error"))UI.Label(status);
+        UI.WindowEnd();
+    }
+}

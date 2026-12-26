@@ -21,7 +21,7 @@ public sealed partial class DynamicViewer
     private readonly int sceneStartupBudget;
     private int activeId,nextSceneId;
     private NVector3 activeMinimum,activeMaximum;
-    private bool showSceneObjects,loadingAdd;
+    private bool loadingAdd;
     private DynamicQuality? loadingQuality;
     private int ActiveReserved=>engine?.ReservedCount??0;
     private int ParkedReserved=>parked.Sum(m=>m.Reserved);
@@ -37,7 +37,7 @@ public sealed partial class DynamicViewer
         normalization,sourceUp,activeMinimum,activeMaximum,cameraStatus,pose,scale,pitch,yaw,roll,objectScale,step,draw,directGrab,overview,overviewReturn);
 
     private void RestoreActive(SceneEntry m) {
-        activeId=m.Id;activePath=m.Path;engine=m.Session;quality=m.Quality;capacity=m.Capacity;
+        activeId=m.Id;activePath=m.Path;engine=m.Session;quality=unified?m.Quality with {RenderScale=nextRenderScale}:m.Quality;capacity=m.Capacity;
         sceneMode=m.SceneMode;referenceSelection=m.ReferenceSelection;references=m.References;referenceIndex=m.ReferenceIndex;
         normalization=m.Normalization;sourceUp=m.SourceUp;activeMinimum=m.Minimum;activeMaximum=m.Maximum;cameraStatus=m.CameraStatus;
         pose=m.Pose;scale=m.Scale;pitch=m.Pitch;yaw=m.Yaw;roll=m.Roll;objectScale=m.ObjectScale;step=m.Step;
@@ -68,36 +68,6 @@ public sealed partial class DynamicViewer
             quality=quality with {Budget=sceneStartupBudget};
         }
         report($"Scene removed #{oldId}; models={SceneCount}");
-    }
-    private void DrawSceneObjectsPanel() {
-        int select=0;bool remove=false;
-        UI.WindowBegin("Scene objects",ref modelsPanel,new Vec2(.36f,0));
-        UI.Label($"Models {SceneCount}/{ViewerSceneBudget.MaxModels} | visible {VisibleCount}");
-        UI.Label($"Reserved {SceneReserved:N0}/{sceneBudgetLimit:N0} Gaussians");
-        if(loading!=null)UI.Label("Finish or cancel loading first");
-        else {
-            UI.Label("Total cap (higher may reduce FPS)");
-            if(UI.Button("Cap -25k"))sceneBudgetLimit=ViewerSceneBudget.AdjustTotal(sceneBudgetLimit,SceneReserved,-1);
-            UI.SameLine();if(UI.Button("Cap +25k"))sceneBudgetLimit=ViewerSceneBudget.AdjustTotal(sceneBudgetLimit,SceneReserved,1);
-            if(engine!=null) {
-                UI.Label($"#{activeId} {Path.GetFileName(activePath)} [selected]");
-                UI.Label($"{engine.Mode} | reserve {ActiveReserved:N0}");
-                if(UI.Button(draw?$"Hide #{activeId}":$"Show #{activeId}")){draw=!draw;grab.Reset();if(draw)engine.RefreshSelection();}
-                UI.SameLine();if(UI.Button("Remove selected"))remove=true;
-            }
-            for(int i=0;i<parked.Count;i++) {
-                var m=parked[i];UI.Label($"#{m.Id} {Path.GetFileName(m.Path)}");
-                UI.Label($"{m.Session.Mode} | reserve {m.Reserved:N0}");
-                if(UI.Button($"Select #{m.Id}"))select=m.Id;
-                UI.SameLine();if(UI.Button(m.Visible?$"Hide #{m.Id}":$"Show #{m.Id}")) {
-                    parked[i]=m with {Visible=!m.Visible};if(!m.Visible)m.Session.RefreshSelection();
-                }
-            }
-            if(UI.Button("Add / replace from files")){showSceneObjects=false;showModels=true;selectedPath=null;}
-        }
-        if(UI.Button("Close scene list"))showSceneObjects=false;
-        UI.WindowEnd();
-        if(remove)RemoveActive();else if(select!=0)SelectSceneEntry(select);
     }
     // Default new objects to a nearby position without changing the background.
     // An explicit saved Home still wins over this default.

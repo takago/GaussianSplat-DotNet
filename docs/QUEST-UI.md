@@ -1,0 +1,64 @@
+# Quest unified viewer — dev6 UI candidate
+
+Applies to the dev5 multi-model candidate. This is a UI-only change for the
+unified viewer (`make quest-dynamic`). Existing scene/session ownership, render
+backends, shaders, aggregate reservations, XR lifecycle and passthrough host
+are retained. The ordinary Quest viewer and Linux dynamic UI stay available.
+
+## Everyday operation
+
+- The existing Passthrough toggle is the first control in the main window,
+  independent of model selection. Minimize panel closes detail windows and
+  leaves the passthrough toggle and Expand panel visible. Rendering and
+  animation continue. Expand before cancelling a load or exiting.
+- The main window lists loaded instances in stable ID order. Select by name
+  (the `>` prefix marks the selected instance); Hide/Show affects only the
+  adjacent instance. Only the selected visible object accepts hand grab.
+- `+ Add / load model` opens a refreshed file picker. Choose Object/Scene,
+  check the camera for scenes, then Load selected model (first instance) or
+  Add to scene. The existing replacement operation is under Load options,
+  along with Restore Home and optional camera selection. Source files are
+  never removed by Remove selected / Confirm remove.
+- Pause/Play, Restart, Next clip (when applicable), Bring to hand, Overview
+  and Return to camera remain available for the selected model.
+- Transform, Quality, Settings, Monitor and the file picker are mutually
+  exclusive secondary windows. They default to the left of the user; the
+  main window defaults to the right. Recenter panels restores these positions.
+  A successful load closes all secondary windows. Existing panels can be
+  moved using StereoKit's window handles.
+- Transform retains existing movement direction conventions and Home controls.
+  Unified translation step can be as small as 1 cm, rotation increment 1
+  degree, and Object scale increment .01. The displayed world position is
+  informational, not a new coordinate-frame or anchor feature.
+- Quality adjusts the selected instance; dynamic-only controls are shown
+  only for the dynamic engine. Save settings retains the existing shared
+  startup-preset semantics; it does not save the entire scene.
+- Settings contains aggregate cap and render resolution. The cap is still
+  session-only. Resolution is a global next-start setting; Save startup
+  settings saves the new resolution to the startup preset (initial effective
+  quality, or the last explicitly saved quality preset) rather than adopting
+  an arbitrary selected object's budget. Restart to apply resolution.
+  A command-line SCALE override still takes precedence at the next launch.
+- Monitor shows total selected visible Gaussians and the existing selected
+  renderer diagnostics. The draw count is not pixel coverage. No new claim
+  about cross-instance transparency or throughput is made.
+
+## Acceptance on Quest
+
+1. Install without uninstalling and launch the train as in dev5.
+2. Toggle Passthrough before loading, during loading, after loading, and
+   minimized. Verify the model state and clip are not reset. Expand again.
+3. Add a magic circle; confirm the train remains, the picker closes, and both
+   rows are in the main panel. Select each in turn; order and visibility must
+   remain stable. Grab the magic circle and change its 1 cm movement step.
+4. Open Transform -> Quality -> Monitor -> Settings -> Files; at most one
+   secondary panel is visible. Minimize with a secondary panel open.
+5. Hide/show either model, cancel and then confirm removal, try replacement
+   through Load options, and test a cancelled/failed load. Check other models
+   are preserved. Recenter and repeat with passthrough enabled.
+6. Save a different resolution while the magic circle is selected, then
+   restart without SCALE. Check the initial model budget is not unintentionally
+   replaced by the magic circle's reservation. Compare FPS and logs to dev5.
+
+Patch application and static inspection are not C# compilation or XR testing.
+Run `make test`, `make dynamic-test`, `make quest-apk`, `make quest-install`.
