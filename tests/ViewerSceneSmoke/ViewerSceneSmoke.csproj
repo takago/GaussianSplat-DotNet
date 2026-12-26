@@ -2,6 +2,7 @@
   <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/GaussianSplat.Core/GaussianSplat.Core.csproj" />
+    <Compile Include="../../src/GaussianSplat.StereoKit/ViewerPlacementPlan.cs" Link="ViewerPlacementPlan.cs" />
     <Compile Include="../../src/GaussianSplat.StereoKit/ViewerSceneBudget.cs" Link="ViewerSceneBudget.cs" />
     <Compile Include="../../src/GaussianSplat.StereoKit/ViewerObjectHit.cs" Link="ViewerObjectHit.cs" />
   </ItemGroup>

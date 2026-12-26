@@ -1,0 +1,52 @@
+# Quest unified viewer: Scene and Object (dev10)
+
+The main panel separates Select Scene (one background, replaced only after a
+successful load) and Add Object (additional independently grabbable instances).
+Passthrough stays at the top, including minimized mode. The current background
+and object list are separate. Select a loaded entry for Transform or Quality.
+No Scene removes only the background, without deleting its source file.
+Objects retain their render sessions, poses, visibility and animation state
+when the background changes. A failed/cancelled preparation leaves the old
+background in place. The previous background and new renderer may coexist
+briefly during replacement; this can require extra transient memory.
+
+## Model files
+
+New uploads can explicitly specify the category:
+
+```sh
+make quest-push-scene MODEL=train.splat
+make quest-push-scene MODEL=train.cameras.json
+make quest-push-object MODEL=magic-circle.glb
+```
+
+The model root contains `scenes/` and `objects/`. Camera sidecars must be in the
+same folder as their scene. Supported model extensions in either folder are
+PLY, SPLAT and GLB; sidecars are never shown as loadable models. Old
+`make quest-push MODEL=...` still writes to the root. Existing flat and previous
+online-sample files are not moved/deleted: PLY/SPLAT appear in Scene and GLB in
+Object by default. Show other legacy files exposes the other legacy category
+without mixing explicitly categorized folders. This fallback is a heuristic,
+not a claim about the content of the file. Explicit category directories win.
+Duplicate filenames can be identified by their relative path after selection.
+`make quest-dynamic MODEL=...` searches the flat root first, then the two new
+folders. If both categorized folders contain the same name and no flat copy
+exists, use the in-headset picker to avoid ambiguity.
+
+Scene defaults to Dynamic for PLY/SPLAT; Object defaults to Fixed. GLB clips
+are auto-detected. Load options retains explicit render overrides for PLY/SPLAT.
+The total reservation and four-instance limit still apply; when replacing a
+background, only that background's reservation is released. New models use the
+shared startup quality preset, constrained by available budget. An oversized
+GLB is rejected rather than partially loaded in the unified viewer. Existing
+Linux dynamic and legacy Quest paths remain available.
+
+## Verification
+
+Run `make viewer-scene-test`, `make dynamic-test`, `make quest-apk`, and
+`make quest-install`. With two objects present, replace the background while
+an object is selected; verify only the background changes. Try a failed or
+cancelled replacement, remove the background with No Scene, and grab the
+objects with passthrough enabled. Test both legacy flat files and categorized
+uploads. Test full model count and insufficient budget. The patch tests do not
+replace actual Android rendering and resource-lifetime verification.

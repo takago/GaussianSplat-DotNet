@@ -31,6 +31,27 @@ public sealed partial class DynamicViewer
     private int RequestedBudget(bool add)=>add?Math.Max(sceneStartupBudget,quality.Budget):quality.Budget;
     private int ModelLoadBudget(bool add)=>ViewerSceneBudget.LoadBudget(RequestedBudget(add),AvailableBudget(add));
 
+    private IEnumerable<(int Id,bool Scene,int Reserved)> PlacementEntries() {
+        foreach(var m in parked)yield return (m.Id,m.SceneMode,m.Reserved);
+        if(engine!=null)yield return (activeId,sceneMode,ActiveReserved);
+    }
+    private ViewerPlacementPlan PlanPlacement(bool scene)=>ViewerPlacementPlan.Create(scene,sceneBudgetLimit,PlacementEntries());
+    private int PlacementBudget(ViewerPlacementPlan plan)=>ViewerSceneBudget.LoadBudget(sceneStartupBudget,plan.Remaining);
+    private void RemoveBackground() {
+        int id=PlanPlacement(true).ReplaceId;if(id==0||loading!=null)return;
+        if(id==activeId){RemoveActive();return;}
+        int index=parked.FindIndex(m=>m.Id==id);if(index<0)return;
+        var old=parked[index];parked.RemoveAt(index);DisposeSession(old.Session);
+        status="Background removed; objects retained";report($"Background removed #{id}; models={SceneCount}");
+    }
+    private void CommitPlacement(ViewerRenderSession replacement,int replaceId) {
+        // Called on the frame thread only after successful preparation and renderer creation.
+        if(engine!=null){if(activeId==replaceId)DisposeSession(engine);else parked.Add(CaptureActive());}
+        int index=parked.FindIndex(m=>m.Id==replaceId);
+        if(index>=0){var old=parked[index];parked.RemoveAt(index);DisposeSession(old.Session);}
+        engine=replacement;
+    }
+
     private SceneEntry CaptureActive()=>new(activeId,activePath!,engine!,quality,capacity,sceneMode,referenceSelection,references,referenceIndex,
         normalization,sourceUp,activeMinimum,activeMaximum,cameraStatus,pose,scale,pitch,yaw,roll,objectScale,step,draw,directGrab,overview,overviewReturn);
 

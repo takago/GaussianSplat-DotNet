@@ -5,7 +5,7 @@ namespace GaussianSplat.StereoKit;
 
 public sealed partial class DynamicViewer
 {
-    private sealed record LoadRequest(string Path,ViewerRenderMode Mode,bool Add,bool Scene,bool RestoreHome,
+    private sealed record LoadRequest(string Path,ViewerRenderMode Mode,bool Add,int ReplaceId,bool Scene,bool RestoreHome,
         DynamicQuality Quality,string? CameraPath,string Cache);
     private sealed record LoadResult(ViewerModelData Model,ReferenceCamera[] Cameras,string CameraStatus);
     private LoadRequest? loadRequest;
@@ -15,7 +15,7 @@ public sealed partial class DynamicViewer
     private string? selectedPath;
     private CameraImporter.Candidate[] candidates=[];
     private int cameraIndex,page;
-    private bool selectedScene,restoreHome=true,loadOptions;
+    private bool selectedScene,restoreHome=true,loadOptions,otherLegacy;
     private ViewerRenderMode? manualMode;
     private string[] files=[];
 
@@ -26,24 +26,25 @@ public sealed partial class DynamicViewer
     }
     private void Refresh() {
         if(modelDirectory==null)return;
-        files=LocalModelFiles.Discover(modelDirectory,includeGlb:unified);page=0;
+        files=unified?ViewerModelCatalog.Discover(modelDirectory,selectedScene,otherLegacy):LocalModelFiles.Discover(modelDirectory);page=0;
     }
     private void SelectModel(string path){
         selectedPath=path;loadOptions=false;manualMode=null;
         candidates=unified&&ViewerRenderPolicy.IsGlb(path)?[]:CameraImporter.Discover(path);
         cameraIndex=Array.FindIndex(candidates,c=>!c.Shared);if(cameraIndex<0&&candidates.Length>0&&files.Length==1)cameraIndex=0;
-        selectedScene=cameraIndex>=0;showModels=true;
+        if(!unified)selectedScene=cameraIndex>=0;showModels=true;
     }
-    private void BeginLoad(string path,bool add=false) {
+    private void BeginLoad(string path) {
         if(loading!=null)return;
-        bool adding=unified&&add&&engine!=null;
-        if(adding&&SceneCount>=ViewerSceneBudget.MaxModels){status="Scene model limit reached; remove a model";report(status);return;}
-        int budget=ModelLoadBudget(adding);
+        var plan=unified?PlanPlacement(selectedScene):default;
+        bool adding=unified&&plan.RetainedCount>0;
+        if(unified&&plan.RetainedCount>=ViewerSceneBudget.MaxModels){status="Scene model limit reached; remove a model";report(status);return;}
+        int budget=unified?PlacementBudget(plan):ModelLoadBudget(false);
         if(budget<=0){status="No scene budget left; remove a model or raise the scene cap";report(status);return;}
-        var nextQuality=quality with {Budget=budget,RenderScale=unified?nextRenderScale:quality.RenderScale};
+        var nextQuality=(unified?startupPreset:quality) with {Budget=budget,RenderScale=unified?nextRenderScale:quality.RenderScale};
         string? cameraPath=cameraIndex>=0&&cameraIndex<candidates.Length?candidates[cameraIndex].Path:null;
         string cache=Path.Combine(Path.GetDirectoryName(Path.GetFullPath(settingsPath))!,"camera-cache");
-        var request=new LoadRequest(path,EffectiveLoadMode(path),adding,selectedScene,restoreHome,nextQuality,cameraPath,cache);
+        var request=new LoadRequest(path,EffectiveLoadMode(path),adding,plan.ReplaceId,selectedScene,restoreHome,nextQuality,cameraPath,cache);
         loadRequest=request;loadCancel=new();var token=loadCancel.Token;
         status="Loading "+Path.GetFileName(path);report(status);
         loading=Task.Run(()=>PrepareLoad(request,token));
@@ -65,19 +66,19 @@ public sealed partial class DynamicViewer
             var result=loading.GetAwaiter().GetResult();loadCancel?.Token.ThrowIfCancellationRequested();var model=result.Model;
             var refs=result.Cameras;bool useRef=request.Scene&&refs.Length>0;
             var nextQuality=request.Quality;
-            if(adding&&ViewerRenderPolicy.IsGlb(request.Path)&&model.SourceCount>model.Count)
-                throw new InvalidOperationException($"GLB requires {model.SourceCount:N0} Gaussians; add budget {nextQuality.Budget:N0} is insufficient. Raise the scene cap or remove another model; per-model budget also applies.");
+            if(unified&&ViewerRenderPolicy.IsGlb(request.Path)&&model.SourceCount>model.Count)
+                throw new InvalidOperationException($"GLB requires {model.SourceCount:N0} Gaussians; load budget {nextQuality.Budget:N0} is insufficient. Raise the scene cap or remove another model; per-model budget also applies.");
             int reserved=model.Mode==ViewerRenderMode.Dynamic?nextQuality.Budget:model.Count;
-            if(unified&&reserved>AvailableBudget(adding))throw new InvalidOperationException("Scene reservation would exceed the total budget.");
+            if(unified&&reserved>PlanPlacement(request.Scene).Remaining)throw new InvalidOperationException("Scene reservation would exceed the total budget.");
             // Bound retained large CPU sources as well as allocated GPU slots.
             if(unified&&model.Mode==ViewerRenderMode.Dynamic) {
-                long dynamicRecords=parked.Where(m=>m.Session.IsDynamic).Sum(m=>(long)m.Session.SourceCount);
-                if(adding&&engine is {IsDynamic:true})dynamicRecords+=engine.SourceCount;
+                long dynamicRecords=parked.Where(m=>m.Id!=request.ReplaceId&&m.Session.IsDynamic).Sum(m=>(long)m.Session.SourceCount);
+                if(activeId!=request.ReplaceId&&engine is {IsDynamic:true})dynamicRecords+=engine.SourceCount;
                 if(dynamicRecords+model.SourceCount>DynamicGaussianSource.MaxRecords)throw new InvalidOperationException("Combined dynamic sources exceed the viewer record limit; remove a large model first.");
             }
             var nextUp=refs.Length>0?LiveViewTransform.EstimateUp(refs):System.Numerics.Vector3.UnitY;
             var replacement=new ViewerRenderSession(model,shader,nextQuality,useRef?refs[0]:null);
-            if(adding)parked.Add(CaptureActive());else DisposeSession(engine);
+            if(unified)CommitPlacement(replacement,request.ReplaceId);else DisposeSession(engine);
             engine=replacement;quality=nextQuality;activeId=++nextSceneId;activePath=request.Path;capacity=quality.Budget;sceneMode=request.Scene;referenceSelection=useRef&&replacement.IsDynamic;
             references=refs;referenceIndex=0;normalization=model.Normalization;sourceUp=nextUp;
             cameraStatus=result.CameraStatus;report(cameraStatus);if(referenceSelection)report($"Screen Area reference intrinsics {refs[0].Width}x{refs[0].Height}");
@@ -93,7 +94,7 @@ public sealed partial class DynamicViewer
     }
     private void DrawModelPicker() {
         if(!showModels||modelDirectory==null)return;
-        UI.WindowBegin("Load model",ref modelsPanel,new Vec2(.35f,0));
+        UI.WindowBegin(unified?(selectedScene?"Select Scene":"Add Object"):"Load model",ref modelsPanel,new Vec2(.35f,0));
         if(unified&&UI.Button("Close")){CloseDetails();UI.WindowEnd();return;}
         if(loading!=null){
             UI.Label("Loading "+Path.GetFileName(loadingPath));
@@ -101,7 +102,12 @@ public sealed partial class DynamicViewer
         }else if(selectedPath!=null){
             DrawSelectedFile(selectedPath);
         }else{
+            if(unified){
+                if(selectedScene&&PlanPlacement(true).ReplaceId!=0&&UI.Button("No Scene (keep objects)")){RemoveBackground();CloseDetails();UI.WindowEnd();return;}
+                if(UI.Button(otherLegacy?"Hide other legacy files":"Show other legacy files")){otherLegacy=!otherLegacy;Refresh();}
+            }
             if(UI.Button("Refresh"))Refresh();
+            if(unified&&files.Length==0)UI.Label("No files in this category");
             for(int i=page*6;i<Math.Min(files.Length,page*6+6);i++)
                 if(UI.Button(unified?$"{i+1}. {ShortName(Path.GetFileName(files[i]),25)}":Path.GetRelativePath(modelDirectory,files[i])))SelectModel(files[i]);
             if(page>0&&UI.Button("Previous"))page--;
@@ -111,12 +117,15 @@ public sealed partial class DynamicViewer
     }
     private void DrawSelectedFile(string path) {
         UI.Label(Path.GetFileName(path));
+        if(unified&&modelDirectory!=null)UI.Label(ShortName(Path.GetRelativePath(modelDirectory,path),38));
         bool glb=ViewerRenderPolicy.IsGlb(path);
-        UI.Label("Choose placement:");
-        if(UI.Button(selectedScene?"Object":"Object [selected]"))ChoosePlacement(false);
-        UI.SameLine();if(UI.Button(selectedScene?"Scene [selected]":"Scene"))ChoosePlacement(true);
+        if(!unified){
+            UI.Label("Choose placement:");
+            if(UI.Button(selectedScene?"Object":"Object [selected]"))ChoosePlacement(false);
+            UI.SameLine();if(UI.Button(selectedScene?"Scene [selected]":"Scene"))ChoosePlacement(true);
+        }
         if(unified){
-            UI.Label(selectedScene?"Background / environment":"Grabbable object");
+            UI.Label(selectedScene?"Scene / background":"Object / grabbable");
             if(glb)UI.Label("GLB: animation detected automatically");
             else UI.Label($"Rendering: {EffectiveLoadMode(path)}{(manualMode.HasValue?" (manual)":"")}");
             if(UI.Button(loadOptions?"Hide load options":"Load options"))loadOptions=!loadOptions;
@@ -135,11 +144,11 @@ public sealed partial class DynamicViewer
             if(UI.Button(manualMode==ViewerRenderMode.Auto?"Count-based Auto [selected]":"Count-based Auto"))manualMode=ViewerRenderMode.Auto;
         }
         if(selectedScene&&cameraIndex<0)UI.Label("No camera: start outside, use navigation");
-        if(unified&&engine!=null){
-            UI.Label(loadOptions?$"Add budget {ModelLoadBudget(true):N0} | replace {ModelLoadBudget(false):N0}":$"Add budget {ModelLoadBudget(true):N0}");
-            if(SceneCount<ViewerSceneBudget.MaxModels&&ModelLoadBudget(true)>0){if(UI.Button("Add to scene"))BeginLoad(path,true);}
-            else UI.Label("Add unavailable: model or budget limit");
-            if(loadOptions&&UI.Button("Replace selected model"))BeginLoad(path);
+        if(unified){
+            var plan=PlanPlacement(selectedScene);
+            if(loadOptions)UI.Label($"Load budget {PlacementBudget(plan):N0}");
+            if(plan.CanLoad){if(UI.Button(selectedScene?"Load Scene":"Add Object"))BeginLoad(path);}
+            else UI.Label("Load unavailable: model or budget limit");
         }else if(UI.Button("Load selected model"))BeginLoad(path);
         if(UI.Button("Back to models"))selectedPath=null;
     }

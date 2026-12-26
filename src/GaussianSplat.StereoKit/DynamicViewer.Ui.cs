@@ -7,7 +7,7 @@ public sealed partial class DynamicViewer
 {
     // Unified Quest presentation only. Existing scene sessions and renderer
     // lifetimes remain owned by DynamicViewer and DynamicViewer.Scene.
-    private enum Detail { None, Files, Transform, Quality, Global, Monitor }
+    private enum Detail { None, Transform, Quality, Global, Monitor }
     private bool compact,showGlobal;
     private int confirmRemoveId;
     private float nextRenderScale;
@@ -17,16 +17,20 @@ public sealed partial class DynamicViewer
     private static string ShortName(string name,int max=19)=>name.Length<=max?name:name[..(max-3)]+"...";
     private void CloseDetails(){showModels=showMove=showQuality=showMonitor=showGlobal=false;}
     private void ToggleDetail(Detail detail){
-        bool wasOpen=detail switch {Detail.Files=>showModels,Detail.Transform=>showMove,Detail.Quality=>showQuality,Detail.Global=>showGlobal,Detail.Monitor=>showMonitor,_=>false};
+        bool wasOpen=detail switch {Detail.Transform=>showMove,Detail.Quality=>showQuality,Detail.Global=>showGlobal,Detail.Monitor=>showMonitor,_=>false};
         CloseDetails();confirmRemoveId=0;
         if(wasOpen)return;
         switch(detail){
-            case Detail.Files:showModels=true;if(loading==null){selectedPath=null;Refresh();}break;
             case Detail.Transform:showMove=true;break;
             case Detail.Quality:showQuality=true;break;
             case Detail.Global:showGlobal=true;break;
             case Detail.Monitor:showMonitor=true;break;
         }
+    }
+    private void OpenModelPicker(bool scene){
+        bool wasOpen=showModels&&selectedScene==scene;CloseDetails();confirmRemoveId=0;
+        if(wasOpen)return;
+        selectedScene=scene;selectedPath=null;manualMode=null;loadOptions=false;otherLegacy=false;showModels=true;Refresh();
     }
     private void ToggleVisible(int id){
         if(loading!=null)return;
@@ -50,18 +54,25 @@ public sealed partial class DynamicViewer
             if(UI.Button("Recenter panels"))PlacePanels();
             UI.WindowEnd();return;
         }
-        UI.Label($"Scene {SceneCount}/{ViewerSceneBudget.MaxModels} | visible {VisibleCount}");
-        if(modelDirectory!=null&&UI.Button(showModels?"Close files":"+ Add / load model"))ToggleDetail(Detail.Files);
-        // Stable ID order: selecting an object never reorders the list.
-        var rows=parked.Select(m=>(Id:m.Id,Path:m.Path,Visible:m.Visible)).ToList();
-        if(engine!=null)rows.Add((activeId,activePath!,draw));
-        foreach(var m in rows.OrderBy(m=>m.Id)){
-            string name=ShortName(Path.GetFileName(m.Path));
-            if(UI.Button($"{(m.Id==activeId?"> ":"")}#{m.Id} {name}")){
-                if(m.Id!=activeId){SelectSceneEntry(m.Id);confirmRemoveId=0;if(overview&&showMove)CloseDetails();}
+        UI.Label($"Models {SceneCount}/{ViewerSceneBudget.MaxModels} | visible {VisibleCount}");
+        var rows=parked.Select(m=>(Id:m.Id,Path:m.Path,Visible:m.Visible,Scene:m.SceneMode)).ToList();
+        if(engine!=null)rows.Add((activeId,activePath!,draw,sceneMode));
+        void DrawRows(bool scene){
+            foreach(var m in rows.Where(m=>m.Scene==scene).OrderBy(m=>m.Id)){
+                string name=ShortName(Path.GetFileName(m.Path));
+                if(UI.Button($"{(m.Id==activeId?"> ":"")}#{m.Id} {name}")){
+                    if(m.Id!=activeId){SelectSceneEntry(m.Id);confirmRemoveId=0;if(overview&&showMove)CloseDetails();}
+                }
+                UI.SameLine();if(UI.Button(m.Visible?$"Hide #{m.Id}":$"Show #{m.Id}"))ToggleVisible(m.Id);
             }
-            UI.SameLine();if(UI.Button(m.Visible?$"Hide #{m.Id}":$"Show #{m.Id}"))ToggleVisible(m.Id);
         }
+        UI.Label("Scene");
+        if(!rows.Any(m=>m.Scene))UI.Label("No background");
+        DrawRows(true);
+        if(modelDirectory!=null&&UI.Button("Select Scene"))OpenModelPicker(true);
+        UI.Label("Objects");
+        DrawRows(false);
+        if(modelDirectory!=null&&UI.Button("+ Add Object"))OpenModelPicker(false);
         if(engine!=null){
             UI.Label($"Selected #{activeId} | {engine.Mode} | {(sceneMode?"Scene":"Object")}");
             if(engine.CanAnimate){

@@ -22,6 +22,11 @@ quest-legacy:
 	./tools/quest.sh legacy-start
 quest-push:
 	./tools/quest.sh push "$(MODEL)"
+.PHONY: quest-push-scene quest-push-object
+quest-push-scene:
+	./tools/quest.sh push-scene "$(MODEL)"
+quest-push-object:
+	./tools/quest.sh push-object "$(MODEL)"
 quest-log:
 	./tools/quest.sh log
 quest-stop:
@@ -58,6 +63,7 @@ quest-dynamic:
 	./tools/quest.sh dynamic-start "$(notdir $(MODEL))" "$(COUNT)" "$(RADIUS)" "$(SCALE)"
 
 dynamic-test:
+	python3 tools/check-quest-placement-push.py
 	python3 tools/check-quest-default-launch.py
 	python3 tools/check-dynamic-launch.py
 	python3 tools/check-dynamic-math.py

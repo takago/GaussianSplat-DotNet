@@ -69,3 +69,32 @@ foreach(bool scene in new[]{false,true}) {
     Check(ViewerRenderPolicy.Resolve("room.glb",ViewerRenderPolicy.ForPlacement("room.glb",scene),1000,50000)==ViewerRenderMode.Fixed,"static GLB fixed");
 }
 Console.WriteLine("ViewerRenderPolicy PASS: placement defaults, explicit overrides, GLB clip detection.");
+
+// The selected object must not be replaced when the background is changed.
+var entries=new (int Id,bool Scene,int Reserved)[]{(1,true,50000),(2,false,16400),(3,false,8000)};
+var scenePlan=ViewerPlacementPlan.Create(true,75000,entries);
+Check(scenePlan.ReplaceId==1&&scenePlan.RetainedCount==2&&scenePlan.Remaining==50600&&scenePlan.CanLoad,"replace background while retaining objects");
+var objectPlan=ViewerPlacementPlan.Create(false,75000,entries);
+Check(objectPlan.ReplaceId==0&&objectPlan.RetainedCount==3&&objectPlan.Remaining==600&&objectPlan.CanLoad,"add object without replacing background");
+var full=entries.Append((4,false,600)).ToArray();
+Check(!ViewerPlacementPlan.Create(false,75000,full).CanLoad,"full model count or budget");
+Check(ViewerPlacementPlan.Create(true,75000,full).CanLoad,"replace background at full capacity");
+Check(ViewerPlacementPlan.Create(true,75000,new[]{(2,false,16400)}).ReplaceId==0,"first background keeps existing object");
+Check(ViewerPlacementPlan.Create(true,75000,Array.Empty<(int,bool,int)>()).Remaining==75000,"empty scene");
+string catalogRoot=Path.Combine(Path.GetTempPath(),"gs-catalog-"+Guid.NewGuid().ToString("N"));
+try {
+    Directory.CreateDirectory(Path.Combine(catalogRoot,"scenes"));Directory.CreateDirectory(Path.Combine(catalogRoot,"objects"));
+    foreach(string name in new[]{"train.splat","magic.glb","scenes/room.glb","objects/statue.ply","scenes/room.cameras.json","objects/ignore.txt"})File.WriteAllText(Path.Combine(catalogRoot,name),"");
+    string[] Names(bool scene,bool other=false)=>ViewerModelCatalog.Discover(catalogRoot,scene,other).Select(p=>Path.GetFileName(p)).ToArray();
+    Check(Names(true).SequenceEqual(new[]{"room.glb","train.splat"}),"scene folder plus legacy splat");
+    Check(Names(false).SequenceEqual(new[]{"magic.glb","statue.ply"}),"object folder plus legacy glb");
+    Check(Names(false,true).Contains("train.splat")&&!Names(false,true).Contains("room.glb"),"other legacy only, explicit folders isolated");
+    Check(ViewerModelCatalog.SuggestedScene(catalogRoot,Path.Combine(catalogRoot,"scenes/room.glb")),"explicit GLB scene");
+    Check(!ViewerModelCatalog.SuggestedScene(catalogRoot,Path.Combine(catalogRoot,"objects/statue.ply")),"explicit PLY object");
+    Check(ViewerModelCatalog.ResolveStartup(catalogRoot,"statue.ply")==Path.Combine(catalogRoot,"objects/statue.ply"),"startup object folder");
+    Check(ViewerModelCatalog.ResolveStartup(catalogRoot,"train.splat")==Path.Combine(catalogRoot,"train.splat"),"legacy startup");
+    File.WriteAllText(Path.Combine(catalogRoot,"scenes/statue.ply"),"");
+    Reject(()=>ViewerModelCatalog.ResolveStartup(catalogRoot,"statue.ply"));
+    Reject(()=>ViewerModelCatalog.ResolveStartup(catalogRoot,"../train.splat"));
+} finally {if(Directory.Exists(catalogRoot))Directory.Delete(catalogRoot,true);}
+Console.WriteLine("ViewerPlacementPlan and catalog PASS: background replacement, category isolation, legacy compatibility.");

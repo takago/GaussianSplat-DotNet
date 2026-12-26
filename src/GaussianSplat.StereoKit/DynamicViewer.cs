@@ -47,7 +47,7 @@ public sealed partial class DynamicViewer : IDisposable
         quality.Validate();this.shader=shader;this.quality=quality;this.settingsPath=settingsPath;this.modelDirectory=modelDirectory;
         this.xr=xr;this.report=report;this.size=size;this.flip=flip;this.trim=trim;this.fov=fov;startupScale=xr?quality.RenderScale:1;
         this.unified=unified;startupPreset=quality;nextRenderScale=quality.RenderScale;sceneStartupBudget=quality.Budget;sceneBudgetLimit=ViewerSceneBudget.Total(quality.Budget);
-        pendingPath=initialPath;showModels=true;Refresh();
+        pendingPath=initialPath;showModels=!unified||initialPath!=null;Refresh();
     }
     private Vec3 Forward(){var f=Input.Head.Forward;f=new Vec3(f.x,0,f.z);return f.Length>.001f?f/f.Length:new Vec3(0,0,-1);}
     private Pose Panel(float side,float up,float front) {
@@ -78,7 +78,7 @@ public sealed partial class DynamicViewer : IDisposable
         var info=SK.System;int w=info.displayWidth,h=info.displayHeight;
         if(w<=0||h<=0||++steps<3){lastFrame=0;return;}
         if(!placed){Place();PlacePanels();placed=true;}
-        if(pendingPath!=null){SelectModel(pendingPath);pendingPath=null;}
+        if(pendingPath!=null){if(unified&&modelDirectory!=null){selectedScene=ViewerModelCatalog.SuggestedScene(modelDirectory,pendingPath);Refresh();}SelectModel(pendingPath);pendingPath=null;}
         FinishLoad();
         double now=clock.Elapsed.TotalSeconds;if(lastFrame>0)intervals.Add((now-lastFrame)*1000);lastFrame=now;
         var stat=engine?.Statistics;

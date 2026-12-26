@@ -114,16 +114,18 @@ case "${1:-}" in
    "$ADB" shell am force-stop "$pkg"
    "$ADB" shell am start -W -n "$pkg/.MainActivity" "${extra[@]}"
    ;;
- push)
+ push|push-scene|push-object)
    model=${2:-${MODEL:-}}
    [[ -f "$model" ]] || { echo 'Use make quest-push MODEL=/path/to/model.splat' >&2; exit 1; }
    name=${model##*/}
    case "${name,,}" in *.splat|*.ply|*.glb|*.cameras.json|cameras.json|*.transforms.json|*.transforms_train.json|transforms.json|transforms_train.json|cameras.txt|images.txt) ;; *) echo 'Use .splat, .ply, self-contained .glb or a supported camera sidecar (JSON / COLMAP text)' >&2; exit 1;; esac
-   "$ADB" shell mkdir -p "$remote"
-   "$ADB" push "$model" "$remote/"
+   target=$remote
+   case "$1" in push-scene) target="$remote/scenes";; push-object) target="$remote/objects";; esac
+   "$ADB" shell mkdir -p "$target"
+   "$ADB" push "$model" "$target/"
    echo 'Select Refresh model list inside the viewer.'
    ;;
  log) "$ADB" logcat -s GaussianSplat-XR GaussianSplatViewer StereoKit SK AndroidRuntime DEBUG ;;
  stop) "$ADB" shell am force-stop "$pkg" ;;
- *) echo 'quest.sh build|install|start|legacy-start|preview-start COUNT RADIUS PANEL|perf-start PROFILE [PANEL]|live-start COUNT RADIUS PANEL GRID STABLE UPDATE [SCALE DRAW FREEZE_SORT TIGHT FAST PERIOD COST PROJECT_FAST]|dynamic-start [MODEL COUNT RADIUS SCALE]|push MODEL|log|stop'; exit 2;;
+ *) echo 'quest.sh build|install|start|legacy-start|preview-start COUNT RADIUS PANEL|perf-start PROFILE [PANEL]|live-start COUNT RADIUS PANEL GRID STABLE UPDATE [SCALE DRAW FREEZE_SORT TIGHT FAST PERIOD COST PROJECT_FAST]|dynamic-start [MODEL COUNT RADIUS SCALE]|push MODEL|push-scene MODEL|push-object MODEL|log|stop'; exit 2;;
 esac

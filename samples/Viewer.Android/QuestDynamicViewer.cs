@@ -14,7 +14,7 @@ internal static class QuestDynamicViewer
         if(File.Exists(settings))try{quality=DynamicQuality.Load(settings);}catch(Exception e){Report("Settings ignored: "+e.Message);}
         quality=quality with {Budget=budget??quality.Budget,Radius=radius??quality.Radius,RenderScale=renderScale??quality.RenderScale};quality.Validate();
         string? path=null;
-        if(requested!=null){if(Path.GetFileName(requested)!=requested||Path.GetExtension(requested).ToLowerInvariant() is not (".splat" or ".ply" or ".glb"))throw new ArgumentException("Model must be a SPLAT, PLY or GLB filename");path=Path.Combine(models,requested);}
+        if(requested!=null)path=ViewerModelCatalog.ResolveStartup(models,requested);
         // Request before SK.Initialize; unavailable extensions leave VR usable.
         QuestPassthrough.Request(Report);
         if(!SK.Initialize(new SKSettings{appName="GaussianSplat Viewer",assetsFolder=assets,mode=AppMode.XR,origin=OriginMode.Local,noFlatscreenFallback=true,renderMultisample=1,renderScaling=quality.RenderScale}))throw new InvalidOperationException("OpenXR initialization failed");
