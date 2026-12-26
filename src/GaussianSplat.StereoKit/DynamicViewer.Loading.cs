@@ -18,27 +18,7 @@ public sealed partial class DynamicViewer
     private bool selectedScene,restoreHome=true;
     private string objectQualityPreference="Balanced";
     private string[] files=[];
-    // All cache mutations stay on the UI thread. At most one bounded metadata job
-    // is in flight; Refresh invalidates old results without blocking rendering.
-    private readonly Dictionary<string,int?> pickerCounts=new(StringComparer.Ordinal);
-    private int pickerGeneration;
-    private Task<(int Generation, (string Path,int? Count)[] Counts)>? pickerCountWork;
-    private void UpdatePickerCounts(IEnumerable<string> paths){
-        if(pickerCountWork is {IsCompleted:true}){
-            if(pickerCountWork.IsCompletedSuccessfully){
-                var result=pickerCountWork.Result;
-                if(result.Generation==pickerGeneration)foreach(var item in result.Counts)pickerCounts[item.Path]=item.Count;
-            }
-            pickerCountWork=null;
-        }
-        if(pickerCountWork!=null)return;
-        var missing=paths.Distinct(StringComparer.Ordinal).Where(p=>!pickerCounts.ContainsKey(p)).Take(6).ToArray();
-        if(missing.Length==0)return;
-        int generation=pickerGeneration;
-        pickerCountWork=Task.Run(()=>(generation,missing.Select(p=>(p,ViewerModelCount.TryRead(p))).ToArray()));
-    }
-    private string PickerCountLabel(string path)=>pickerCounts.TryGetValue(path,out int? n)?(n.HasValue?$"{n.Value:N0}":"?"):"...";
-
+    private readonly ViewerPickerCounts pickerCounts=new();
 
     private ViewerRenderMode EffectiveLoadMode(string path)=>unified
         ?ViewerRenderPolicy.ForPlacement(path,selectedScene):ViewerRenderMode.Dynamic;
@@ -47,7 +27,7 @@ public sealed partial class DynamicViewer
     }
     private void Refresh() {
         if(modelDirectory==null)return;
-        files=unified?ViewerModelCatalog.Discover(modelDirectory,selectedScene):LocalModelFiles.Discover(modelDirectory);page=0;pickerCounts.Clear();pickerGeneration++;
+        files=unified?ViewerModelCatalog.Discover(modelDirectory,selectedScene):LocalModelFiles.Discover(modelDirectory);page=0;pickerCounts.Clear();
     }
     private void SelectModel(string path){
         selectedPath=path;objectQualityPreference=explicitObjectBudget.HasValue?"Custom":"Balanced";
@@ -145,7 +125,7 @@ public sealed partial class DynamicViewer
         }else if(remoteMode){
             DrawRemotePicker();
         }else if(selectedPath!=null){
-            UpdatePickerCounts([selectedPath]);
+            pickerCounts.Update([selectedPath]);
             DrawSelectedFile(selectedPath);
         }else{
             if(unified){
@@ -154,11 +134,11 @@ public sealed partial class DynamicViewer
             if(unified&&UI.Button("Server models")){OpenRemote();UI.WindowEnd();return;}
             if(UI.Button("Refresh"))Refresh();
             if(unified&&files.Length==0)UI.Label(selectedScene?"No files in scenes/":"No files in objects/");
-            UpdatePickerCounts(files.Skip(page*6).Take(6));
+            pickerCounts.Update(files.Skip(page*6).Take(6));
             UI.Label("Model | source Gaussians");
             for(int i=page*6;i<Math.Min(files.Length,page*6+6);i++){
                 string name=unified?Path.GetFileName(files[i]):Path.GetRelativePath(modelDirectory,files[i]);
-                if(UI.Button($"{i+1}. {ShortName(name,18)} | {PickerCountLabel(files[i])}"))SelectModel(files[i]);
+                if(UI.Button($"{i+1}. {ShortName(name,18)} | {pickerCounts.Label(files[i])}"))SelectModel(files[i]);
             }
             if(page>0&&UI.Button("Previous"))page--;
             if((page+1)*6<files.Length&&UI.Button("Next"))page++;
@@ -178,7 +158,7 @@ public sealed partial class DynamicViewer
         var selected=ViewerObjectQuality.ResolveChoice(options,deviceProfile,objectQualityPreference,explicitObjectBudget);
         if(options.Length==1){
             var only=options[0];
-            UI.Label($"{only.Label} | {(pickerCounts[path].HasValue?"":"up to ")}{only.Budget:N0}");
+            UI.Label($"{only.Label} | {(pickerCounts.TryGetValue(path,out int? count)&&count.HasValue?"":"up to ")}{only.Budget:N0}");
             return;
         }
         UI.Label("Object quality");
@@ -188,7 +168,7 @@ public sealed partial class DynamicViewer
     }
     private void DrawSelectedFile(string path) {
         UI.Label(ShortName(DisplayName(path),36));
-        UI.Label($"Source Gaussians: {PickerCountLabel(path)}");
+        UI.Label($"Source Gaussians: {pickerCounts.Label(path)}");
         if(unified&&modelDirectory!=null)UI.Label(ShortName(Path.GetRelativePath(modelDirectory,path),38));
         bool glb=ViewerRenderPolicy.IsGlb(path);
         if(!unified){

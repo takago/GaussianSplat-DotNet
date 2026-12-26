@@ -128,6 +128,10 @@ quest-servers:
 	./tools/quest.sh servers "$(CONFIG)"
 
 .PHONY: object-experiment-test
-object-experiment-test:
+object-experiment-test: object-experiment-settings-test test
+
+.PHONY: object-experiment-settings-test
+object-experiment-settings-test:
 	python3 tools/check-object-experiment.py
-	$(MAKE) test
+
+release-check: object-experiment-settings-test

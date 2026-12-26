@@ -1,6 +1,6 @@
 # Quest unified viewer: Scene and Object (dev11)
 
-> Historical design notes: current Object presets and load policy are in [v0.2.1-dev3](V021-DEV3-OBJECT.md).
+> Historical design notes: current Object presets and load policy are in [v0.2.1 Object quality](V021-OBJECT-QUALITY.md).
 
 
 The main panel separates Select Scene (one background, replaced only after a

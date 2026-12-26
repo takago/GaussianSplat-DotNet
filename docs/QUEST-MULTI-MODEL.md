@@ -1,6 +1,6 @@
 # Quest multi-model viewer — dev5 candidate
 
-> Historical design notes: current Object presets and load policy are in [v0.2.1-dev3](V021-DEV3-OBJECT.md).
+> Historical design notes: current Object presets and load policy are in [v0.2.1 Object quality](V021-OBJECT-QUALITY.md).
 
 
 > Historical development notes. For current v0.1.6 operation see [Quest guide](../QUEST.md) and [GaussianArt sample](../samples/GaussianArt/README.md).

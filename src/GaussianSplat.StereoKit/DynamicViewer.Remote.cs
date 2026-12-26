@@ -42,7 +42,7 @@ public sealed partial class DynamicViewer
             remoteStatus=result.Status;
             if(result.Page!=null){remotePage=result.Page;remoteSelected=null;remoteThumbnail=null;}
             if(result.Thumbnail!=null)remoteThumbnail=Sprite.FromFile(result.Thumbnail,SpriteType.Single);
-            if(result.Download!=null){remoteMode=false;remoteSettings=false;remoteNames[result.Download.Path]=result.Download.Manifest.Name;pickerCounts.Remove(result.Download.Path);pickerGeneration++;SelectModel(result.Download.Path);status="Downloaded: "+result.Download.Manifest.Name;report("Remote model ready: "+result.Download.Manifest.Id+" | "+result.Download.Manifest.Trust+(result.Download.Cached?" | cache hit":""));}
+            if(result.Download!=null){remoteMode=false;remoteSettings=false;remoteNames[result.Download.Path]=result.Download.Manifest.Name;pickerCounts.Invalidate(result.Download.Path);SelectModel(result.Download.Path);status="Downloaded: "+result.Download.Manifest.Name;report("Remote model ready: "+result.Download.Manifest.Id+" | "+result.Download.Manifest.Trust+(result.Download.Cached?" | cache hit":""));}
         }catch(OperationCanceledException){if(!remoteDiscard)remoteStatus="Cancelled or timed out.";}
         catch(Exception e){if(!remoteDiscard){remoteStatus=e is HttpRequestException?"Connection failed: "+ShortName(e.Message,100):e is InvalidDataException?ShortName(e.Message,100):"Remote error: "+e.GetType().Name;report("Remote operation failed: "+e.GetType().Name);}}
         finally{remoteWork=null;remoteCancel?.Dispose();remoteCancel=null;remoteProgress=null;remoteDiscard=false;}

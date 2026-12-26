@@ -1,6 +1,6 @@
 # GaussianSplat-DotNet
 
-**v0.2.0 — interactive Gaussian splatting for Linux and Meta Quest.**
+**v0.2.1 — interactive Gaussian splatting for Linux and Meta Quest.**
 Pure C# model processing and CPU sorting, HLSL rendering, StereoKit 0.3.11. No dependency on Unity, MotionAI or VoiceEngine. [日本語](README.ja.md)
 
 - PLY/SPLAT/SPZ v4 (extension-free): fixed or view-dependent Screen Area selection; self-contained Gaussian GLB: static geometry and node TRS animation.
@@ -43,9 +43,9 @@ make quest-push-object MODEL=samples/GaussianArt/output/magic-circle.glb
 make quest-push-object MODEL=samples/GaussianArt/output/magic-circle-namuamidabutsu.glb
 ```
 
-Use `No Scene` for passthrough-only backgrounds. Scene replacement retains Objects. Open **Quality** for three global presets: Fast (30k / 60%), Balanced (50k / 70%, recommended), High (75k / 100%, may be slow on Quest 2). Selecting a preset saves it for the next launch; restart to apply both budget and resolution together. Current models and their allocations stay unchanged until restart. Object quality is selected independently when loading each Object: Fast/Balanced/High/Ultra (30k/50k/75k/100k on Quest 2; twice these budgets on Quest 3/3S). SurfaceArea fixed selection is the default for PLY/SPLAT/SPZ. Local and server pickers show source Gaussian counts before loading (not the retained draw count). Object choices are reduced to distinct feasible budgets; small models use Full automatically, and GLB is all-or-error. See [size-aware choices](docs/V021-DEV5-OBJECT-CHOICES.md). See [Object presets](docs/V021-DEV3-OBJECT.md). Existing settings and explicit launch overrides remain valid; nonmatching values appear as Custom. All three presets use radius 2, interval 0.20 s, Directional prefetch, Jacobian and Fixed Heap. The optional capacity controls are collapsed by default. Four instances maximum; capacity and device memory can limit loading. See [Quest operation](QUEST.md) and [sample models](docs/SAMPLE_MODELS.md).
+Use `No Scene` for passthrough-only backgrounds. Scene replacement retains Objects. Open **Quality** for three global presets: Fast (30k / 60%), Balanced (50k / 70%, recommended), High (75k / 100%, may be slow on Quest 2). Selecting a preset saves it for the next launch; restart to apply both budget and resolution together. Current models and their allocations stay unchanged until restart. Object quality is selected independently when loading each Object: Fast/Balanced/High/Ultra (30k/50k/75k/100k on Quest 2; twice these budgets on Quest 3/3S). SurfaceArea fixed selection is the default for PLY/SPLAT/SPZ. Local and server pickers show source Gaussian counts before loading (not the retained draw count). Object choices are reduced to distinct feasible budgets; small models use Full automatically, and GLB is all-or-error. See [Object quality policy](docs/V021-OBJECT-QUALITY.md). Existing settings and explicit launch overrides remain valid; nonmatching values appear as Custom. All three presets use radius 2, interval 0.20 s, Directional prefetch, Jacobian and Fixed Heap. The optional capacity controls are collapsed by default. Four instances maximum; capacity and device memory can limit loading. See [Quest operation](QUEST.md) and [sample models](docs/SAMPLE_MODELS.md).
 
-APK: `dist/GaussianSplat-Viewer-v0.2.0-arm64.apk`; app ID `jp.takago.gaussiansplat.viewer`.
+APK: `dist/GaussianSplat-Viewer-v0.2.1-arm64.apk`; app ID `jp.takago.gaussiansplat.viewer`.
 
 ## GaussianArt
 
@@ -73,7 +73,7 @@ Use project references to `src/GaussianSplat.Core` and `src/GaussianSplat.Stereo
 
 GLB supports an uncompressed Gaussian subset (SH0, node TRS); no dynamic Gaussian selection for GLB. Separate transparent render sessions are not globally depth-sorted. Passthrough does not provide real-world occlusion. Scene replacement can temporarily need both old/new resources; no full scene persistence. Direct grab uses approximate bounds. Dynamic selection still scans the source (2,097,152 input records limit, up to 300,000 reservation ceiling). Directional prefetch anticipates rotation, not translation or pure roll; predictions may miss. CPU selection is not GPU projection or measured display latency. Full covariance precomputation, new SIMD projection and spatial indexing are deferred. Only extension-free SPZ v4 is supported among compressed formats; high SH is validated but rendered as SH0. The opt-in Linux `--server-viewer` uses the unified panel; ordinary Linux CLI paths remain unchanged. High-density static Objects use Fixed SurfaceArea selection within the remaining budget; fine details can still be lost at reduced budgets. Dynamic Object remains a development-only experiment. Quest 2 dev8 logs confirm Jacobian/Fixed operation; measurements are observational, not a controlled comparison against v0.1.6. See [selection design and results](docs/V017-SELECTION.md).
 
-External scans are not bundled; server downloads are explicit. Check their licenses before use or redistribution. See [release notes](RELEASE_NOTES.md), [release checklist](docs/V020-RELEASE-CHECK.md), [camera formats](docs/CAMERA_FORMATS.md), [third-party notices](docs/THIRD-PARTY-NOTICES.md).
+External scans are not bundled; server downloads are explicit. Check their licenses before use or redistribution. See [release notes](RELEASE_NOTES.md), [release checklist](docs/V021-RELEASE-CHECK.md), [camera formats](docs/CAMERA_FORMATS.md), [third-party notices](docs/THIRD-PARTY-NOTICES.md).
 
 MIT license. [StereoKit](https://github.com/StereoKit/StereoKit) · [KHR_gaussian_splatting](https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Khronos/KHR_gaussian_splatting).
 
@@ -94,6 +94,6 @@ make quest-start
 
 ## Server connectivity
 
-Use the [server integration guide](docs/V020-DEV1-SERVER.md) for the new unified Linux/Quest server picker, ES256 verification, cache, explicit development transport overrides and profile transfer. Run `make remote-test` before building. Existing rendering and local formats are unchanged. [GaussianSplat-Server](https://github.com/takago/GaussianSplat-Server) v0.1.0 is the companion server. The developer confirmed a remote model download and display on Quest. See [release checklist](docs/V020-RELEASE-CHECK.md) for remaining verification and limits.
+Use the [server integration guide](docs/V020-DEV1-SERVER.md) for the new unified Linux/Quest server picker, ES256 verification, cache, explicit development transport overrides and profile transfer. Run `make remote-test` before building. Existing formats, Scene rendering, and server trust rules remain unchanged. [GaussianSplat-Server](https://github.com/takago/GaussianSplat-Server) v0.1.0 is the companion server. The developer confirmed a remote model download and display on Quest. See [release checklist](docs/V021-RELEASE-CHECK.md) for remaining verification and limits.
 
 Historical development-only Object selection comparison (v0.2.1-dev2): see [SurfaceArea experiment](docs/V021-DEV2-OBJECT.md).

@@ -110,4 +110,8 @@ See [release checklist](docs/V019-RELEASE-CHECK.md) and [measured results](docs/
 
 ## v0.2.0 remote regression
 
-`make remote-test` (also in `make release-check`) validates the server-produced JWS fixture, trust policies, tamper rejection, cache and transport checks. See [release checklist](docs/V020-RELEASE-CHECK.md) for Linux and Quest final-build checks. Developer dev1 remote display passed; high-density Object quality remains a known limitation.
+`make remote-test` (also in `make release-check`) validates the server-produced JWS fixture, trust policies, tamper rejection, cache and transport checks. See [release checklist](docs/V021-RELEASE-CHECK.md) for Linux and Quest final-build checks. Developer v0.2.0 remote display passed. v0.2.1 uses SurfaceArea fixed selection; reduced budgets still lose detail.
+
+## Object quality (v0.2.1)
+
+`make viewer-scene-test`, `make test`, and `make object-experiment-settings-test` cover choice boundaries, source metadata and ranking, and mock ADB settings. See [Object quality](docs/V021-OBJECT-QUALITY.md) and the final-build checklist.

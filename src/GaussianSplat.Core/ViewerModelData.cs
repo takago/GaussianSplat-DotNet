@@ -65,20 +65,20 @@ public sealed class ViewerModelData
         Mode=mode;Source=source;Model=model;Scene=scene;Player=player;Normalization=norm;Minimum=lo;Maximum=hi;
     }
     public static ViewerModelData Load(string path,ViewerRenderMode requested,int budget,float size=.8f,bool flip=false,float trim=0,CancellationToken token=default) {
-        return LoadInternal(path,requested,budget,size,flip,trim,token,null,null);
+        return LoadInternal(path,requested,budget,size,flip,trim,token,null,null,null);
     }
     public static ViewerModelData LoadExperimental(string path,DynamicQuality quality,ObjectExperiment experiment,float size=.8f,bool flip=false,float trim=0,CancellationToken token=default) {
         ArgumentNullException.ThrowIfNull(experiment);quality.Validate();
         if(ViewerRenderPolicy.IsGlb(path))throw new NotSupportedException("Object experiment excludes GLB.");
-        return LoadInternal(path,experiment.Mode==ObjectSelectionMode.Dynamic?ViewerRenderMode.Dynamic:ViewerRenderMode.Fixed,quality.Budget,size,flip,trim,token,experiment,quality);
+        return LoadInternal(path,experiment.Mode==ObjectSelectionMode.Dynamic?ViewerRenderMode.Dynamic:ViewerRenderMode.Fixed,quality.Budget,size,flip,trim,token,experiment.Mode,quality,experiment);
     }
     // Unified Object default: stable surface-area ranking; all valid records when budget fits.
     public static ViewerModelData LoadObject(string path,DynamicQuality quality,float size=.8f,bool flip=false,float trim=0,CancellationToken token=default) {
         quality.Validate();
         if(ViewerRenderPolicy.IsGlb(path))return Load(path,ViewerRenderMode.Auto,quality.Budget,size,flip,trim,token);
-        return LoadInternal(path,ViewerRenderMode.Fixed,quality.Budget,size,flip,trim,token,new ObjectExperiment(ObjectSelectionMode.SurfaceArea),quality,false);
+        return LoadInternal(path,ViewerRenderMode.Fixed,quality.Budget,size,flip,trim,token,ObjectSelectionMode.SurfaceArea,quality,null);
     }
-    private static ViewerModelData LoadInternal(string path,ViewerRenderMode requested,int budget,float size,bool flip,float trim,CancellationToken token,ObjectExperiment? experiment,DynamicQuality? quality,bool isExperiment=true) {
+    private static ViewerModelData LoadInternal(string path,ViewerRenderMode requested,int budget,float size,bool flip,float trim,CancellationToken token,ObjectSelectionMode? selectionMode,DynamicQuality? quality,ObjectExperiment? experiment) {
         if(budget<=0||budget>DynamicQuality.MaxBudget||!float.IsFinite(size)||size<=0)throw new ArgumentOutOfRangeException();
         token.ThrowIfCancellationRequested();
         if(ViewerRenderPolicy.IsGlb(path)) {
@@ -95,15 +95,15 @@ public sealed class ViewerModelData
         }
         var source=DynamicGaussianSource.Load(path,size,flip,trim,token);
         var chosen=ViewerRenderPolicy.Resolve(path,requested,source.Count,budget);
-        if(chosen==ViewerRenderMode.Dynamic)return new(chosen,source,null,null,null,source.Normalization,source.Minimum,source.Maximum){Experiment=isExperiment?experiment:null,ObjectSelection=experiment?.Mode,ValidCount=source.Count};
+        if(chosen==ViewerRenderMode.Dynamic)return new(chosen,source,null,null,null,source.Normalization,source.Minimum,source.Maximum){Experiment=experiment,ObjectSelection=selectionMode,ValidCount=source.Count};
         var watch=System.Diagnostics.Stopwatch.StartNew();
-        var selection=experiment==null?null:ObjectExperiment.Select(source,experiment.Mode,quality!,token:token);
+        var selection=selectionMode is {} modeToSelect?ObjectSelectionPolicy.Select(source,modeToSelect,quality!,token:token):null;
         var ids=selection?.Ids??ViewerRenderPolicy.FixedIds(source.Count,budget);
         double selectionMs=watch.Elapsed.TotalMilliseconds;watch.Restart();
         var fixedModel=source.CreateModel(ids);
         token.ThrowIfCancellationRequested();
         return new(chosen,null,fixedModel,null,null,source.Normalization,source.Minimum,source.Maximum) {
-            Experiment=isExperiment?experiment:null,ObjectSelection=experiment?.Mode,ValidCount=source.Count,SelectionMilliseconds=selectionMs,ModelPrepareMilliseconds=watch.Elapsed.TotalMilliseconds,
+            Experiment=experiment,ObjectSelection=selectionMode,ValidCount=source.Count,SelectionMilliseconds=selectionMs,ModelPrepareMilliseconds=watch.Elapsed.TotalMilliseconds,
             SelectionEligible=selection?.Eligible??source.Count};
     }
 }
