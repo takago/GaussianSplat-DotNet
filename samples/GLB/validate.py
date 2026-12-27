@@ -5,7 +5,7 @@ for p in sorted(pathlib.Path(__file__).resolve().parent.glob('*.glb')):
  b=p.read_bytes(); assert struct.unpack_from('<4sII',b)==(b'glTF',2,len(b)); n,k=struct.unpack_from('<I4s',b,12);assert k==b'JSON' and n%4==0;d=json.loads(b[20:20+n]);s,k=struct.unpack_from('<I4s',b,20+n);assert k==b'BIN\0' and s%4==0;raw=b[28+n:];assert len(raw)==s==d['buffers'][0]['byteLength']; vals=[]
  for a in d['accessors']:
   v=d['bufferViews'][a['bufferView']];ncomp={'SCALAR':1,'VEC3':3,'VEC4':4}[a['type']];off=v['byteOffset'];assert off%4==0 and off+v['byteLength']<=s and v['byteLength']==4*ncomp*a['count'];r=list(struct.iter_unpack('<'+'f'*ncomp,raw[off:off+v['byteLength']]));assert all(math.isfinite(x) for row in r for x in row);vals.append(r)
-  if 'min' in a:assert a['min']==[min(row[i] for row in r) for i in range(ncomp)] and a['max']==[max(row[i] for row in r) for i in range(ncomp)]
+  if 'min' in a:assert [struct.unpack('<f',struct.pack('<f',x))[0] for x in a['min']]==[min(row[i] for row in r) for i in range(ncomp)] and [struct.unpack('<f',struct.pack('<f',x))[0] for x in a['max']]==[max(row[i] for row in r) for i in range(ncomp)]
  count=0
  for mesh in d['meshes']:
   for prim in mesh['primitives']:

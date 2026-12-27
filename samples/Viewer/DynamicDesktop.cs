@@ -30,7 +30,8 @@ internal static class DynamicDesktop
         try {
             Renderer.EnableSky=false;Renderer.ClearColor=new Color(.12f,.14f,.17f,1);Renderer.SetClip(.05f,200);if(!xr)Renderer.SetFOV(fov);
             var shader=Shader.FromFile("gaussian.hlsl.sks")??Shader.FromFile("gaussian.sks")??throw new InvalidOperationException("Gaussian shader missing");
-            using var viewer=new DynamicViewer(shader,q,settings,path,models??Path.GetDirectoryName(Path.GetFullPath(path!)),xr,Console.WriteLine,unified,size,flip,trim,fov,explicitObjectBudget:budget);
+            string[] bundledSamples=unified ? [Path.Combine(AppContext.BaseDirectory,"BundledSamples","magic-circle.glb"),Path.Combine(AppContext.BaseDirectory,"BundledSamples","magic-circle-namuamidabutsu.glb")] : [];
+            using var viewer=new DynamicViewer(shader,q,settings,path,models??Path.GetDirectoryName(Path.GetFullPath(path!)),xr,Console.WriteLine,unified,size,flip,trim,fov,explicitObjectBudget:budget,bundledSamples:bundledSamples);
             while(SK.Step(viewer.Step)){}return 0;
         }finally{SK.Shutdown();}
     }

@@ -27,7 +27,9 @@ public sealed partial class DynamicViewer
     }
     private void Refresh() {
         if(modelDirectory==null)return;
-        files=unified?ViewerModelCatalog.Discover(modelDirectory,selectedScene):LocalModelFiles.Discover(modelDirectory);page=0;pickerCounts.Clear();
+        files=unified?ViewerModelCatalog.Discover(modelDirectory,selectedScene):LocalModelFiles.Discover(modelDirectory);
+        if(unified&&!selectedScene)files=bundledSamples.Where(File.Exists).Concat(files).Distinct(StringComparer.Ordinal).ToArray();
+        page=0;pickerCounts.Clear();
     }
     private void SelectModel(string path){
         selectedPath=path;objectQualityPreference=explicitObjectBudget.HasValue?"Custom":"Balanced";
@@ -138,6 +140,7 @@ public sealed partial class DynamicViewer
             UI.Label("Model | source Gaussians");
             for(int i=page*6;i<Math.Min(files.Length,page*6+6);i++){
                 string name=unified?Path.GetFileName(files[i]):Path.GetRelativePath(modelDirectory,files[i]);
+                if(bundledSamples.Contains(files[i],StringComparer.Ordinal))name=Path.GetFileName(files[i])=="magic-circle.glb"?"Sample: Astral":"Sample: Nembutsu";
                 if(UI.Button($"{i+1}. {ShortName(name,18)} | {pickerCounts.Label(files[i])}"))SelectModel(files[i]);
             }
             if(page>0&&UI.Button("Previous"))page--;
@@ -169,7 +172,7 @@ public sealed partial class DynamicViewer
     private void DrawSelectedFile(string path) {
         UI.Label(ShortName(DisplayName(path),36));
         UI.Label($"Source Gaussians: {pickerCounts.Label(path)}");
-        if(unified&&modelDirectory!=null)UI.Label(ShortName(Path.GetRelativePath(modelDirectory,path),38));
+        if(unified&&modelDirectory!=null)UI.Label(bundledSamples.Contains(path,StringComparer.Ordinal)?"Bundled sample":ShortName(Path.GetRelativePath(modelDirectory,path),38));
         bool glb=ViewerRenderPolicy.IsGlb(path);
         if(!unified){
             UI.Label("Choose placement:");

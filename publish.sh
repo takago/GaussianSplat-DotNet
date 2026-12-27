@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# v0.2.1 release: build/verify locally, then explicitly publish. No force push.
+# v0.2.2 release: build/verify locally, then explicitly publish. No force push.
 set -Eeuo pipefail
 repo=takago/GaussianSplat-DotNet
-tag=v0.2.1
+tag=v0.2.2
 base=
-apk=dist/GaussianSplat-Viewer-v0.2.1-arm64.apk
-state=test-logs/release-v0.2.1.state
+apk=dist/GaussianSplat-Viewer-v0.2.2-arm64.apk
+state=test-logs/release-v0.2.2.state
 fail(){ printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 usage(){ cat <<'HELP'
   bash publish.sh --check-origin
@@ -25,7 +25,7 @@ with_apk=false; device_verified=false
 case "$mode" in
   prepare|--check-origin) [[ $# == 0 ]] || fail 'Unexpected arguments';;
   publish) for arg in "$@"; do case "$arg" in --with-apk) [[ $with_apk == false ]] || fail 'Duplicate flag'; with_apk=true;; --device-verified) [[ $device_verified == false ]] || fail 'Duplicate flag'; device_verified=true;; *) fail 'Unknown option';; esac; done
-    [[ $device_verified == true ]] || fail 'Complete docs/V021-RELEASE-CHECK.md and pass --device-verified';;
+    [[ $device_verified == true ]] || fail 'Complete docs/V022-RELEASE-CHECK.md and pass --device-verified';;
   *) usage; exit 2;;
 esac
 for cmd in git python3 sha256sum; do command -v "$cmd" >/dev/null || fail "$cmd required"; done
@@ -48,27 +48,30 @@ if [[ $mode == --check-origin ]]; then
   git ls-remote --exit-code "$(git remote get-url --push origin)" refs/heads/main >/dev/null
   echo 'Origin connectivity: PASS'; exit 0
 fi
-base=$(git rev-parse --verify 'refs/tags/v0.2.0^{commit}') || fail 'Missing v0.2.0 base tag'
-[[ $base == 7e7061e6175d2a4d67bec1819e515232846a9fd1 ]] || fail 'Unexpected v0.2.0 base; reconcile with the published v0.2.0 history'
+base=$(git rev-parse --verify 'refs/tags/v0.2.1^{commit}') || fail 'Missing v0.2.1 base tag'
+[[ $base == 8a7208ebc0759d8180963aacb68a46c9e9e12257 ]] || fail 'Unexpected v0.2.1 base; reconcile with the published v0.2.1 history'
 check_tree(){
   [[ -n $(git branch --show-current) ]] || fail 'Expected a named branch'
   for x in rebase-apply rebase-merge MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD; do [[ ! -e $(git rev-parse --git-path "$x") ]] || fail 'Finish pending Git operation'; done
   [[ -z $(git status --porcelain) ]] || fail 'Commit/review working-tree changes before release'
-  [[ $(git rev-parse 'refs/tags/v0.2.0^{commit}') == "$base" ]] || fail 'Unexpected v0.2.0 tag'
-  git merge-base --is-ancestor "$base" HEAD || fail 'HEAD not based on v0.2.0'
+  [[ $(git rev-parse 'refs/tags/v0.2.1^{commit}') == "$base" ]] || fail 'Unexpected v0.2.1 tag'
+  git merge-base --is-ancestor "$base" HEAD || fail 'HEAD not based on v0.2.1'
   git diff --check "$base" HEAD
   python3 - <<'PY'
 import xml.etree.ElementTree as E, subprocess, sys
-assert E.parse('Directory.Build.props').findtext('.//Version')=='0.2.1'
+assert E.parse('Directory.Build.props').findtext('.//Version')=='0.2.2'
 p=E.parse('samples/Viewer.Android/Viewer.Android.csproj')
-assert p.findtext('.//ApplicationDisplayVersion')=='0.2.1' and int(p.findtext('.//ApplicationVersion'))==27
+assert p.findtext('.//ApplicationDisplayVersion')=='0.2.2' and int(p.findtext('.//ApplicationVersion'))==28
 assert p.findtext('.//ApplicationId')=='jp.takago.gaussiansplat.viewer'
 files=subprocess.check_output(['git','ls-files','-z']).decode().split('\0')
+for name in ('magic-circle.glb','magic-circle-namuamidabutsu.glb'):
+    if 'samples/GLB/'+name not in files: sys.exit('Missing tracked sample: '+name)
+if any(f.startswith(('samples/GaussianArt.Core/','samples/GaussianArt/','tests/GaussianArtSmoke/')) for f in files): sys.exit('Old generator still tracked')
 for f in files:
     if not f: continue
     if f.lower().endswith(('.splat','.ply','.apk','.aab','.keystore','.jks','.pfx','.pem','.log','.zip','.spz','.sog','.asog','.nupkg')) or f.startswith(('dist/','test-logs/','samples/External/')) or f.rsplit('/',1)[-1]=='servers.json' or '/server-cache/' in '/'+f or f.rsplit('/',1)[-1].startswith('.env'):
         sys.exit('Unexpected tracked data/build/secret file: '+f)
-    if f.lower().endswith('.glb') and f not in ['samples/GLB/'+n+'.glb' for n in ['torus-static','torus-animated','robot-animated']]+['samples/ViewCheck/'+n+'.glb' for n in ['torus-face-on','torus-face-on-node','torus-pitch']]:
+    if f.lower().endswith('.glb') and f not in ['samples/GLB/'+n+'.glb' for n in ['torus-static','torus-animated','robot-animated','magic-circle','magic-circle-namuamidabutsu']]+['samples/ViewCheck/'+n+'.glb' for n in ['torus-face-on','torus-face-on-node','torus-pitch']]:
         sys.exit('Unexpected tracked GLB: '+f)
 print('Version and tracked-file policy: PASS')
 PY
@@ -81,6 +84,7 @@ if [[ $mode == prepare ]]; then
   make release-check
   # Independent oracle; activate the pinned reference venv before prepare.
   bash tools/spz-reference.sh
+  make build
   make quest-apk
   [[ -s $apk ]] || fail 'Missing APK'
   check_tree
@@ -89,7 +93,7 @@ if [[ $mode == prepare ]]; then
   printf '%s\n%s\n' "$head" "$hash" > "$state.tmp"
   mv "$state.tmp" "$state"
   printf 'Prepared locally; nothing pushed.\nCommit: %s\nAPK: %s\nSHA256: %s\n' "$head" "$apk" "$hash"
-  echo 'Install this APK and complete docs/V021-RELEASE-CHECK.md before publishing.'
+  echo 'Install this APK and complete docs/V022-RELEASE-CHECK.md before publishing.'
   echo 'Publish: bash publish.sh publish --with-apk --device-verified'
   exit 0
 fi
@@ -108,7 +112,7 @@ remote_tag=$(git ls-remote "$push_url" "refs/tags/$tag")
 [[ -z $remote_tag ]] || fail 'Push endpoint tag already exists; inspect manually'
 git fetch origin refs/heads/main
 remote_main=$(git rev-parse FETCH_HEAD)
-[[ $remote_main == "$base" ]] || fail 'Remote main changed since v0.2.0; reconcile before publishing'
+[[ $remote_main == "$base" ]] || fail 'Remote main changed since v0.2.1; reconcile before publishing'
 git merge-base --is-ancestor "$remote_main" "$head" || fail 'Remote main has divergent commits; reconcile manually'
 [[ $(git ls-remote --exit-code "$push_url" refs/heads/main | cut -f1) == "$remote_main" ]] || fail 'Fetch/push main differs'
 check_tree

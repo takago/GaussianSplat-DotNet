@@ -13,6 +13,7 @@ public sealed partial class DynamicViewer : IDisposable
     private readonly float size,trim,fov,startupScale;
     private readonly string settingsPath;
     private readonly string? modelDirectory;
+    private readonly string[] bundledSamples;
     private readonly Action<string> report;
     private readonly DynamicCamera camera=new();
     private readonly ModelGrab grab=new();
@@ -46,10 +47,11 @@ public sealed partial class DynamicViewer : IDisposable
         :this(shader,quality,settingsPath,initialPath,modelDirectory,xr,report,false,size,flip,trim,fov) {}
     public DynamicViewer(Shader shader,DynamicQuality quality,string settingsPath,string? initialPath,string? modelDirectory,
         bool xr,Action<string> report,bool unified,float size=.8f,bool flip=false,float trim=0,float fov=60,
-        ViewerDeviceProfile deviceProfile=ViewerDeviceProfile.Baseline,int? explicitObjectBudget=null) {
+        ViewerDeviceProfile deviceProfile=ViewerDeviceProfile.Baseline,int? explicitObjectBudget=null,string[]? bundledSamples=null) {
         quality.Validate();this.shader=shader;this.quality=quality;this.settingsPath=settingsPath;this.modelDirectory=modelDirectory;
         this.xr=xr;this.report=report;this.size=size;this.flip=flip;this.trim=trim;this.fov=fov;startupScale=xr?quality.RenderScale:1;
         this.unified=unified;this.deviceProfile=deviceProfile;this.explicitObjectBudget=explicitObjectBudget;
+        this.bundledSamples=bundledSamples??[];
         if(explicitObjectBudget is <1 or >DynamicQuality.MaxBudget)throw new ArgumentOutOfRangeException(nameof(explicitObjectBudget));
         startupPreset=quality;sceneStartupBudget=quality.Budget;
         sceneBudgetLimit=unified?ViewerObjectQuality.InitialTotal(deviceProfile,quality.Budget):ViewerQualityPresets.SceneCap(quality,xr);

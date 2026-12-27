@@ -3,7 +3,7 @@
 > Historical design notes: current Object presets and load policy are in [v0.2.1 Object quality](V021-OBJECT-QUALITY.md).
 
 
-> Historical development notes. For current v0.1.6 operation see [Quest guide](../QUEST.md) and [GaussianArt sample](../samples/GaussianArt/README.md).
+> Historical development notes. For current v0.1.6 operation see [Quest guide](../QUEST.md) and [GaussianArt sample](https://github.com/takago/GaussianSplat-DotNet/tree/v0.2.1/samples/GaussianArt/README.md).
 
 Choose a model file, then Scene (background) or Object (grabbable). The
 normal picker no longer cycles through rendering modes. PLY/SPLAT Scene is

@@ -7,14 +7,18 @@ namespace GaussianSplat.Quest;
 internal static class QuestDynamicViewer
 {
     private static void Report(string text)=>global::Android.Util.Log.Info("GaussianSplatViewer",text);
-    public static void Run(string assets,string models,string settings,string? requested,int? budget,float? radius,float? renderScale,Func<bool> stopping) {
+    public static void Run(string assets,string demos,string models,string settings,string? requested,int? budget,float? radius,float? renderScale,Func<bool> stopping) {
         if(stopping())return;
         // Quest-only defaults; a valid saved preset and explicit extras take precedence.
         DynamicQuality quality=DynamicQuality.ViewerDefaults(renderScale:.70f);
         if(File.Exists(settings))try{quality=DynamicQuality.Load(settings);}catch(Exception e){Report("Settings ignored: "+e.Message);}
         quality=quality with {Budget=budget??quality.Budget,Radius=radius??quality.Radius,RenderScale=renderScale??quality.RenderScale};quality.Validate();
+        string[] bundledSamples=[Path.Combine(demos,"magic-circle.glb"),Path.Combine(demos,"magic-circle-namuamidabutsu.glb")];
         string? path=null;
-        if(requested!=null)path=ViewerModelCatalog.ResolveStartup(models,requested);
+        if(requested!=null){
+            path=ViewerModelCatalog.ResolveStartup(models,requested);
+            if(!File.Exists(path))path=bundledSamples.FirstOrDefault(p=>Path.GetFileName(p)==requested&&File.Exists(p))??path;
+        }
         // Request before SK.Initialize; unavailable extensions leave VR usable.
         QuestPassthrough.Request(Report);
         if(!SK.Initialize(new SKSettings{appName="GaussianSplat Viewer",assetsFolder=assets,mode=AppMode.XR,origin=OriginMode.Local,noFlatscreenFallback=true,renderMultisample=1,renderScaling=quality.RenderScale}))throw new InvalidOperationException("OpenXR initialization failed");
@@ -26,7 +30,7 @@ internal static class QuestDynamicViewer
             var model=global::Android.OS.Build.Model;var device=global::Android.OS.Build.Device;
             var profile=ViewerObjectQuality.Detect(model,device);
             Report($"Quest device model={model} device={device} profile={profile}");
-            using var viewer=new DynamicViewer(shader,quality,settings,path,models,true,Report,unified:true,deviceProfile:profile,explicitObjectBudget:budget);
+            using var viewer=new DynamicViewer(shader,quality,settings,path,models,true,Report,unified:true,deviceProfile:profile,explicitObjectBudget:budget,bundledSamples:bundledSamples);
             using var passthrough=new QuestPassthrough(Report);
             viewer.DrawHostControls=passthrough.DrawControls;
             void Frame(){viewer.Step();passthrough.Submit();}

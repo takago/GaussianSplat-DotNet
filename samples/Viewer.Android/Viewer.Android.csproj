@@ -4,7 +4,7 @@
     <AssemblyName>GaussianSplat.Viewer.Android</AssemblyName>
     <RuntimeIdentifier>android-arm64</RuntimeIdentifier><SupportedOSPlatformVersion>29</SupportedOSPlatformVersion>
     <ApplicationId>jp.takago.gaussiansplat.viewer</ApplicationId><ApplicationTitle>GaussianSplat Viewer</ApplicationTitle>
-    <ApplicationVersion>27</ApplicationVersion><ApplicationDisplayVersion>0.2.1</ApplicationDisplayVersion>
+    <ApplicationVersion>28</ApplicationVersion><ApplicationDisplayVersion>0.2.2</ApplicationDisplayVersion>
     <AndroidManifest>Properties/AndroidManifest.xml</AndroidManifest>
     <AndroidPackageFormats>apk</AndroidPackageFormats><PublishTrimmed>false</PublishTrimmed><RunAOTCompilation>false</RunAOTCompilation>
     <SKOpenXRLoader>Standard</SKOpenXRLoader><AndroidEnableMarshalMethods>false</AndroidEnableMarshalMethods>
@@ -17,6 +17,8 @@
     <AndroidAsset Include="../ViewCheck/torus-face-on.glb" Link="torus-face-on.glb" LogicalName="torus-face-on.glb" />
     <AndroidAsset Include="../ViewCheck/torus-pitch.glb" Link="torus-pitch.glb" LogicalName="torus-pitch.glb" />
     <AndroidAsset Include="../GLB/robot-animated.glb" Link="robot-animated.glb" LogicalName="robot-animated.glb" />
+    <AndroidAsset Include="../GLB/magic-circle.glb" Link="magic-circle.glb" LogicalName="magic-circle.glb" />
+    <AndroidAsset Include="../GLB/magic-circle-namuamidabutsu.glb" Link="magic-circle-namuamidabutsu.glb" LogicalName="magic-circle-namuamidabutsu.glb" />
   </ItemGroup>
   <Target Name="CheckGaussianShader" BeforeTargets="PrepareForBuild" Condition="'$(DesignTimeBuild)' != 'true'">
     <Error Condition="!Exists('$(GaussianSplatShaderPath)')" Text="Compiled Gaussian shader missing. Run make quest-apk from the repository root." />

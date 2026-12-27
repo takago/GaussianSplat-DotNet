@@ -3,5 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/GaussianSplat.StereoKit/GaussianSplat.StereoKit.csproj" />
     <PackageReference Include="StereoKit" Version="0.3.11" />
+    <None Include="../GLB/magic-circle.glb" Link="BundledSamples/magic-circle.glb" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../GLB/magic-circle-namuamidabutsu.glb" Link="BundledSamples/magic-circle-namuamidabutsu.glb" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

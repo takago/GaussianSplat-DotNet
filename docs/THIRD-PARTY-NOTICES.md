@@ -28,7 +28,7 @@ SOFTWARE.
 
 ## Quest passthrough and GaussianArt
 
-The MIT notice for the StereoKit OpenXR passthrough example is reproduced in [QUEST-PASSTHROUGH.md](QUEST-PASSTHROUGH.md). Sample2 uses fixed rendered glyph masks from Noto Serif CJK JP Bold ([Noto CJK](https://github.com/notofonts/noto-cjk), SIL Open Font License 1.1); no font file is distributed. See [GaussianArt sample](../samples/GaussianArt/README.md).
+The MIT notice for the StereoKit OpenXR passthrough example is reproduced in [QUEST-PASSTHROUGH.md](QUEST-PASSTHROUGH.md). Sample2 uses fixed rendered glyph masks from Noto Serif CJK JP Bold ([Noto CJK](https://github.com/notofonts/noto-cjk), SIL Open Font License 1.1); no font file is distributed. See [GLB samples](../samples/GLB/README.md).
 
 
 ## SPZ v4 decoder (v0.1.9-dev1)

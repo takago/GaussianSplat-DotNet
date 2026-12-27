@@ -1,4 +1,4 @@
-# Quest Viewer v0.2.1
+# Quest Viewer v0.2.2
 
 ## Installation / 導入
 
@@ -13,7 +13,7 @@ make quest-push-object MODEL=/path/to/object.glb
 make quest-start
 ```
 
-APK: `dist/GaussianSplat-Viewer-v0.2.1-arm64.apk`. The app icon starts the unified viewer, too.
+APK: `dist/GaussianSplat-Viewer-v0.2.2-arm64.apk`. The app icon starts the unified viewer, too.
 
 ## Main panel / メインパネル
 
@@ -78,3 +78,7 @@ make quest-start
 ## Remote models
 
 See [server integration](docs/V020-DEV1-SERVER.md). Import a profile with `make quest-servers CONFIG=/path/to/servers.json`; select Server models from Select Scene or Add Object. Only import a trusted public signing key. Keep TLS verification on except in deliberate development settings. Static high-density Objects use the same Fixed SurfaceArea policy as local models after download and verification.
+
+## Bundled art
+
+Open **+ Add Object** and select **Sample: Astral** or **Sample: Nembutsu**. No server or ADB model transfer is needed.

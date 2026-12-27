@@ -54,9 +54,9 @@ public sealed class MainActivity : Activity
                 } finally { if(File.Exists(temp))File.Delete(temp); }
             }
             Copy("gaussian.hlsl.sks",assetDir);
-            foreach(var name in new[]{"torus-face-on.glb","torus-pitch.glb","robot-animated.glb"}) Copy(name,demoDir);
+            foreach(var name in new[]{"torus-face-on.glb","torus-pitch.glb","robot-animated.glb","magic-circle.glb","magic-circle-namuamidabutsu.glb"}) Copy(name,demoDir);
             if(shouldStop())return;
-            if(dynamicViewer||(!livePreview&&!trainPreview&&!legacyViewer))QuestDynamicViewer.Run(assetDir,modelDir,Path.Combine(root,"dynamic-quality.json"),requested,dynamicBudget,dynamicRadius,dynamicScale,shouldStop);
+            if(dynamicViewer||(!livePreview&&!trainPreview&&!legacyViewer))QuestDynamicViewer.Run(assetDir,demoDir,modelDir,Path.Combine(root,"dynamic-quality.json"),requested,dynamicBudget,dynamicRadius,dynamicScale,shouldStop);
             else if(livePreview)QuestLivePreview.Run(assetDir,modelDir,requested,max,shouldStop,previewRadius,previewPanel,liveGrid,liveStable,liveUpdate,liveScale,liveDraw,liveFreezeSort,liveTight,liveFast,livePeriod,liveCost,liveProjectFast);
             else QuestViewer.Run(assetDir,demoDir,modelDir,requested,max,shouldStop,trainPreview,previewRadius,previewPanel);
         },()=>Toast.MakeText(this,"GaussianSplat: see adb logcat",ToastLength.Long)?.Show());

@@ -7,6 +7,9 @@ if ! command -v "$DOTNET" >/dev/null; then DOTNET="$HOME/.dotnet/dotnet"; fi
 "$DOTNET" run -c Release --project tests/CoreSmoke/CoreSmoke.csproj
 "$DOTNET" build -c Release samples/Viewer/Viewer.csproj
 out=samples/Viewer/bin/Release/net10.0
+for name in magic-circle.glb magic-circle-namuamidabutsu.glb; do
+  cmp -- "samples/GLB/$name" "$out/BundledSamples/$name"
+done
 mkdir -p "$out/Assets"
 if ! [[ -f "$out/Assets/gaussian.hlsl.sks" || -f "$out/Assets/gaussian.sks" ]]; then
   shader=$(find samples/Viewer -type f \( -name gaussian.hlsl.sks -o -name gaussian.sks \) -print -quit)
