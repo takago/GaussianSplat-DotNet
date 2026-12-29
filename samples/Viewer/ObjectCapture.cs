@@ -12,12 +12,17 @@ internal static class ObjectCapture
         if(scene ? (args.Length is not (16 or 18)||sweep) : (args.Length is <6 or >12))throw new ArgumentException(scene?"--scene-capture MODEL MODE BUDGET RADIUS YAW OUTPUT.ppm BG GUARD PITCH 1 WIDTH HEIGHT SOURCE_X SOURCE_Y SOURCE_Z FIT_SIZE [CAMERAS_JSON INDEX]":"--object-capture MODEL MODE BUDGET RADIUS YAW OUTPUT.ppm [black|white] [none|reject20] [pitch] [distance-factor] [width] [height]");
         var path=args[0];
         if(string.IsNullOrEmpty(args[1])||char.IsDigit(args[1][0]))throw new ArgumentException("Invalid selection mode.");
-        bool sceneExperiment=scene&&Enum.TryParse<SceneCoverageMode>(args[1],false,out var parsedSceneMode)&&Enum.IsDefined(parsedSceneMode)&&args[1]==parsedSceneMode.ToString();
+        string selectionName=args[1];int mergePercent=0;
+        if(scene&&selectionName.StartsWith("Merge",StringComparison.Ordinal)) {
+            if(selectionName.Length<8||!int.TryParse(selectionName.AsSpan(5,2),out mergePercent)||mergePercent is not (75 or 50 or 25))throw new ArgumentException("Invalid merge mode.");
+            selectionName=selectionName[7..] switch {"Full"=>"Full","Dynamic"=>"Dynamic","Tile"=>"CenterTileCoverageFineWeight2",_=>throw new ArgumentException("Invalid merge selection.")};
+        }
+        bool sceneExperiment=scene&&Enum.TryParse<SceneCoverageMode>(selectionName,false,out var parsedSceneMode)&&Enum.IsDefined(parsedSceneMode)&&selectionName==parsedSceneMode.ToString();
         // Separate enums: experimental Scene modes cannot be selected via Object settings.
-        SceneCoverageMode sceneMode=sceneExperiment?Enum.Parse<SceneCoverageMode>(args[1]):SceneCoverageMode.Dynamic;
+        SceneCoverageMode sceneMode=sceneExperiment?Enum.Parse<SceneCoverageMode>(selectionName):SceneCoverageMode.Dynamic;
         ObjectSelectionMode mode;
         if(sceneExperiment)mode=ObjectSelectionMode.Dynamic;
-        else if(!Enum.TryParse<ObjectSelectionMode>(args[1],true,out mode)||!Enum.IsDefined(mode))throw new ArgumentException("Invalid selection mode.");
+        else if(!Enum.TryParse<ObjectSelectionMode>(selectionName,true,out mode)||!Enum.IsDefined(mode))throw new ArgumentException("Invalid selection mode.");
         int budget=int.Parse(args[2],CultureInfo.InvariantCulture);
         float radius=float.Parse(args[3],CultureInfo.InvariantCulture),yaw=float.Parse(args[4],CultureInfo.InvariantCulture);
         string output=args[5];bool white=args.Length>6&&args[6]=="white";
@@ -38,6 +43,12 @@ internal static class ObjectCapture
         float fitSize=scene?float.Parse(args[15],CultureInfo.InvariantCulture):.8f;
         if(!float.IsFinite(sourcePosition.LengthSquared())||!float.IsFinite(fitSize)||fitSize<.1f||fitSize>1000)throw new ArgumentException("Invalid scene camera/size.");
         var load=Stopwatch.StartNew();var source=DynamicGaussianSource.Load(path,fitSize);double loadMs=load.Elapsed.TotalMilliseconds;
+        int originalValid=source.Count;
+        if(mergePercent!=0) {
+            source=source.MergeSceneExperiment(mergePercent,out var merge);
+            Console.WriteLine(FormattableString.Invariant($"SceneMerge input={merge.Input} output={merge.Output} target={merge.Target} passes={merge.Passes} alpha_clamped={merge.AlphaClamped} merge_ms={merge.Milliseconds:F2} sha256={merge.Sha256}"));
+            if(mode==ObjectSelectionMode.Full)budget=source.Count;
+        }
         var camera=ObjectExperiment.Camera(source,yaw,width,height);
         if(pitch!=0||distanceFactor!=1){
             var center=(source.Minimum+source.Maximum)*.5f;
@@ -85,7 +96,7 @@ internal static class ObjectCapture
         watch.Restart();SceneScaleStats scaleStats=default;
         var model=sceneExperiment?source.CreateSceneExperimentModel(selection.Ids,selection.Eligible,sceneMode,sceneSelectionView!.Value,guard,out scaleStats):source.CreateObjectModel(selection.Ids,mode);
         if(sceneExperiment)Console.WriteLine(FormattableString.Invariant($"SceneScale expanded={scaleStats.Expanded} guard_limited={scaleStats.GuardLimited} mean_scale={scaleStats.MeanScale:G9} max_scale={scaleStats.MaxScale:G9} area_ratio={scaleStats.AreaRatio:G9} analysis_ms={scaleStats.AnalysisMilliseconds:F2} apply_ms={scaleStats.ApplyMilliseconds:F2} cache_hit={(scaleStats.CacheHit?1:0)} projected_area_ratio={scaleStats.ProjectedAreaRatio:G9}"));
-        Console.WriteLine(FormattableString.Invariant($"ObjectCapture mode={(sceneExperiment?sceneMode.ToString():mode.ToString())} yaw={yaw} source={source.SourceCount} valid={source.Count} N={model.Splats.Length} eligible={selection.Eligible} select_ms={selection.Milliseconds:F2} model_ms={watch.Elapsed.TotalMilliseconds:F2} radius={radius} guard={guard} background={(white?"white":"black")} norm_center={source.Normalization.Center} norm_scale={source.Normalization.Scale:G9} load_ms={loadMs:F2} pitch={pitch:G} distance_factor={distanceFactor:G}"));
+        Console.WriteLine(FormattableString.Invariant($"ObjectCapture mode={(mergePercent!=0?args[1]:sceneExperiment?sceneMode.ToString():mode.ToString())} yaw={yaw} source={source.SourceCount} valid={originalValid} N={model.Splats.Length} eligible={selection.Eligible} select_ms={selection.Milliseconds:F2} model_ms={watch.Elapsed.TotalMilliseconds:F2} radius={radius} guard={guard} background={(white?"white":"black")} norm_center={source.Normalization.Center} norm_scale={source.Normalization.Scale:G9} load_ms={loadMs:F2} pitch={pitch:G} distance_factor={distanceFactor:G}"));
         if(scene)Console.WriteLine(FormattableString.Invariant($"SceneCapture source_x={sourcePosition.X:G9} source_y={sourcePosition.Y:G9} source_z={sourcePosition.Z:G9} scene_size={fitSize:G9} near={sceneNear:G9} far={sceneFar:G9} inside_bounds={camera.Position.X>=source.Minimum.X&&camera.Position.X<=source.Maximum.X&&camera.Position.Y>=source.Minimum.Y&&camera.Position.Y<=source.Maximum.Y&&camera.Position.Z>=source.Minimum.Z&&camera.Position.Z<=source.Maximum.Z}"));
         if(sourceReference!=null)Console.WriteLine(FormattableString.Invariant($"SceneReference index={referenceIndex} fx={camera.Fx:G9} fy={camera.Fy:G9}"));
         if(!SK.Initialize(new SKSettings{appName="Gaussian Object Capture",assetsFolder=Path.Combine(AppContext.BaseDirectory,"Assets"),mode=AppMode.Simulator,flatscreenWidth=camera.Width,flatscreenHeight=camera.Height}))return 2;

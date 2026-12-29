@@ -584,3 +584,29 @@ SceneScaleSmoke.Run();
     var single=new[]{0};
     Check(sparse.CreateObjectModel(single,ObjectSelectionMode.LocalCoverageFineAdaptive).Splats.SequenceEqual(sparse.CreateModel(single).Splats),"dev3 isolated retained region remains unchanged");
 }
+
+// dev9: covariance moments, deterministic reduction, conservative pairing and stable normalization.
+{
+    var a=Gaussian.Create(new(-.05f,0,0),new(.1f,.1f,.01f),Quaternion.Identity,new(.5f,.5f,.5f,.3f));
+    var b=a with {Center=new(.05f,0,0)};
+    // Fit bounds yield a grid finer than this separation; include far, incompatible anchors
+    // so the compatible pair is in one cell in a later offset pass.
+    var anchors=new[]{a with {Center=new(-50,0,0),Rgba=new(1,0,0,1)},a with {Center=new(50,0,0),Rgba=new(0,1,0,1)}};
+    var input=new GaussianModel(new[]{a,b,anchors[0],anchors[1]},8);
+    var reduced=SceneGaussianMerge.Reduce(input,3,out var stats);
+    Check(stats.Input==4&&stats.Output==3&&stats.Target==3&&reduced.SourceCount==8,"dev9 bounded pair reduction and original count");
+    var g=reduced.Splats[0];
+    float Cov(Vector3 u,Vector3 v)=>Vector3.Dot(g.AxisX,u)*Vector3.Dot(g.AxisX,v)+Vector3.Dot(g.AxisY,u)*Vector3.Dot(g.AxisY,v)+Vector3.Dot(g.AxisZ,u)*Vector3.Dot(g.AxisZ,v);
+    Check(g.Center.Length()<1e-6f&&Near(Cov(Vector3.UnitX,Vector3.UnitX),.0125f)&&Near(Cov(Vector3.UnitY,Vector3.UnitY),.01f)&&Near(Cov(Vector3.UnitZ,Vector3.UnitZ),.0001f),"dev9 equal-weight covariance moment");
+    Check(Near(Cov(Vector3.UnitX,Vector3.UnitY),0)&&Near(Cov(Vector3.UnitX,Vector3.UnitZ),0)&&g.Rgba.W>=.3f&&g.Rgba.W<=1,"dev9 orthogonal covariance and alpha bounds");
+    var again=SceneGaussianMerge.Reduce(input,3,out var repeat);
+    Check(again.Splats.SequenceEqual(reduced.Splats)&&repeat.Sha256==stats.Sha256&&input.Splats[0]==a&&input.Splats[1]==b,"dev9 deterministic and nonmutating");
+    var source=DynamicGaussianSource.FromModel(input,8);var smaller=source.MergeSceneExperiment(75,out _);
+    Check(smaller.Normalization==source.Normalization&&smaller.Minimum==source.Minimum&&smaller.Maximum==source.Maximum,"dev9 unchanged source transform");
+    var red=a with {Rgba=new(1,0,0,.3f)};var blue=a with {Rgba=new(0,0,1,.3f)};
+    Check(SceneGaussianMerge.Reduce(new GaussianModel(new[]{red,blue}),1,out _).Splats.Length==2,"dev9 color edge not merged");
+    var back=a with {Center=a.Center+new Vector3(0,0,.05f)};
+    Check(SceneGaussianMerge.Reduce(new GaussianModel(new[]{a,back}),1,out _).Splats.Length==2,"dev9 distinct depth layer not merged");
+    bool cancelled=false;try{SceneGaussianMerge.Reduce(input,3,out _,new CancellationToken(true));}catch(OperationCanceledException){cancelled=true;}
+    Check(cancelled,"dev9 cancellation");
+}

@@ -24,6 +24,8 @@ LIMIT = 2_097_152
 BASELINE_MODES = ['Uniform', 'Importance', 'ImportanceArea', 'SurfaceArea', 'FixedScreenArea', 'Dynamic']
 MODES = BASELINE_MODES + ['SpatialSurfaceArea', 'LocalCoverage', 'LocalCoverageFine', 'LocalCoverageUltraFine', 'LocalCoverageFineScale125', 'LocalCoverageFineScale150', 'LocalCoverageFineScale200', 'LocalCoverageFineAdaptive', 'LocalCoverageFineTangential']
 SCENE_MODES = ['Dynamic', 'CostZero', 'CostHigh', 'CenterWeighted', 'TileCoverage', 'CenterTileCoverage', 'CenterTileCoverageFine', 'CenterWeighted2', 'CenterWeighted3', 'CenterTileCoverageFineFast', 'CenterTileCoverageFine25', 'CenterTileCoverageFine50', 'CenterTileCoverageFineWeight2', 'DynamicAdaptive', 'TileFineAdaptive', 'TileWeight2Adaptive', 'TileWeight2Tangential', 'TileWeight2Structure', 'TileWeight2Soft125', 'TileWeight2Soft150', 'TileWeight2Soft175', 'TileWeight2Relaxed150']
+MERGE_MODES = [f'Merge{p}{m}' for p in (75,50,25) for m in ('Full','Dynamic','Tile')]
+SCENE_MODES += MERGE_MODES
 read_ppm = runpy.run_path(str(ROOT/'tools/reference-matrix.py'))['read_ppm']
 sha256 = runpy.run_path(str(ROOT/'tools/reference-matrix.py'))['sha256']
 
@@ -189,6 +191,14 @@ def parse_log(log):
             hit=int(values['cache_hit'])
             if hit not in (0,1):raise ValueError('Invalid cache hit flag')
             stats['scale_cache_hit']=hit
+    merges=[s for s in text.splitlines() if s.startswith('SceneMerge ')]
+    if len(merges)>1:raise ValueError('Duplicate SceneMerge statistics')
+    if merges:
+        values=dict(re.findall(r'(\w+)=([^\s]+)',merges[0]))
+        for k in ('input','output','target','passes','alpha_clamped'):stats['merge_'+k]=int(values[k])
+        stats['merge_ms']=float(values['merge_ms']);stats['merge_sha256']=values['sha256']
+        if not re.fullmatch('[0-9a-f]{64}',stats['merge_sha256']):raise ValueError('Invalid reduced model hash')
+        if not (stats['merge_input']==stats['valid'] and 1<=stats['merge_target']<=stats['merge_output']<=stats['merge_input'] and 0<=stats['merge_passes']<=6 and 0<=stats['merge_alpha_clamped']<=stats['merge_input']-stats['merge_output'] and math.isfinite(stats['merge_ms']) and stats['merge_ms']>=0):raise ValueError('Invalid merge statistics')
     return stats
 
 
@@ -230,7 +240,12 @@ def capture(a, dest, model, mode, budget, radius, guard, view, bg):
             if stats['reference_camera_index']!=i or not math.isclose(stats['reference_fx'],c['fx']*a.width/c['width'],rel_tol=2e-6) or not math.isclose(stats['reference_fy'],c['fy']*a.height/c['height'],rel_tol=2e-6):raise ValueError('Reference intrinsics mismatch')
     if mode=='Full' and stats['N']!=stats['valid']: raise ValueError('Full reference is not full')
     if mode not in ('Full','FixedScreenArea',*SCENE_MODES) and stats['N']!=min(budget,stats['valid']): raise ValueError('Incorrect fixed budget')
-    if not 0<stats['N']<=min(budget,stats['valid']): raise ValueError('Invalid selected count')
+    if mode in MERGE_MODES:
+        if stats.get('merge_target')!=(stats['valid']*int(mode[5:7])+99)//100:raise ValueError('Merge target mismatch')
+        if mode.endswith('Full'):
+            if stats['N']!=stats['merge_output'] or stats['eligible']!=stats['merge_output']:raise ValueError('Reduced Full is not full')
+        elif not 0<stats['N']<=min(budget,stats['merge_output']):raise ValueError('Invalid reduced selection count')
+    elif 'merge_output' in stats or not 0<stats['N']<=min(budget,stats['valid']): raise ValueError('Invalid selected count')
     stats.update(wall_ms=wall,peak_rss_kib=int(rss.read_text().strip()) if rss.exists() else None,image_sha256=sha256(file),log_sha256=sha256(log))
     dump(done,stats); return stats
 
@@ -240,7 +255,7 @@ def pair(a,dest,model,mode,budget,radius,guard,view):
     w=capture(a,dest,model,mode,budget,radius,guard,view,'white')
     for k in ('source','valid','N','eligible','norm_scale','yaw','pitch','distance_factor','radius')+ (('source_x','source_y','source_z','scene_size','near','far','inside_bounds') if a.kind=='scene' else ()):
         if b[k]!=w[k]: raise ValueError(f'Black/white mismatch: {k}')
-    for k in ('reference_camera_index','reference_fx','reference_fy','selection_sha256','scale_expanded','scale_guard_limited','scale_mean_scale','scale_max_scale','scale_area_ratio','scale_projected_area_ratio','scale_cache_hit'):
+    for k in ('reference_camera_index','reference_fx','reference_fy','selection_sha256','scale_expanded','scale_guard_limited','scale_mean_scale','scale_max_scale','scale_area_ratio','scale_projected_area_ratio','scale_cache_hit','merge_input','merge_output','merge_target','merge_passes','merge_alpha_clamped','merge_sha256'):
         if b.get(k)!=w.get(k):raise ValueError(f'Black/white mismatch: {k}')
     return b,w
 
@@ -262,7 +277,7 @@ def aggregate(rows):
     result=[]
     for key,rs in groups.items():
         o=dict(zip(('model','mode','budget','radius','guard'),key));o['views']=len(rs);o['metric_valid_views']=sum(all(r[k] is not None for k in ('center_gap_fraction','tile_gap_gt_05_fraction','all_gap_fraction')) for r in rs);o['background_unverified_views']=sum(r['ref_background_signal_pixels']==0 or r['candidate_background_signal_pixels']==0 for r in rs)
-        for k in ('all_gap_fraction','center_gap_fraction','interior_gap_fraction','tile_gap_gt_05_fraction','silhouette_proxy_iou','false_coverage_fraction','sensitivity_mae','select_ms','model_ms','peak_rss_kib','scale_expanded','scale_guard_limited','scale_mean_scale','scale_max_scale','scale_area_ratio','scale_analysis_ms','scale_apply_ms','scale_projected_area_ratio','scale_cache_hit'):
+        for k in ('all_gap_fraction','center_gap_fraction','interior_gap_fraction','tile_gap_gt_05_fraction','silhouette_proxy_iou','false_coverage_fraction','sensitivity_mae','select_ms','model_ms','peak_rss_kib','scale_expanded','scale_guard_limited','scale_mean_scale','scale_max_scale','scale_area_ratio','scale_analysis_ms','scale_apply_ms','scale_projected_area_ratio','scale_cache_hit','merge_input','merge_output','merge_target','merge_passes','merge_alpha_clamped'):
             values=[r[k] for r in rs if r.get(k) is not None]
             o[k+'_mean']=float(np.mean(values)) if values else None
             o[k+'_worst']=(min(values) if k=='silhouette_proxy_iou' else max(values)) if values else None
@@ -335,11 +350,11 @@ def report(dest,rows,errors,expected):
             r[('center_gap_reduction_vs_dynamic' if scene else 'all_gap_reduction_vs_surfacearea')]=None if not b or v is None or not r['complete'] else (b-v)/b
         # Scene: view-space center/spread. Object: whole reference silhouette, never center priority.
         required=('center_gap_fraction_mean','tile_gap_gt_05_fraction_mean','all_gap_fraction_mean') if scene else ('all_gap_fraction_mean','silhouette_proxy_iou_mean','false_coverage_fraction_mean')
-        if len(group)==len(planned['modes']) and all(r['complete'] and r['metric_valid_views']==r['views'] and r['background_unverified_views']==0 and r['count_shortfall_views']==0 and (not scene or planned.get('scene_cameras') or r['outside_bounds_views']==0) and all(r[k] is not None for k in required) for r in group):
+        if not set(planned['modes'])&set(MERGE_MODES) and len(group)==len(planned['modes']) and all(r['complete'] and r['metric_valid_views']==r['views'] and r['background_unverified_views']==0 and r['count_shortfall_views']==0 and (not scene or planned.get('scene_cameras') or r['outside_bounds_views']==0) and all(r[k] is not None for k in required) for r in group):
             keyfn=(lambda r:(r['center_gap_fraction_mean'],r['tile_gap_gt_05_fraction_mean'],r['all_gap_fraction_mean'],r['mode'])) if scene else (lambda r:(r['all_gap_fraction_mean'],-r['silhouette_proxy_iou_mean'],r['false_coverage_fraction_mean'],r['mode']))
             for rank,r in enumerate(sorted(group,key=keyfn),1):r['quality_rank']=rank
     if scene:
-        matched=matched_scene(rows,planned)
+        matched=matched_scene(rows,planned) if not set(planned['modes'])&set(MERGE_MODES) else []
         if matched:write_csv(dest/'matched-scene-comparison.csv',matched)
         else:(dest/'matched-scene-comparison.csv').unlink(missing_ok=True)
     if not scene:
@@ -448,7 +463,7 @@ def main():
                                 row=dict(model=name,mode=mode,budget=n,radius=radius,guard=guard,view=str(view),yaw=view[0],pitch=view[1],distance_factor=view[2],**{k:b[k] for k in ('source','valid','N','eligible','select_ms','model_ms','load_ms','renderer_ms','data_upload_ms','index_upload_ms','sort_ms','managed_bytes','wall_ms','peak_rss_kib')},**m)
                                 row.update(ref_png=str((ref/'black.png').relative_to(dest)),candidate_png=str((d/'black.png').relative_to(dest)),white_png=str((d/'white.png').relative_to(dest)),overlay_png=str((d/'holes.png').relative_to(dest)),tiles_png=str((d/'tiles.png').relative_to(dest)))
                                 if a.kind=='scene': row.update(selection_sha256=b.get('selection_sha256'),select_ms_white=w['select_ms'],distance_factor=None,**{k:b[k] for k in ('source_x','source_y','source_z','scene_size','near','far','inside_bounds')})
-                                if a.kind=='scene':row.update({k:v for k,v in b.items() if k.startswith('scale_')})
+                                if a.kind=='scene':row.update({k:v for k,v in b.items() if k.startswith(('scale_','merge_'))})
                                 if a.scene_cameras:row.update(**{k:b[k] for k in ('reference_camera_index','reference_fx','reference_fy')})
                                 rows.append(row)
                             except (OSError,ValueError,RuntimeError,subprocess.TimeoutExpired) as e:errors.append(f'{label} {n} {mode}: {e}')

@@ -134,3 +134,7 @@ dev7-evaluation-test:
 .PHONY: dev8-evaluation-test
 dev8-evaluation-test:
 	python3 tools/check-dev8-evaluate.py
+
+.PHONY: dev9-evaluation-test
+dev9-evaluation-test:
+	python3 tools/check-dev9-evaluate.py
