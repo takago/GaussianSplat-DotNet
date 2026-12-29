@@ -1,0 +1,100 @@
+namespace GaussianSplat.Core;
+
+/// <summary>Static developer-only Scene comparisons. No effect on live selection or saved settings.</summary>
+public enum SceneCoverageMode { Dynamic, CostZero, CostHigh, CenterWeighted, TileCoverage, CenterTileCoverage, CenterTileCoverageFine }
+
+public static partial class ScreenAreaSelector
+{
+    private readonly record struct TileCandidate(int Id, double Score, int Tile);
+    private static double CenterWeight(double x,double y) {
+        // x/y are normalized to [0,1]. Smooth, bounded, no gaze tracking.
+        double dx=2*x-1,dy=2*y-1;
+        return 1+3*Math.Exp(-2*(dx*dx+dy*dy));
+    }
+
+    internal static ViewSelectionResult SelectSceneExperiment(ReadOnlySpan<Gaussian> splats, SelectionCamera view,
+        DynamicQuality quality, SceneCoverageMode mode, CancellationToken token=default) {
+        quality.Validate();token.ThrowIfCancellationRequested();
+        if(!Enum.IsDefined(mode))throw new ArgumentOutOfRangeException(nameof(mode));
+        if(mode is SceneCoverageMode.Dynamic or SceneCoverageMode.CostZero or SceneCoverageMode.CostHigh) {
+            double penalty=mode==SceneCoverageMode.CostZero?0:mode==SceneCoverageMode.CostHigh?4:quality.CostPenalty;
+            return SelectWithClip(splats,view.Camera,quality.Budget,quality.Radius,.2,token,null,null,0,0,penalty,view.Near,view.Far,
+                fast:quality.FastSelection,dedicatedHeap:quality.DedicatedSelectionHeap,jacobian:quality.JacobianSelection);
+        }
+        var c=view.Camera;
+        if(c.Width<1||c.Height<1||!float.IsFinite(c.Fx)||!float.IsFinite(c.Fy)||c.Fx<=0||c.Fy<=0||!double.IsFinite(view.Near)||!double.IsFinite(view.Far)||view.Near<=0||view.Far<=view.Near)
+            throw new ArgumentException("Invalid scene experiment camera.");
+        int capacity=Math.Min(quality.Budget,splats.Length);
+        bool tiled=mode!=SceneCoverageMode.CenterWeighted;
+        bool weighted=mode!=SceneCoverageMode.TileCoverage;
+        int nx=mode==SceneCoverageMode.CenterTileCoverageFine?32:16,ny=mode==SceneCoverageMode.CenterTileCoverageFine?20:10;
+        // Bounded by source count. No per-candidate allocation. Only used by developer captures.
+        var candidates=tiled?new List<TileCandidate>():null;
+        var heap=tiled?null:new SelectionTopK(capacity,quality.DedicatedSelectionHeap);
+        int eligible=0;
+        double limit=.2*Math.Min(c.Width,c.Height),cap=limit*limit,extent=quality.Radius*limit+1e-6;
+        double costArea=.0005*c.Width*c.Height;
+        var bounds=FastBounds.Create(c,cap,0,extent,default);
+        for(int i=0;i<splats.Length;i++) {
+            if((i&4095)==0)token.ThrowIfCancellationRequested();
+            ref readonly var g=ref splats[i];
+            double footprint;
+            double score=bounds==null?Score(g,c,quality.Radius,cap,0,extent,out footprint,view.Near,view.Far):
+                ScoreFast(g,c,quality.Radius,cap,0,extent,bounds,out footprint,view.Near,view.Far,quality.JacobianSelection);
+            if(!(score>0)||!double.IsFinite(score))continue;
+            eligible++;
+            score/=1+quality.CostPenalty*footprint/costArea;
+            double x=(double)g.Center.X-c.Position.X,y=(double)g.Center.Y-c.Position.Y,z=(double)g.Center.Z-c.Position.Z;
+            double depth=x*c.Forward.X+y*c.Forward.Y+z*c.Forward.Z;
+            // Projected centers outside the viewport can still have an overlapping ellipse.
+            // Assign those to the nearest edge tile rather than dropping valid candidates.
+            double u=Math.Clamp(.5+(x*c.Right.X+y*c.Right.Y+z*c.Right.Z)/depth*c.Fx/c.Width,0,1);
+            double v=Math.Clamp(.5+(x*c.Down.X+y*c.Down.Y+z*c.Down.Z)/depth*c.Fy/c.Height,0,1);
+            if(!tiled){heap!.Offer(i,score*CenterWeight(u,v));continue;}
+            int tx=Math.Min(nx-1,(int)(u*nx)),ty=Math.Min(ny-1,(int)(v*ny));
+            candidates!.Add(new(i,score,ty*nx+tx));
+        }
+        if(tiled) {
+            token.ThrowIfCancellationRequested();
+            if(candidates!.Count<=capacity) {
+                // Scan order is source-ID order; no ranking required at saturation.
+                var all=new int[candidates.Count];
+                for(int i=0;i<all.Length;i++) {if((i&4095)==0)token.ThrowIfCancellationRequested();all[i]=candidates[i].Id;}
+                token.ThrowIfCancellationRequested();return new(all,eligible);
+            }
+            // Sort once by tile and descending existing Screen Area score, ties by source ID.
+            // This is a center-tile quota proxy, NOT exact ellipse overlap or occlusion.
+            candidates!.Sort(static (a,b)=>{int c=a.Tile.CompareTo(b.Tile);if(c!=0)return c;c=b.Score.CompareTo(a.Score);return c!=0?c:a.Id.CompareTo(b.Id);});
+            token.ThrowIfCancellationRequested();
+            int tiles=nx*ny;var starts=new int[tiles];var ends=new int[tiles];var next=new int[tiles];var weights=new double[tiles];
+            for(int i=0;i<candidates.Count;) {
+                int t=candidates[i].Tile,j=i+1;while(j<candidates.Count&&candidates[j].Tile==t)j++;
+                starts[t]=next[t]=i;ends[t]=j;
+                // Candidate count is only a demand proxy; sqrt tempers density differences.
+                // A nonempty tile always has nonzero demand; no allocation to empty tiles.
+                weights[t]=Math.Sqrt(j-i)*(weighted?CenterWeight((t%nx+.5)/nx,(t/nx+.5)/ny):1);
+                i=j;
+            }
+            int target=Math.Min(capacity,candidates.Count),reserved=(int)((long)target*3/4);
+            var queue=new PriorityQueue<int,(double NegativePriority,int Tile)>();
+            for(int t=0;t<tiles;t++)if(ends[t]>starts[t])queue.Enqueue(t,(-weights[t],t));
+            var ids=new int[target];int at=0;
+            while(at<reserved&&queue.TryDequeue(out int chosenTile,out _)) {
+                if((at&4095)==0)token.ThrowIfCancellationRequested();
+                ids[at++]=candidates[next[chosenTile]++].Id;
+                if(next[chosenTile]<ends[chosenTile])queue.Enqueue(chosenTile,(-weights[chosenTile]/(next[chosenTile]-starts[chosenTile]+1),chosenTile));
+            }
+            // Fill the remaining budget with the best unselected global candidates.
+            // Both pools are disjoint, including when a tile runs out of candidates.
+            var fill=new SelectionTopK(target-at,quality.DedicatedSelectionHeap);
+            for(int t=0;t<tiles;t++)for(int i=next[t];i<ends[t];i++) {
+                if((i&4095)==0)token.ThrowIfCancellationRequested();
+                var a=candidates[i];fill.Offer(a.Id,a.Score);
+            }
+            int exported=fill.CopyIds(ids,at);
+            if(exported!=target)throw new InvalidOperationException("Scene quota export count mismatch.");
+            Array.Sort(ids);token.ThrowIfCancellationRequested();return new(ids,eligible);
+        }
+        var result=new int[heap!.Count];heap.CopyIds(result,0);Array.Sort(result);token.ThrowIfCancellationRequested();return new(result,eligible);
+    }
+}

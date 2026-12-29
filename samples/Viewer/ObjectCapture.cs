@@ -9,9 +9,15 @@ using StereoKit;
 internal static class ObjectCapture
 {
     public static int Run(string[] args,bool sweep=false,bool scene=false) {
-        if(scene ? (args.Length!=16||sweep) : (args.Length is <6 or >12))throw new ArgumentException(scene?"--scene-capture MODEL MODE BUDGET RADIUS YAW OUTPUT.ppm BG GUARD PITCH 1 WIDTH HEIGHT SOURCE_X SOURCE_Y SOURCE_Z FIT_SIZE":"--object-capture MODEL MODE BUDGET RADIUS YAW OUTPUT.ppm [black|white] [none|reject20] [pitch] [distance-factor] [width] [height]");
+        if(scene ? (args.Length is not (16 or 18)||sweep) : (args.Length is <6 or >12))throw new ArgumentException(scene?"--scene-capture MODEL MODE BUDGET RADIUS YAW OUTPUT.ppm BG GUARD PITCH 1 WIDTH HEIGHT SOURCE_X SOURCE_Y SOURCE_Z FIT_SIZE [CAMERAS_JSON INDEX]":"--object-capture MODEL MODE BUDGET RADIUS YAW OUTPUT.ppm [black|white] [none|reject20] [pitch] [distance-factor] [width] [height]");
         var path=args[0];
-        if(!Enum.TryParse<ObjectSelectionMode>(args[1],true,out var mode)||!Enum.IsDefined(mode)||char.IsDigit(args[1][0]))throw new ArgumentException("Invalid selection mode.");
+        if(string.IsNullOrEmpty(args[1])||char.IsDigit(args[1][0]))throw new ArgumentException("Invalid selection mode.");
+        bool sceneExperiment=scene&&Enum.TryParse<SceneCoverageMode>(args[1],false,out var parsedSceneMode)&&Enum.IsDefined(parsedSceneMode)&&args[1]==parsedSceneMode.ToString();
+        // Separate enums: experimental Scene modes cannot be selected via Object settings.
+        SceneCoverageMode sceneMode=sceneExperiment?Enum.Parse<SceneCoverageMode>(args[1]):SceneCoverageMode.Dynamic;
+        ObjectSelectionMode mode;
+        if(sceneExperiment)mode=ObjectSelectionMode.Dynamic;
+        else if(!Enum.TryParse<ObjectSelectionMode>(args[1],true,out mode)||!Enum.IsDefined(mode))throw new ArgumentException("Invalid selection mode.");
         int budget=int.Parse(args[2],CultureInfo.InvariantCulture);
         float radius=float.Parse(args[3],CultureInfo.InvariantCulture),yaw=float.Parse(args[4],CultureInfo.InvariantCulture);
         string output=args[5];bool white=args.Length>6&&args[6]=="white";
@@ -43,23 +49,39 @@ internal static class ObjectCapture
         // Scene positions are explicit decoded source coordinates (RDF for SPZ),
         // not a camera orbit outside the normalized bounding box.
         if(scene)camera=camera with {Position=source.Normalization.Point(sourcePosition),Name="scene-interior"};
-        const float sceneNear=.05f;
+        float sceneNear=.05f, sceneFar=200f;
+        ReferenceCamera? sourceReference=null; int referenceIndex=-1;
+        if(scene&&args.Length==18) {
+            if(yaw!=0||pitch!=0||distanceFactor!=1)throw new ArgumentException("Reference camera requires zero yaw/pitch and distance factor 1.");
+            var cameras=ReferenceCamera.Load(args[16]);
+            referenceIndex=int.Parse(args[17],CultureInfo.InvariantCulture);
+            if((uint)referenceIndex>=(uint)cameras.Length)throw new ArgumentOutOfRangeException(nameof(referenceIndex));
+            var original=cameras[referenceIndex];
+            sourceReference=original with {Width=width,Height=height,Fx=original.Fx*width/original.Width,Fy=original.Fy*height/original.Height};
+            sourcePosition=original.Position;
+            camera=sourceReference with {Position=source.Normalization.Point(sourcePosition),Name="scene-reference-"+referenceIndex};
+            // Preserve the established train reference clip distances in source units.
+            sceneNear=.2f*source.Normalization.Scale;sceneFar=200f*source.Normalization.Scale;
+        }
         var watch=Stopwatch.StartNew();
         ObjectSelectionResult selection;
         if(mode==ObjectSelectionMode.Full){if(source.Count>budget)throw new InvalidOperationException("Full budget is smaller than valid count.");selection=new(ViewerRenderPolicy.FixedIds(source.Count,budget),source.Count,watch.Elapsed.TotalMilliseconds);}
         else if(mode==ObjectSelectionMode.Dynamic){
             SelectionCamera selectionView;
-            if(scene){
+            if(sourceReference!=null)selectionView=new SelectionCamera(sourceReference,.2,200,.1f);
+            else if(scene){
                 if(!Matrix4x4.Invert(camera.CameraToWorld,out var view))throw new InvalidOperationException("Invalid scene camera.");
                 selectionView=source.CameraFor(Matrix4x4.Identity,new SelectionView(view,60,width,height,sceneNear,200));
             } else selectionView=ObjectExperiment.SelectionViewFor(source,camera);
-            var result=source.Select(selectionView,DynamicQuality.ViewerDefaults(budget) with {Radius=radius});
+            var q=DynamicQuality.ViewerDefaults(budget) with {Radius=radius};
+            var result=sceneExperiment?source.SelectSceneExperiment(selectionView,q,sceneMode):source.Select(selectionView,q);
             if(result.SourceIds.Length==0)throw new InvalidOperationException("No eligible Gaussian in diagnostic view.");
             selection=new(result.SourceIds,result.EligibleCount,watch.Elapsed.TotalMilliseconds);
         } else selection=ObjectExperiment.Select(source,mode,DynamicQuality.ViewerDefaults(budget) with {Radius=radius},yaw);
         watch.Restart();var model=source.CreateObjectModel(selection.Ids,mode);
-        Console.WriteLine(FormattableString.Invariant($"ObjectCapture mode={mode} yaw={yaw} source={source.SourceCount} valid={source.Count} N={model.Splats.Length} eligible={selection.Eligible} select_ms={selection.Milliseconds:F2} model_ms={watch.Elapsed.TotalMilliseconds:F2} radius={radius} guard={guard} background={(white?"white":"black")} norm_center={source.Normalization.Center} norm_scale={source.Normalization.Scale:G9} load_ms={loadMs:F2} pitch={pitch:G} distance_factor={distanceFactor:G}"));
-        if(scene)Console.WriteLine(FormattableString.Invariant($"SceneCapture source_x={sourcePosition.X:G9} source_y={sourcePosition.Y:G9} source_z={sourcePosition.Z:G9} scene_size={fitSize:G9} near={sceneNear:G9} far=200 inside_bounds={camera.Position.X>=source.Minimum.X&&camera.Position.X<=source.Maximum.X&&camera.Position.Y>=source.Minimum.Y&&camera.Position.Y<=source.Maximum.Y&&camera.Position.Z>=source.Minimum.Z&&camera.Position.Z<=source.Maximum.Z}"));
+        Console.WriteLine(FormattableString.Invariant($"ObjectCapture mode={(sceneExperiment?sceneMode.ToString():mode.ToString())} yaw={yaw} source={source.SourceCount} valid={source.Count} N={model.Splats.Length} eligible={selection.Eligible} select_ms={selection.Milliseconds:F2} model_ms={watch.Elapsed.TotalMilliseconds:F2} radius={radius} guard={guard} background={(white?"white":"black")} norm_center={source.Normalization.Center} norm_scale={source.Normalization.Scale:G9} load_ms={loadMs:F2} pitch={pitch:G} distance_factor={distanceFactor:G}"));
+        if(scene)Console.WriteLine(FormattableString.Invariant($"SceneCapture source_x={sourcePosition.X:G9} source_y={sourcePosition.Y:G9} source_z={sourcePosition.Z:G9} scene_size={fitSize:G9} near={sceneNear:G9} far={sceneFar:G9} inside_bounds={camera.Position.X>=source.Minimum.X&&camera.Position.X<=source.Maximum.X&&camera.Position.Y>=source.Minimum.Y&&camera.Position.Y<=source.Maximum.Y&&camera.Position.Z>=source.Minimum.Z&&camera.Position.Z<=source.Maximum.Z}"));
+        if(sourceReference!=null)Console.WriteLine(FormattableString.Invariant($"SceneReference index={referenceIndex} fx={camera.Fx:G9} fy={camera.Fy:G9}"));
         if(!SK.Initialize(new SKSettings{appName="Gaussian Object Capture",assetsFolder=Path.Combine(AppContext.BaseDirectory,"Assets"),mode=AppMode.Simulator,flatscreenWidth=camera.Width,flatscreenHeight=camera.Height}))return 2;
         GaussianRenderer? render=null;
         try {
@@ -74,7 +96,7 @@ internal static class ObjectCapture
                 while(!bench.Completed&&SK.Step(bench.Step)) { }
                 return bench.Completed?0:3;
             }
-            ReferenceCapture.Run(render,camera,output,quality,false,scene?sceneNear:.2f);return 0;
+            ReferenceCapture.Run(render,camera,output,quality,false,scene?sceneNear:.2f,scene?sceneFar:200f);return 0;
         } finally {try{render?.CompleteSort();}finally{SK.Shutdown();}}
     }
 }

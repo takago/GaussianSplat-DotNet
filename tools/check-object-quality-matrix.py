@@ -35,18 +35,22 @@ with tempfile.TemporaryDirectory() as td:
     # it is invoked as a real child process to exercise orchestration and resume.
     runner=root/'run.sh'
     runner.write_text('''#!/usr/bin/env python3
-import sys,pathlib
+import sys,pathlib,json
 command,model,mode,budget,radius,yaw,output,bg,guard,pitch,distance,w,h,*extra=sys.argv[1:]
 w,h=int(w),int(h); n=100 if mode=='Full' else int(budget)
 img=bytearray([255 if bg=='white' else 0])*(w*h*3)
-for y in range(20,40):
- for x in range(20,40):
-  if mode=='Full' or x<30: img[(y*w+x)*3:(y*w+x)*3+3]=b'\\0\\0\\0'
+for y in range(h//2-10,h//2+10):
+ for x in range(w//2-10,w//2+10):
+  if mode=='Full' or x<w//2: img[(y*w+x)*3:(y*w+x)*3+3]=b'\\0\\0\\0'
 pathlib.Path(output).write_bytes(f'P6\\n{w} {h}\\n255\\n'.encode()+img)
 print(f'ObjectCapture mode={mode} yaw={yaw} source=100 valid=100 N={n} eligible=100 select_ms=1.00 model_ms=2.00 radius={radius} guard={guard=="reject20"} background={bg} norm_center=<0, 0, 0> norm_scale=1 load_ms=3.00 pitch={pitch} distance_factor={distance}')
 if command=='--scene-capture':
- x,y,z,size=extra
- print(f'SceneCapture source_x={x} source_y={y} source_z={z} scene_size={size} near=.05 far=200 inside_bounds=True')
+ x,y,z,size,*ref=extra
+ if ref:
+  camera=json.loads(pathlib.Path(ref[0]).read_text())[int(ref[1])]
+  print(f'SceneCapture source_x={x} source_y={y} source_z={z} scene_size={size} near=.2 far=200 inside_bounds=False')
+  print(f'SceneReference index={ref[1]} fx={camera["fx"]*w/camera["width"]} fy={camera["fy"]*h/camera["height"]}')
+ else:print(f'SceneCapture source_x={x} source_y={y} source_z={z} scene_size={size} near=.05 far=200 inside_bounds=True')
 print('ObjectCaptureSetup renderer_ms=4.00 data_upload_ms=5.00 managed_bytes=1234')
 print(f'Reference view: {w}x{h} N={n} submitted={n} cull=0.00 ms sort=6.00 ms upload=7.00 ms; {output}')
 ''');runner.chmod(0o755)
@@ -74,13 +78,44 @@ print(f'Reference view: {w}x{h} N={n} submitted={n} cull=0.00 ms sort=6.00 ms up
     summary=json.loads((dev3/'summary.json').read_text());assert summary['completed']==6 and not summary['errors']
     assert {g['mode'] for g in summary['groups']}==set(modes)
     # Scene captures must carry explicit source coordinates; no orbit or Object sweep.
-    scene=root/'scene';sys.argv=[str(path),str(model),'--kind','scene','--out',str(scene),'--no-build','--views','90,0,0.5,0,0','--counts','50','--modes','Dynamic','--width','320','--height','240']
+    scene=root/'scene';sys.argv=[str(path),str(model),'--kind','scene','--out',str(scene),'--no-build','--views','90,0,0.5,0,0','--counts','50','--modes',*m.SCENE_MODES,'--width','320','--height','240']
     assert m.main()==0
     manifest=json.loads((scene/'manifest.json').read_text());assert manifest['settings']['kind']=='scene' and manifest['settings']['guards']==['reject20']
     import csv
     with (scene/'comparison.csv').open() as f:row=next(csv.DictReader(f))
     assert float(row['source_x'])==.5 and row['inside_bounds']=='True' and row['distance_factor']==''
     assert 'Scene interior quality matrix' in (scene/'index.html').read_text()
+    with (scene/'matched-scene-comparison.csv').open() as f: matched=list(csv.DictReader(f))
+    assert len(matched)==2*len(m.SCENE_MODES)
+    assert all(int(r['matched_views'])==1 and float(r['delta_center_vs_dynamic'])==0 for r in matched if r['subset']=='exact_budget')
+    assert all(int(r['matched_views'])==0 for r in matched if r['subset']=='equal_count_shortfall')
+    # Train reference path retains supplied camera pose/intrinsics, including outside-bounds positions.
+    cameras=root/'cameras.json';cameras.write_text(json.dumps([dict(position=[-3,.5,4],width=640,height=480,fx=450,fy=460,rotation=[[1,0,0],[0,1,0],[0,0,1]])]))
+    train=root/'train';sys.argv=[str(path),str(model),'--kind','scene','--out',str(train),'--no-build','--scene-cameras',str(cameras),'--camera-indices','0','--counts','50','--modes','Dynamic','TileCoverage','--width','320','--height','240']
+    assert m.main()==0
+    with (train/'comparison.csv').open() as f:tr=list(csv.DictReader(f))
+    assert all(r['inside_bounds']=='False' and r['reference_camera_index']=='0' and float(r['reference_fx'])==225 and float(r['reference_fy'])==230 for r in tr)
+    with (train/'matched-scene-comparison.csv').open() as f:matched=list(csv.DictReader(f))
+    assert all(int(r['matched_views'])==1 for r in matched if r['subset']=='exact_budget')
+    dev5=__import__('runpy').run_path(str(path.with_name('dev5-evaluate.py')))
+    assert dev5['regression'](train)
+    with (train/'regression-vs-dynamic.csv').open() as f:assert all(r['status']=='matched' and float(r['delta_center_gap_fraction'])==0 for r in csv.DictReader(f))
+    old=sys.argv.copy();cameras.write_text(cameras.read_text()+' ');sys.argv=old+['--resume']
+    try:m.main()
+    except ValueError as e:assert 'hash differ' in str(e)
+    else:raise AssertionError('Resume accepted changed camera JSON')
+    # Synthetic common-view comparison: one exact, one shortfall, one unequal, one unverified.
+    modes=['Dynamic','TileCoverage']; rows=[]
+    for i in range(4):
+        for mode in modes:
+            n=50 if i!=1 else 40
+            if i==2 and mode!='Dynamic':n=45
+            rows.append(dict(model='fixture',mode=mode,budget=50,radius=2,guard='reject20',view=str(i),N=n,valid=100,inside_bounds=True,ref_background_signal_pixels=0 if i==3 else 100,candidate_background_signal_pixels=100,center_gap_fraction=.4 if mode=='Dynamic' else .2,all_gap_fraction=.3,tile_gap_gt_05_fraction=.5,select_ms=1))
+    comparison=m.matched_scene(rows,dict(modes=modes,views=list(range(4))))
+    assert len(comparison)==4 and all(r['matched_views']==1 and r['unverified_views']==1 and r['unequal_count_views']==1 for r in comparison)
+    assert all(r['matched_rank']==1 and abs(r['delta_center_vs_dynamic']+.2)<1e-12 for r in comparison if r['mode']=='TileCoverage')
+    assert not m.matched_scene(rows[:-1],dict(modes=modes,views=list(range(4))))
+
     # Object rank must not favor center holes over whole-reference coverage.
     rankdir=root/'rank';rankdir.mkdir()
     m.dump(rankdir/'manifest.json',dict(settings=dict(kind='object',views=[[0,0,1]],modes=['SurfaceArea','LocalCoverageFine'])))

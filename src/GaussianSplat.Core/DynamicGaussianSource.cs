@@ -58,6 +58,9 @@ public sealed class DynamicGaussianSource
         return ScreenAreaSelector.SelectWithClip(model.Splats,view.Camera,quality.Budget,quality.Radius,.2,token,null,previous,
             stable?quality.Retention:0,stable?quality.Margin:0,quality.CostPenalty,view.Near,view.Far,fast:quality.FastSelection,dedicatedHeap:quality.DedicatedSelectionHeap,jacobian:quality.JacobianSelection);
     }
+    /// <summary>Developer-only independent Scene capture; never invoked by the live renderer.</summary>
+    public ViewSelectionResult SelectSceneExperiment(SelectionCamera view,DynamicQuality quality,SceneCoverageMode mode,CancellationToken token=default)
+        => ScreenAreaSelector.SelectSceneExperiment(model.Splats,view,quality,mode,token);
     // Separate entry point keeps the existing Select signature and ranking intact.
     public ViewSelectionResult SelectProfiled(SelectionCamera view,DynamicQuality quality,SelectionProfile profile,int[]? previous=null,CancellationToken token=default) {
         ArgumentNullException.ThrowIfNull(profile);
