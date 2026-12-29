@@ -25,7 +25,7 @@ public sealed record DynamicQuality(int Budget=50000, float Radius=2, float Inte
 {
     // Opt-in to preserve the v0.1.6 library and saved-settings defaults.
     public bool PrefetchEnabled {get;init;}
-    // dev11 candidates: opt-in until live/Quest regression results are available.
+    // Explicit library/JSON opt-in. Interactive Viewer presets enable the v0.2.3 algorithms.
     public SceneSelectionMode SceneSelection {get;init;}
     public bool AdaptiveObjectSelection {get;init;}
     // Directional is preferred when prefetch is enabled. Library/old JSON default remains OFF.
@@ -41,7 +41,7 @@ public sealed record DynamicQuality(int Budget=50000, float Radius=2, float Inte
     public string SelectionKernelName=>JacobianSelection?"jacobian":FastSelection?"fast":"legacy";
     // Independent of the projection kernel; old settings retain the standard queue.
     public bool DedicatedSelectionHeap {get;init;}
-    /// <summary>Recommended new viewer preset; explicit library defaults and saved JSON are unchanged.</summary>
+    /// <summary>Historical tuning factory for hosts and comparisons. Interactive Viewer applies its own policy.</summary>
     public static DynamicQuality ViewerDefaults(int budget=50000,float renderScale=.75f)=>
         new DynamicQuality(Budget:budget,RenderScale:renderScale) {
             PrefetchEnabled=true,DirectionalPrefetch=true,FastSelection=true,JacobianSelection=true,

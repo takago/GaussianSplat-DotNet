@@ -12,10 +12,11 @@ foreach(bool xr in new[]{false,true}) {
     var fast=ViewerQualityPresets.Create(ViewerQualityPreset.Fast,xr);
     var balanced=ViewerQualityPresets.Create(ViewerQualityPreset.Balanced,xr);
     var high=ViewerQualityPresets.Create(ViewerQualityPreset.High,xr);
-    Check(fast.Budget==30_000&&balanced.Budget==50_000&&high.Budget==75_000,"preset budgets");
-    Check(fast.RenderScale==(xr ? .60f : 1f)&&balanced.RenderScale==(xr ? .70f : 1f)&&high.RenderScale==1f,"preset render scales");
+    Check(fast.Budget==30_000&&balanced.Budget==50_000&&high.Budget==100_000,"preset budgets");
+    Check(fast.RenderScale==(xr ? .60f : 1f)&&balanced.RenderScale==(xr ? .75f : 1f)&&high.RenderScale==(xr ? .75f : 1f),"preset render scales");
     foreach(var q in new[]{fast,balanced,high}) {
         q.Validate();
+        Check(q.SceneSelection==SceneSelectionMode.AdaptiveRoundedRect&&q.AdaptiveObjectSelection,"v0.2.3 viewer algorithms");
         Check(q.Radius==2&&q.IntervalSeconds==.2f&&q.PrefetchEnabled&&q.DirectionalPrefetch&&q.JacobianSelection&&q.DedicatedSelectionHeap&&!q.ProfileSelection,"common preset algorithm");
         Check(q.PrefetchFraction==.10f&&q.PredictionGain==.75f&&q.Enabled&&q.StaticShader&&q.TightBounds,"common preset tuning");
         string file=Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".json");
@@ -24,9 +25,26 @@ foreach(bool xr in new[]{false,true}) {
     Check(ViewerQualityPresets.Name(fast,xr)=="Fast"&&ViewerQualityPresets.Name(balanced,xr)=="Balanced"&&ViewerQualityPresets.Name(high,xr)=="High","preset names");
     Check(ViewerQualityPresets.Name(balanced with {JacobianSelection=false},xr)=="Custom","legacy/custom kernel not mislabelled");
     Check(ViewerQualityPresets.Name(balanced with {Budget=12345},xr)=="Custom","explicit override not mislabelled");
-    Check(ViewerQualityPresets.SceneCap(fast,xr)==75_000&&ViewerQualityPresets.SceneCap(balanced,xr)==75_000&&ViewerQualityPresets.SceneCap(high,xr)==100_000,"scene headroom");
+    Check(ViewerQualityPresets.SceneCap(fast,xr)==75_000&&ViewerQualityPresets.SceneCap(balanced,xr)==75_000&&ViewerQualityPresets.SceneCap(high,xr)==125_000,"scene headroom");
     Check(ViewerQualityPresets.SceneCap(balanced with {Budget=200_000},xr)==200_000,"custom scene cap");
     Check(ViewerSceneBudget.Remaining(ViewerQualityPresets.SceneCap(high,xr),0,high.Budget,true)==25_000,"High leaves object headroom");
+    Check(ViewerStartupQuality.Default(xr)==high,"new install default");
+    var oldFast=DynamicQuality.ViewerDefaults(30_000,xr ? .60f : 1f);
+    var oldBalanced=DynamicQuality.ViewerDefaults(50_000,xr ? .70f : 1f);
+    var oldHigh=DynamicQuality.ViewerDefaults(75_000,1f);
+    Check(ViewerStartupQuality.Upgrade(oldFast,xr)==fast,"old fast preserves low budget");
+    Check(ViewerStartupQuality.Upgrade(oldBalanced,xr)==high&&ViewerStartupQuality.Upgrade(oldHigh,xr)==high,"upgrade exact old presets");
+    var custom=oldBalanced with {Radius=1.5f,SceneSelection=SceneSelectionMode.Weight4};
+    Check(ViewerStartupQuality.Upgrade(custom,xr)==custom,"custom settings retained");
+    Check(ViewerStartupQuality.Upgrade(high,xr)==high,"upgrade idempotent");
+    string path=Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".json");
+    try {
+        Check(ViewerStartupQuality.Load(path,xr)==high,"no settings default");
+        oldBalanced.Save(path);string original=File.ReadAllText(path);
+        Check(ViewerStartupQuality.Load(path,xr)==high&&File.ReadAllText(path)==original,"upgrade does not rewrite settings");
+        custom.Save(path);Check(ViewerStartupQuality.Load(path,xr)==custom,"load custom");
+    } finally {File.Delete(path);}
+
 }
 Console.WriteLine("ViewerQualityPresets PASS: budgets, scales, tuning, roundtrip, custom detection and capacity.");
 

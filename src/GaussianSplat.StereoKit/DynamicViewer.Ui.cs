@@ -138,8 +138,8 @@ public sealed partial class DynamicViewer
             UI.Label(description);
         }
         PresetButton(ViewerQualityPreset.Fast,xr?"30k | 60% resolution":"30k | faster");
-        PresetButton(ViewerQualityPreset.Balanced,xr?"50k | 70% (recommended)":"50k | recommended");
-        PresetButton(ViewerQualityPreset.High,xr?"75k | 100% (may be slow)":"75k | higher detail");
+        PresetButton(ViewerQualityPreset.Balanced,xr?"50k | 75%":"50k | balanced");
+        PresetButton(ViewerQualityPreset.High,xr?"100k | 75% (default)":"100k | default");
         if(savedPreset!=null&&savedPreset!=startupPreset)UI.Label($"Next launch: {ViewerQualityPresets.Name(savedPreset,xr)}");
         if(presetStatus.Length>0)UI.Label(presetStatus);
         if(unified){

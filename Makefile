@@ -142,3 +142,12 @@ dev9-evaluation-test:
 .PHONY: dev10-evaluation-test
 dev10-evaluation-test:
 	python3 tools/check-dev10-evaluate.py
+
+# v0.2.3 policy and developer automation regressions.
+.PHONY: dev15-evaluation-test
+dev15-evaluation-test:
+	python3 tools/check-dev11-evaluate.py
+	python3 tools/check-dev12-evaluate.py
+	python3 tools/check-dev13-evaluate.py
+	python3 tools/check-dev15-launch.py
+release-check: dev15-evaluation-test

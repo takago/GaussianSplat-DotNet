@@ -125,3 +125,9 @@ See [QUEST.md](QUEST.md). Use `make quest-apk`, `make quest-install`,
 and tests remain available. The earlier desktop panel orientation and matrix
 resume/skip-empty fixes are included. APK build and real-device testing remain
 pending; Quest pixel-space filters are experimental, and MR is not implemented.
+
+## v0.2.3-dev15
+
+Release candidate: adaptive Scene/Object Viewer defaults, 100k/75% High,
+compatibility with existing saved/custom settings, shared quota refactor,
+and release gates. See [release checklist](V023-RELEASE-CHECK.md).

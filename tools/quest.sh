@@ -10,10 +10,12 @@ ADB=${ADB:-$ANDROID_HOME/platform-tools/adb}
 if [[ ! -x "$ADB" ]]; then ADB=adb; fi
 pkg=jp.takago.gaussiansplat.viewer
 remote=/sdcard/Android/data/$pkg/files/models
-apk="$root/dist/GaussianSplat-Viewer-v0.2.2-arm64.apk"
+apk="$root/dist/GaussianSplat-Viewer-v0.2.3-arm64.apk"
 project=samples/Viewer.Android/Viewer.Android.csproj
 case "${1:-}" in
  build)
+   # Invalidate a previous generated APK before starting a new build.
+   rm -f -- "$apk"
    [[ -d "$ANDROID_HOME" && -d "$JAVA_HOME" ]] || { echo 'Set ANDROID_HOME and JAVA_HOME to existing SDK/JDK directories.' >&2; exit 1; }
    mkdir -p test-logs dist
    log="test-logs/$(date +%Y%m%d-%H%M%S)-quest-build.log"

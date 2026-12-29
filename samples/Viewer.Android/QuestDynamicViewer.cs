@@ -10,8 +10,8 @@ internal static class QuestDynamicViewer
     public static void Run(string assets,string demos,string models,string settings,string? requested,int? budget,float? radius,float? renderScale,Func<bool> stopping,bool? selectionCandidate=null,string? sceneSelection=null) {
         if(stopping())return;
         // Quest-only defaults; a valid saved preset and explicit extras take precedence.
-        DynamicQuality quality=DynamicQuality.ViewerDefaults(renderScale:.70f);
-        if(File.Exists(settings))try{quality=DynamicQuality.Load(settings);}catch(Exception e){Report("Settings ignored: "+e.Message);}
+        DynamicQuality quality=ViewerStartupQuality.Default(true);
+        if(File.Exists(settings))try{quality=ViewerStartupQuality.Load(settings,true);}catch(Exception e){Report("Settings ignored: "+e.Message);}
         quality=quality with {Budget=budget??quality.Budget,Radius=radius??quality.Radius,RenderScale=renderScale??quality.RenderScale};if(selectionCandidate.HasValue)quality=quality with {AdaptiveObjectSelection=selectionCandidate.Value,SceneSelection=selectionCandidate.Value?SceneSelectionMode.CenterTileCoverageFineWeight2:SceneSelectionMode.ScreenArea};if(sceneSelection!=null)quality=quality with {SceneSelection=SceneSelectionModes.Parse(sceneSelection)};quality.Validate();
         string[] bundledSamples=[Path.Combine(demos,"magic-circle.glb"),Path.Combine(demos,"magic-circle-namuamidabutsu.glb")];
         string? path=null;

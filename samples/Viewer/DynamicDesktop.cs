@@ -26,7 +26,7 @@ internal static class DynamicDesktop
         if((!unified&&path==null)||(path!=null&&!File.Exists(path)))throw new FileNotFoundException("Specify a SPLAT, PLY or SPZ model",path);
         if(width<320||height<240||width>7680||height>4320||!float.IsFinite(size)||size<=0||!float.IsFinite(trim)||trim<0||trim>=.25f||!float.IsFinite(fov)||fov<20||fov>120)throw new ArgumentException("Invalid dynamic viewer dimensions/fit/FOV");
         if(unified){models??=Path.Combine(Path.GetDirectoryName(Path.GetFullPath(settings))!,"models");Directory.CreateDirectory(models);}
-        var q=File.Exists(settings)?DynamicQuality.Load(settings):DynamicQuality.ViewerDefaults(renderScale:xr ? .70f : 1);
+        var q=ViewerStartupQuality.Load(settings,xr);
         q=q with {Budget=budget??q.Budget,Radius=radius??q.Radius,CostPenalty=cost??q.CostPenalty,IntervalSeconds=period??q.IntervalSeconds,RenderScale=renderScale??q.RenderScale};if(candidate.HasValue)q=q with {AdaptiveObjectSelection=candidate.Value,SceneSelection=candidate.Value?SceneSelectionMode.CenterTileCoverageFineWeight2:SceneSelectionMode.ScreenArea};if(sceneOverride.HasValue)q=q with {SceneSelection=sceneOverride.Value};q.Validate();
         Console.WriteLine($"Selection: Scene={q.SceneSelection}, AdaptiveObject={q.AdaptiveObjectSelection}");
         if(!SK.Initialize(new SKSettings{appName="GaussianSplat Dynamic Viewer",assetsFolder=Path.Combine(AppContext.BaseDirectory,"Assets"),mode=xr?AppMode.XR:AppMode.Simulator,flatscreenWidth=width,flatscreenHeight=height,renderMultisample=xr?1:0,renderScaling=xr?q.RenderScale:1}))return 2;

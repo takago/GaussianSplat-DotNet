@@ -66,3 +66,7 @@ ${DOTNET:-dotnet} run -c Release --project samples/LibraryHost -- \
 ```
 
 This sample owns its own SK lifecycle solely to demonstrate embedding; existing hosts should use the engine in their existing frame callback instead. Linux/Android app integration and the new sample still need C# build and runtime testing. No public NuGet feed is assumed; local project references work without publishing packages. Optional local packages can be generated with `dotnet pack -c Release` for both Core and StereoKit projects and installed from a local NuGet source; shader distribution remains separate.
+
+## v0.2.3 selection policy
+
+Interactive Viewer defaults use `ViewerStartupQuality.Default(xr: true)` (100k, 75%, adaptive Scene and Object). Existing library callers using `new DynamicQuality(...)` or `DynamicQuality.ViewerDefaults(...)` retain their previous selection defaults. Explicitly opt in with `quality with { SceneSelection = SceneSelectionMode.AdaptiveRoundedRect, AdaptiveObjectSelection = true }`. The Object flag is used by the unified Object load path. The CPU alpha proxy does not guarantee complete coverage, especially for transparent or synthetic scenes.

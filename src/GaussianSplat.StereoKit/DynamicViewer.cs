@@ -54,7 +54,7 @@ public sealed partial class DynamicViewer : IDisposable
         this.bundledSamples=bundledSamples??[];
         if(explicitObjectBudget is <1 or >DynamicQuality.MaxBudget)throw new ArgumentOutOfRangeException(nameof(explicitObjectBudget));
         startupPreset=quality;sceneStartupBudget=quality.Budget;
-        sceneBudgetLimit=unified?ViewerObjectQuality.InitialTotal(deviceProfile,quality.Budget):ViewerQualityPresets.SceneCap(quality,xr);
+        sceneBudgetLimit=unified?Math.Max(ViewerObjectQuality.InitialTotal(deviceProfile,quality.Budget),ViewerQualityPresets.SceneCap(quality,xr)):ViewerQualityPresets.SceneCap(quality,xr);
         if(unified)report($"ViewerDevice profile={deviceProfile} object_multiplier={ViewerObjectQuality.Multiplier(deviceProfile)} total_budget={sceneBudgetLimit} scene_budget={sceneStartupBudget} object_override={explicitObjectBudget?.ToString()??"none"}");
         pendingPath=initialPath;showModels=!unified||initialPath!=null;Refresh();
     }
