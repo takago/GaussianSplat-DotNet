@@ -2,6 +2,8 @@
 
 Linux・Meta Quest向けの3D Gaussian Splatting描画ライブラリ／ビューワです．Pure C#によるモデル処理とCPUソート，HLSLによる描画，StereoKitを利用します．
 
+[English](README.md) | [Quest APKダウンロード](https://github.com/takago/GaussianSplat-DotNet/releases/download/v0.2.3/GaussianSplat-Viewer-v0.2.3-arm64.apk) | [リリース情報](https://github.com/takago/GaussianSplat-DotNet/releases/tag/v0.2.3) | [ライブラリ利用方法](docs/LIBRARY.md)
+
 ## 特徴
 
 - Scene（背景）とObject（物体）を分けて管理し，同時描画できます（合計最大4個）．
@@ -12,13 +14,28 @@ Linux・Meta Quest向けの3D Gaussian Splatting描画ライブラリ／ビュ�
 
 ## Questで使う
 
-.NET 10 SDKのAndroid workload，Android SDK／JDK，ADB，Quest開発者モードを用意します．
+Questの開発者モードを有効にし，PCにADBを用意します．USBで接続し，[公開済みAPK](https://github.com/takago/GaussianSplat-DotNet/releases/download/v0.2.3/GaussianSplat-Viewer-v0.2.3-arm64.apk)をダウンロードしてインストールします．
+
+```sh
+adb devices
+adb install -r GaussianSplat-Viewer-v0.2.3-arm64.apk
+```
+
+既存アプリの更新には同じ署名鍵が必要です．ソースからAPKを作る場合は.NET 10 SDKのAndroid workload，Android SDK／JDKを用意します．ビルド・モデル転送スクリプトを使うため，リポジトリを取得します．
+
+```sh
+git clone --branch v0.2.3 https://github.com/takago/GaussianSplat-DotNet.git
+cd GaussianSplat-DotNet
+```
+
+必要に応じてビルド・インストールし，モデルを転送します（公開APKでも同じ転送スクリプトを使用できます）．
 
 ```sh
 make quest-apk
 make quest-install
 make quest-push-scene MODEL=/path/to/train.spz
 make quest-push-scene MODEL=/path/to/train.cameras.json
+make quest-push-object MODEL=/path/to/object.spz
 make quest-start
 ```
 
@@ -30,9 +47,13 @@ Questのアプリアイコンからも同じ統合Viewerが起動します．`Se
 
 ## Linuxで使う
 
+.NET 10 SDK，make，bash，Python 3，NumPy，グラフィックスドライバを用意します．
+
 ```sh
+git clone --branch v0.2.3 https://github.com/takago/GaussianSplat-DotNet.git
+cd GaussianSplat-DotNet
 make build
-./run.sh /path/to/model.spz --dynamic --max 50000 --radius 2
+./run.sh /path/to/model.spz --dynamic --max 100000 --radius 2
 ./run.sh --server-viewer
 ./run.sh samples/GLB/magic-circle.glb --controls
 ./run.sh samples/GLB/magic-circle-namuamidabutsu.glb --controls
@@ -40,9 +61,53 @@ make build
 
 通常のLinux起動は従来どおりです．`./run.sh --server-viewer --models /path/to/models` ではQuestと共通の統合Viewerを利用できます．
 
+## Sceneを利用する際の注意事項
+
+### カメラ位置・方向の設定が重要です
+
+**Sceneにはモデルと同名のカメラJSONを併置することを強く推奨します．**
+
+```text
+room.spz
+room.cameras.json
+```
+
+PLY／SPLATでも同様です．位置・方向はデコード後のモデルと同じ世界座標系で記述してください（SPZの既定はRDF）．生成Sceneでは生成時の参照カメラ情報があれば使用してください．原点が常に適切な視点とは限りません．
+
+適切なカメラ情報がない場合，空間の外部や床の下などから描画されたり，不適切な方向を向いたりして，正常なモデルでも空間として認識しにくくなる場合があります．描画品質を評価する前にカメラを確認してください．Questには両ファイルを転送し，Sceneパネルで対応するカメラを選択します．[カメラ形式と座標系](docs/CAMERA_FORMATS.md)．
+
+### 平坦な面では虫食い状の欠落が生じることがあります
+
+**壁・床・天井などの広く平坦な面では，描画するガウシアン数が少ないと虫食い状の欠落が目立つ場合があります．** 元モデルのガウシアンの分布，大きさ，不透明度，視点，描画予算に依存し，特定の生成方式だけに限定される問題ではありません．模様の少ない面では欠落が特に目立ちます．
+
+AdaptiveRoundedRectは中央の推定被覆が十分なら広い範囲を描画するWeight2を維持し，不足が大きい場合に丸角四角の領域へ予算を集中します．CPUによる近似評価であり，欠落の完全な解消を保証せず，周辺の描画範囲が狭くなる場合もあります．
+
+dev14のQuest 2実機観察では，UniSHARPで生成した室内Sceneは5万件より10万件・解像度75%で中央の連続性が改善し，trainも広い視野を維持できました．高い解像度倍率では性能が低下しました．開発中の定性的な観察であり，正式版の統制された性能測定や他のモデル・機種での保証ではありません．
+
+欠落が目立つ場合は，まずカメラ情報と元モデルの品質を確認し，Highプリセットや機種の許容範囲内での描画予算増加を検討してください．FPSが不足する場合はガウシアン数をすぐ減らさず，描画解像度を下げる方法もあります．解像度だけを上げても欠落したガウシアンは補えません．
+
 ## 品質設定
 
-QualityからFast（30,000個・60％），Balanced（50,000個・75％），High（100,000個・75％，標準）の3種類を選択できます．選択時に保存され，再起動後にモデル予算と描画解像度がまとめて反映されます．現在のモデルは変更されません．Linuxの非XR表示では解像度は100％です．Objectはロード時にFast／Balanced／High／Ultraを個別選択します．Quest 2は3万／5万／7.5万／10万個，Quest 3／3Sはその2倍です（暫定）．元Gaussian数と残り予算に応じて選択肢を絞り，小規模モデルはFull（全件）を自動選択します．GLBは全件が予算に収まる場合のみロードできます．詳細は[Object品質設定](docs/V021-OBJECT-QUALITY.md)を参照してください．
+### Scene／全体の品質プリセット
+
+| プリセット | Scene描画予算 | XR描画解像度 |
+| --- | ---: | ---: |
+| Fast | 30,000 | 60% |
+| Balanced | 50,000 | 75% |
+| **High（標準）** | **100,000** | **75%** |
+
+Qualityで選択して保存し，再起動すると描画予算と描画解像度がまとめて反映されます．現在のモデルの割り当ては再起動まで変更されません．Linuxの非XR表示は100%です．
+
+### Objectの品質設定
+
+| プリセット | Quest 2 | Quest 3／3S（暫定） |
+| --- | ---: | ---: |
+| Fast | 30,000 | 60,000 |
+| Balanced | 50,000 | 100,000 |
+| High | 75,000 | 150,000 |
+| Ultra | 100,000 | 200,000 |
+
+Objectはロード時に個別選択します．元Gaussian数と残り予算に応じて選択肢を絞り，小規模モデルはFull（全件）を自動選択します．GLBは全件が予算に収まる場合のみロードできます．[Object品質設定](docs/V021-OBJECT-QUALITY.md)．
 
 いずれもRadius 2σ，Interval 0.20秒，Directional先読み，Jacobian，Fixed Heapを使用します．旧版のFastと完全一致する保存設定は新Fast，旧Balanced／Highと完全一致する設定は新Highとして起動します．独自設定と起動引数は引き続き有効で，一致しない設定はCustomと表示します．設定ファイルを自動で上書きすることはありません．Customから標準に戻すにはQualityのHighを保存して再起動します．内部アルゴリズムの切替は通常UIから除き，ライブラリAPIや設定JSONは維持します．
 先読みは頭部回転に伴う描画欠落を減らすためのもので，FPS向上を保証するものではありません．実測結果と制約は[選別技術資料](docs/V017-SELECTION.md)に記載しています．
@@ -67,7 +132,7 @@ make quest-start
 
 ## サーバ連携
 
-[サーバ連携手順](docs/V020-DEV1-SERVER.md)を参照してください．Linux／Quest共通のServer models，署名検証，キャッシュ，証明書検証の接続先別設定を追加しました．`make remote-test`で専用試験を実行できます．Sceneの描画方式と既存ローカルモデルの形式は維持しています．[GaussianSplat-Server](https://github.com/takago/GaussianSplat-Server) v0.1.0と連携します．Questでサーバからのダウンロードと表示を確認済みです．高密度の静的Objectはローカルと同じAdaptive固定選別を行います．予算によって細部が失われる場合があります．
+[サーバ連携手順](docs/V020-DEV1-SERVER.md)を参照してください．Linux／Quest共通のServer models，署名検証，キャッシュ，証明書検証の接続先別設定を追加しました．`make remote-test`で専用試験を実行できます．Sceneの描画方式と既存ローカルモデルの形式は維持しています．[GaussianSplat-Hub](https://github.com/takago/GaussianSplat-Hub)（旧GaussianSplat-Server）は3DGSコンテンツの生成・管理・配信を行う関連プロジェクトです．連携手順は旧Server v0.1.0について記述しているため，現在の構築方法やAPIはHub側の資料を参照してください．通常はTLS証明書検証を有効にしてください．Questでサーバからのダウンロードと表示を確認済みです．高密度の静的Objectはローカルと同じAdaptive固定選別を行います．予算によって細部が失われる場合があります．
 
 過去の開発版 v0.2.1-dev2 のObject選別比較については，[SurfaceArea実験手順](docs/V021-DEV2-OBJECT.md)を参照してください．
 
@@ -77,6 +142,6 @@ make quest-start
 **Sample: Nembutsu** を選択できます．2つのアニメーション付きGLBを同梱しており，
 サーバや生成エンジンは不要です．
 
-### Sceneの適応型選択
+## 開発者向けの比較起動
 
 AdaptiveRoundedRectは中央被覆の推定値が十分ならWeight2の選択を維持し，不足が大きい場合に限り丸角四角へ予算を集中します．画素単位の被覆を保証する方式ではありません．Sceneは対応する同名の `*.cameras.json` を併置してください．特に生成Sceneでは初期視点が重要です．通常起動は `bash tools/quest.sh start`，比較用は `bash tools/quest.sh scene-start AdaptiveRoundedRect 100000 2 0.75` です．従来の `baseline-start`／`candidate-start` は比較実験の意味を維持します．[設計・検証と公開前チェック](docs/V023-RELEASE-CHECK.md)．

@@ -1,9 +1,11 @@
 # GaussianSplat-DotNet
 
 **v0.2.3 — interactive Gaussian splatting for Linux and Meta Quest.**
-Pure C# model processing and CPU sorting, HLSL rendering, StereoKit 0.3.11. No dependency on Unity, MotionAI or VoiceEngine. [日本語](README.ja.md)
+Pure C# model processing and CPU sorting, HLSL rendering, StereoKit 0.3.11. No dependency on Unity, MotionAI or VoiceEngine.
 
-- PLY/SPLAT/SPZ v4 (extension-free): fixed or view-dependent Screen Area selection; self-contained Gaussian GLB: static geometry and node TRS animation.
+[日本語](README.ja.md) | [Download Quest APK](https://github.com/takago/GaussianSplat-DotNet/releases/download/v0.2.3/GaussianSplat-Viewer-v0.2.3-arm64.apk) | [Release](https://github.com/takago/GaussianSplat-DotNet/releases/tag/v0.2.3) | [Library guide](docs/LIBRARY.md)
+
+- PLY/SPLAT/SPZ v4 (extension-free): adaptive Scene and Object selection in the unified Viewer; self-contained Gaussian GLB: static geometry and node TRS animation.
 - Predictive Screen Area selection for dynamic scenes: Directional prefetch, shared Jacobian projection and fixed-capacity top-K heap; Fast/Legacy, Dual camera and OFF remain available to developers through settings and the library API.
 - Quest: one background Scene and independently movable Objects (up to four instances total), direct hand grabbing, capture-camera navigation, optional OpenXR passthrough.
 - Two bundled animated GaussianArt GLBs; no generator or server needed.
@@ -14,8 +16,11 @@ Pure C# model processing and CPU sorting, HLSL rendering, StereoKit 0.3.11. No d
 Install .NET 10 SDK, make, bash, Python 3, NumPy and working graphics drivers.
 
 ```sh
+git clone --branch v0.2.3 https://github.com/takago/GaussianSplat-DotNet.git
+cd GaussianSplat-DotNet
 make build
-./run.sh /path/to/model.spz --dynamic --max 50000 --radius 2
+./run.sh --server-viewer
+./run.sh /path/to/model.spz --dynamic --max 100000 --radius 2
 ./run.sh /path/to/model.glb --controls
 ./test.sh robot
 ```
@@ -24,13 +29,28 @@ Use `./run.sh --help` for options; `--inspect` reads metadata without graphics.
 
 ## Quest quick start
 
-Install the .NET 10 Android workload, Android SDK/JDK and ADB; enable Quest developer mode. For the published APK use the same signing key for updates. Build/install locally with:
+Enable Quest developer mode and install ADB on your PC. Connect the headset by USB, download the [published APK](https://github.com/takago/GaussianSplat-DotNet/releases/download/v0.2.3/GaussianSplat-Viewer-v0.2.3-arm64.apk), and install it:
+
+```sh
+adb devices
+adb install -r GaussianSplat-Viewer-v0.2.3-arm64.apk
+```
+
+Updating an existing installation requires the same signing key. To build from source instead, install the .NET 10 Android workload and Android SDK/JDK. Clone the repository for the build and model-transfer scripts:
+
+```sh
+git clone --branch v0.2.3 https://github.com/takago/GaussianSplat-DotNet.git
+cd GaussianSplat-DotNet
+```
+
+Build/install locally if needed, and transfer models (transfer scripts also work with the published APK):
 
 ```sh
 make quest-apk
 make quest-install
 make quest-push-scene MODEL=/path/to/train.spz
 make quest-push-scene MODEL=/path/to/train.cameras.json
+make quest-push-object MODEL=/path/to/object.spz
 make quest-start
 ```
 
@@ -38,7 +58,57 @@ The app icon opens the unified viewer. Select **Select Scene** for the backgroun
 
 The two bundled art samples are available directly under **+ Add Object**.
 
-Use `No Scene` for passthrough-only backgrounds. Scene replacement retains Objects. Open **Quality** for three global presets: Fast (30k / 60%), Balanced (50k / 75%), High (100k / 75%, default). Selecting a preset saves it for the next launch; restart to apply both budget and resolution together. Current models and their allocations stay unchanged until restart. Object quality is selected independently when loading each Object: Fast/Balanced/High/Ultra (30k/50k/75k/100k on Quest 2; twice these budgets on Quest 3/3S). LocalCoverageFineAdaptive fixed selection is the default for PLY/SPLAT/SPZ Objects in the unified Viewer. All valid Gaussians are retained without scale correction if they fit. Scenes use AdaptiveRoundedRect, keeping the wide Weight2 view unless a central alpha-coverage proxy improves enough by concentrating the budget. Local and server pickers show source Gaussian counts before loading (not the retained draw count). Object choices are reduced to distinct feasible budgets; small models use Full automatically, and GLB is all-or-error. See [Object quality policy](docs/V021-OBJECT-QUALITY.md). Exact old Balanced/High Viewer presets are upgraded to High at startup; old Fast upgrades to Fast. Other saved settings and explicit launch overrides remain valid, and nonmatching values appear as Custom. Files are not rewritten automatically. Choose High in Quality and restart to adopt the new defaults from a custom configuration. All three presets use radius 2, interval 0.20 s, Directional prefetch, Jacobian and Fixed Heap. The optional capacity controls are collapsed by default. Four instances maximum; capacity and device memory can limit loading. See [Quest operation](QUEST.md) and [sample models](docs/SAMPLE_MODELS.md).
+Use `No Scene` to remove only the background. Scene replacement retains Objects. Legacy files directly under the flat models directory must be transferred to the appropriate categorized folder to appear in the normal picker.
+
+[Quest operation](QUEST.md) · [Sample models](docs/SAMPLE_MODELS.md)
+
+## Scene setup: cameras and rendering quality
+
+### Camera position and orientation
+
+**Keep a matching camera JSON beside each Scene model.** For example:
+
+```text
+room.spz
+room.cameras.json
+```
+
+The same naming convention applies to PLY and SPLAT. Positions and orientations must be in the same world coordinate system as the decoded model (SPZ defaults to RDF). Prefer the generator's reference camera for generated Scenes when available. The model origin is not always a suitable viewpoint.
+
+Without appropriate camera data, the initial viewpoint may be outside the space, below the floor or facing the wrong direction. A valid model can then appear broken. Transfer both files to Quest and select the corresponding camera in the Scene panel before judging quality. See [camera formats](docs/CAMERA_FORMATS.md).
+
+### Flat surfaces and holes
+
+**Broad, flat surfaces such as walls, floors and ceilings can show conspicuous holes when too few Gaussians are retained.** The effect depends on the source distribution, size, opacity, viewpoint and budget, and is not limited to one generator. Gaps can be especially visible on smooth surfaces.
+
+AdaptiveRoundedRect retains the broad Weight2 selection when estimated central coverage is adequate, otherwise concentrating the budget in a rounded rectangular region. It improves central continuity in some Scenes but may reduce peripheral coverage. Its CPU coverage proxy cannot guarantee hole-free rendering.
+
+In qualitative Quest 2 dev14 observations, a UniSHARP-generated indoor Scene showed better central continuity at 100k Gaussians and 75% XR resolution than at 50k; train retained a good broad view. Higher render scales reduced performance. These observations are not controlled final-release benchmarks or guarantees for other devices or models.
+
+Check camera data and source quality first. If holes persist, try High or a larger budget within device limits. If FPS is too low, consider reducing render scale rather than immediately reducing the Gaussian budget. Increasing resolution alone cannot restore missing Gaussians.
+
+## Quality settings
+
+| Preset | Scene budget | XR scale |
+| --- | ---: | ---: |
+| Fast | 30,000 | 60% |
+| Balanced | 50,000 | 75% |
+| **High (default)** | **100,000** | **75%** |
+
+Choose Quality and restart to apply the saved budget and resolution. Current allocations remain unchanged until restart. Non-XR Linux display uses full resolution. All presets use radius 2σ, interval 0.20 s, Directional prefetch, Jacobian and Fixed Heap.
+
+Exact old Fast presets upgrade to Fast; exact old Balanced/High presets upgrade to High in memory. Other saved settings and explicit overrides remain valid and appear as Custom when not matching a preset. Files are not rewritten automatically. Choose High and restart to restore defaults.
+
+### Object quality
+
+| Preset | Quest 2 | Quest 3/3S (provisional) |
+| --- | ---: | ---: |
+| Fast | 30k | 60k |
+| Balanced | 50k | 100k |
+| High | 75k | 150k |
+| Ultra | 100k | 200k |
+
+Choose Object quality at load time. LocalCoverageFineAdaptive retains all valid Gaussians without scale correction if they fit. Only distinct feasible budgets are offered; small models use Full automatically and GLB must fit in full. Pickers show source counts, not retained draw counts. Capacity and device memory can limit loading. Optional capacity controls are collapsed by default. See [Object quality policy](docs/V021-OBJECT-QUALITY.md).
 
 APK: `dist/GaussianSplat-Viewer-v0.2.3-arm64.apk`; app ID `jp.takago.gaussiansplat.viewer`.
 
@@ -50,7 +120,7 @@ APK: `dist/GaussianSplat-Viewer-v0.2.3-arm64.apk`; app ID `jp.takago.gaussianspl
 ./run.sh samples/GLB/magic-circle-namuamidabutsu.glb --controls
 ```
 
-Both samples are tracked, with original 12-second animations. See [sample notes](samples/GLB/README.md). The former generator remains in the [v0.2.1 source tag](https://github.com/takago/GaussianSplat-DotNet/tree/v0.2.1/samples/GaussianArt).
+Open **+ Add Object** and select **Sample: Astral** or **Sample: Nembutsu**. No generator or server is required. Both samples are tracked, with original 12-second animations. See [sample notes](samples/GLB/README.md). The former generator remains in the [v0.2.1 source tag](https://github.com/takago/GaussianSplat-DotNet/tree/v0.2.1/samples/GaussianArt).
 
 ## Library / development
 
@@ -89,16 +159,10 @@ make quest-start
 
 ## Server connectivity
 
-Use the [server integration guide](docs/V020-DEV1-SERVER.md) for the new unified Linux/Quest server picker, ES256 verification, cache, explicit development transport overrides and profile transfer. Run `make remote-test` before building. Existing formats, Scene rendering, and server trust rules remain unchanged. [GaussianSplat-Server](https://github.com/takago/GaussianSplat-Server) v0.1.0 is the companion server. The developer confirmed a remote model download and display on Quest. See [release checklist](docs/V023-RELEASE-CHECK.md) for remaining verification and limits.
+Use the [server integration guide](docs/V020-DEV1-SERVER.md) for the new unified Linux/Quest server picker, ES256 verification, cache, explicit development transport overrides and profile transfer. Run `make remote-test` before building. Existing formats, Scene rendering, and server trust rules remain unchanged. [GaussianSplat-Hub](https://github.com/takago/GaussianSplat-Hub), formerly GaussianSplat-Server, is the companion content generation, management and delivery project. The integration guide documents the original Server v0.1.0; consult the Hub documentation for current deployment and API details. Keep TLS verification enabled in normal use. The developer confirmed a remote model download and display on Quest. See [release checklist](docs/V023-RELEASE-CHECK.md) for remaining verification and limits.
 
 Historical development-only Object selection comparison (v0.2.1-dev2): see [SurfaceArea experiment](docs/V021-DEV2-OBJECT.md).
 
-## Bundled GaussianArt samples
-
-The unified desktop and Quest Viewer include two offline animated GLBs,
-`magic-circle.glb` and `magic-circle-namuamidabutsu.glb`. Open **+ Add Object**
-and select **Sample: Astral** or **Sample: Nembutsu**. No generator or server is required.
-
-### Adaptive Scene selection
+## Developer comparison modes
 
 The standard interactive Viewer uses AdaptiveRoundedRect and keeps legacy algorithms available. `bash tools/quest.sh start` uses the normal settings; `baseline-start` and `candidate-start` retain their historical A/B meanings (ScreenArea and Weight2). Explicit comparison: `bash tools/quest.sh scene-start AdaptiveRoundedRect 100000 2 0.75`. For Scene data, keep the matching `name.cameras.json` next to `name.spz`, `.ply` or `.splat`. See [v0.2.3 design and tests](docs/V023-RELEASE-CHECK.md).
