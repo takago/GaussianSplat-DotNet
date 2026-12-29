@@ -119,3 +119,8 @@ release-check: object-experiment-settings-test
 .PHONY: object-quality-matrix-test
 object-quality-matrix-test:
 	python3 tools/check-object-quality-matrix.py
+
+# CPU-only automation/report tests. C# parity runs in the existing CoreSmoke.
+.PHONY: dev6-evaluation-test
+dev6-evaluation-test:
+	python3 tools/check-dev6-evaluate.py

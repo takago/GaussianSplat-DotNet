@@ -26,6 +26,29 @@ internal static class SceneCoverageSmoke
         }
         var tile=src.SelectSceneExperiment(view,q,SceneCoverageMode.TileCoverage);
         Check(tile.SourceIds.Count(i=>i>=160)>baseline.SourceIds.Count(i=>i>=160),"quota spreads to central tile");
+        // Compare the new bounded heaps to the exact dev5 full-sort control,
+        // including equal scores, nonuniform tile populations, tiny budgets,
+        // rejected candidates, both heap implementations and saturated views.
+        var random=new Random(62023);
+        for(int trial=0;trial<12;trial++) {
+            int n=trial==0?37:2000;
+            var sample=Enumerable.Range(0,n).Select(i=> {
+                float x=i%5==0?0:(float)(random.NextDouble()*6-3);
+                float y=i%5==0?0:(float)(random.NextDouble()*4-2);
+                float z=i%5==0?-2:(float)(-random.NextDouble()*5-.01);
+                if(i%17==0)z=1;
+                float sigma=i%5==0?.02f:.002f+(i%9)*.005f;
+                return Gaussian.Create(new(x,y,z),new(sigma),Quaternion.Identity,new(1,1,1,i%19==0?0:1));
+            }).ToArray();
+            var source=DynamicGaussianSource.FromModel(new GaussianModel(sample));
+            foreach(bool dedicated in new[]{false,true})foreach(int budget in new[]{1,2,3,17,128,500,n+1}) {
+                var quality=q with {Budget=budget,DedicatedSelectionHeap=dedicated};
+                var old=source.SelectSceneExperiment(view,quality,SceneCoverageMode.CenterTileCoverageFine);
+                var fast=source.SelectSceneExperiment(view,quality,SceneCoverageMode.CenterTileCoverageFineFast);
+                Check(old.EligibleCount==fast.EligibleCount&&old.SourceIds.SequenceEqual(fast.SourceIds),$"exact fast quota parity trial={trial} budget={budget} heap={dedicated}");
+            }
+        }
+        Console.WriteLine("PASS: 168 exact dev5/fast tile parity comparisons (ties, rejection, quotas and both heaps)");
         Console.WriteLine("PASS: Scene coverage baseline parity, cost, quota spread, count, order, saturation, cancellation");
     }
 }

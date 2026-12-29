@@ -25,7 +25,7 @@ def regression(dest):
     results=[]
     for r in rows:
         if r['mode']=='Dynamic':continue
-        b=baseline.get(key(r)); q={k:r[k] for k in (*keys,'mode','N','reference_camera_index')}
+        b=baseline.get(key(r)); q={k:r.get(k) for k in (*keys,'mode','N','reference_camera_index')}
         q['baseline_N']=b['N'] if b else None
         q['status']='missing_baseline' if not b else 'unequal_count' if b['N']!=r['N'] else 'unverified' if any(not v.get(k) or float(v[k])==0 for v in (b,r) for k in ('ref_background_signal_pixels','candidate_background_signal_pixels')) or any(not v.get(k) for v in (b,r) for k in metrics[:3]) else 'matched'
         for k in metrics:
@@ -38,7 +38,7 @@ def regression(dest):
 
 
 def commands(a):
-    common=['--kind','scene','--profile','quick','--counts',*map(str,a.counts),'--radii','2.0','--guards','reject20','--modes',*MODES,'--no-build']
+    common=['--kind','scene','--profile','quick','--counts',*map(str,a.counts),'--radii','2.0','--guards','reject20','--modes',*getattr(a,'modes',MODES),'--no-build']
     room=[sys.executable,str(MATRIX),str(a.room.resolve()),'--out',str(a.out.resolve()/'room'),*common]
     train=[sys.executable,str(MATRIX),str(a.train.resolve()),'--out',str(a.out.resolve()/'train'),*common,'--scene-cameras',str(a.train_cameras.resolve()),'--width',str(a.train_width),'--height',str(a.train_height)]
     if a.train_indices is not None:train.extend(['--camera-indices',*map(str,a.train_indices)])
@@ -50,14 +50,16 @@ def commands(a):
     return room,train
 
 
-def main():
+def main(default_modes=None,finish=None):
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--room',type=Path,required=True);p.add_argument('--train',type=Path,required=True)
     p.add_argument('--train-cameras',type=Path,default=ROOT/'samples/ViewCheck/train.cameras.json')
     p.add_argument('--train-indices',type=int,nargs='+');p.add_argument('--counts',type=int,nargs='+',default=[50000])
     p.add_argument('--train-width',type=int,default=1280);p.add_argument('--train-height',type=int,default=712)
     p.add_argument('--out',type=Path,required=True);p.add_argument('--plan',action='store_true');p.add_argument('--resume',action='store_true');p.add_argument('--no-build',action='store_true')
+    p.add_argument('--modes',nargs='+',default=default_modes or MODES)
     a=p.parse_args()
+    if 'Dynamic' not in a.modes:p.error('Dynamic control is required')
     if a.room.resolve()==a.train.resolve():p.error('Room and train must be distinct models')
     if not a.plan and not a.resume and a.out.exists():p.error('Output exists; use --resume or a new directory')
     if a.resume and not a.plan and not a.out.is_dir():p.error('Resume requires an existing output directory')
@@ -81,7 +83,8 @@ def main():
         rc=subprocess.call(cmd,cwd=ROOT);results[name]=rc
         if name=='train':regression(a.out/'train')
     (a.out/'run-status.json').write_text(json.dumps(results,indent=2)+'\n')
-    return 1 if any(results.values()) else 0
+    finish_ok=finish(a.out.resolve(),a.modes) if finish else True
+    return 1 if any(results.values()) or not finish_ok else 0
 
 if __name__=='__main__':
     try:sys.exit(main())

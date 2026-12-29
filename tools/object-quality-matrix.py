@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 LIMIT = 2_097_152
 BASELINE_MODES = ['Uniform', 'Importance', 'ImportanceArea', 'SurfaceArea', 'FixedScreenArea', 'Dynamic']
 MODES = BASELINE_MODES + ['SpatialSurfaceArea', 'LocalCoverage', 'LocalCoverageFine', 'LocalCoverageUltraFine', 'LocalCoverageFineScale125', 'LocalCoverageFineScale150', 'LocalCoverageFineScale200', 'LocalCoverageFineAdaptive', 'LocalCoverageFineTangential']
-SCENE_MODES = ['Dynamic', 'CostZero', 'CostHigh', 'CenterWeighted', 'TileCoverage', 'CenterTileCoverage', 'CenterTileCoverageFine']
+SCENE_MODES = ['Dynamic', 'CostZero', 'CostHigh', 'CenterWeighted', 'TileCoverage', 'CenterTileCoverage', 'CenterTileCoverageFine', 'CenterWeighted2', 'CenterWeighted3', 'CenterTileCoverageFineFast', 'CenterTileCoverageFine25', 'CenterTileCoverageFine50', 'CenterTileCoverageFineWeight2']
 read_ppm = runpy.run_path(str(ROOT/'tools/reference-matrix.py'))['read_ppm']
 sha256 = runpy.run_path(str(ROOT/'tools/reference-matrix.py'))['sha256']
 
@@ -171,6 +171,9 @@ def parse_log(log):
     stats={k:int(fields[k]) for k in ('source','valid','N','eligible','managed_bytes')}
     stats.update({k:float(fields[k]) for k in ('select_ms','model_ms','load_ms','renderer_ms','data_upload_ms','norm_scale','yaw','pitch','distance_factor','radius')})
     stats.update(sort_ms=float(sort),index_upload_ms=float(upload),mode=fields['mode'],guard=fields['guard'],background=fields['background'])
+    hashes=re.findall(r'^SceneSelectionHash sha256=([0-9a-f]{64})$',text,re.M)
+    if len(hashes)>1:raise ValueError('Duplicate Scene selection hash')
+    if hashes:stats['selection_sha256']=hashes[0]
     return stats
 
 
@@ -222,7 +225,7 @@ def pair(a,dest,model,mode,budget,radius,guard,view):
     w=capture(a,dest,model,mode,budget,radius,guard,view,'white')
     for k in ('source','valid','N','eligible','norm_scale','yaw','pitch','distance_factor','radius')+ (('source_x','source_y','source_z','scene_size','near','far','inside_bounds') if a.kind=='scene' else ()):
         if b[k]!=w[k]: raise ValueError(f'Black/white mismatch: {k}')
-    for k in ('reference_camera_index','reference_fx','reference_fy'):
+    for k in ('reference_camera_index','reference_fx','reference_fy','selection_sha256'):
         if b.get(k)!=w.get(k):raise ValueError(f'Black/white mismatch: {k}')
     return b,w
 
@@ -429,7 +432,7 @@ def main():
                                 png(d/'tiles.png',np.repeat(np.repeat(heat,24,axis=0),24,axis=1))
                                 row=dict(model=name,mode=mode,budget=n,radius=radius,guard=guard,view=str(view),yaw=view[0],pitch=view[1],distance_factor=view[2],**{k:b[k] for k in ('source','valid','N','eligible','select_ms','model_ms','load_ms','renderer_ms','data_upload_ms','index_upload_ms','sort_ms','managed_bytes','wall_ms','peak_rss_kib')},**m)
                                 row.update(ref_png=str((ref/'black.png').relative_to(dest)),candidate_png=str((d/'black.png').relative_to(dest)),white_png=str((d/'white.png').relative_to(dest)),overlay_png=str((d/'holes.png').relative_to(dest)),tiles_png=str((d/'tiles.png').relative_to(dest)))
-                                if a.kind=='scene': row.update(distance_factor=None,**{k:b[k] for k in ('source_x','source_y','source_z','scene_size','near','far','inside_bounds')})
+                                if a.kind=='scene': row.update(selection_sha256=b.get('selection_sha256'),select_ms_white=w['select_ms'],distance_factor=None,**{k:b[k] for k in ('source_x','source_y','source_z','scene_size','near','far','inside_bounds')})
                                 if a.scene_cameras:row.update(**{k:b[k] for k in ('reference_camera_index','reference_fx','reference_fy')})
                                 rows.append(row)
                             except (OSError,ValueError,RuntimeError,subprocess.TimeoutExpired) as e:errors.append(f'{label} {n} {mode}: {e}')

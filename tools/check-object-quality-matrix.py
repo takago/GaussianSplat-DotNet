@@ -45,6 +45,8 @@ for y in range(h//2-10,h//2+10):
 pathlib.Path(output).write_bytes(f'P6\\n{w} {h}\\n255\\n'.encode()+img)
 print(f'ObjectCapture mode={mode} yaw={yaw} source=100 valid=100 N={n} eligible=100 select_ms=1.00 model_ms=2.00 radius={radius} guard={guard=="reject20"} background={bg} norm_center=<0, 0, 0> norm_scale=1 load_ms=3.00 pitch={pitch} distance_factor={distance}')
 if command=='--scene-capture':
+ import hashlib
+ print('SceneSelectionHash sha256='+hashlib.sha256(str(n).encode()).hexdigest())
  x,y,z,size,*ref=extra
  if ref:
   camera=json.loads(pathlib.Path(ref[0]).read_text())[int(ref[1])]
