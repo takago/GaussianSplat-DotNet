@@ -1,0 +1,314 @@
+#!/usr/bin/env python3
+"""Automated Linux Object quality captures; uses the production renderer, not a CPU rasterizer."""
+import argparse
+import csv
+import hashlib
+import html
+import json
+import math
+import os
+from pathlib import Path
+import re
+import runpy
+import signal
+import struct
+import subprocess
+import sys
+import time
+import zlib
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+LIMIT = 2_097_152
+MODES = ['Uniform', 'Importance', 'ImportanceArea', 'SurfaceArea', 'FixedScreenArea', 'Dynamic']
+read_ppm = runpy.run_path(str(ROOT/'tools/reference-matrix.py'))['read_ppm']
+sha256 = runpy.run_path(str(ROOT/'tools/reference-matrix.py'))['sha256']
+
+
+def dump(path, obj):
+    tmp = path.with_suffix(path.suffix+'.tmp')
+    tmp.write_text(json.dumps(obj, indent=2, allow_nan=False)+'\n', encoding='utf-8')
+    tmp.replace(path)
+
+
+def image(path):
+    w,h,b = read_ppm(path)
+    return np.frombuffer(b, np.uint8).reshape(h,w,3).astype(np.float32)/255
+
+
+def png(path, rgb):
+    a = np.ascontiguousarray(rgb, dtype=np.uint8)
+    h,w,c = a.shape
+    if c != 3: raise ValueError('Expected RGB')
+    def chunk(t,d):
+        return struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d)&0xffffffff)
+    data = b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',w,h,8,2,0,0,0))
+    data += chunk(b'IDAT',zlib.compress(b''.join(b'\0'+row.tobytes() for row in a),6))+chunk(b'IEND',b'')
+    path.write_bytes(data)
+
+
+def rgb8(a): return np.rint(np.clip(a,0,1)*255).astype(np.uint8)
+
+
+def frac(n,d): return float(n/d) if d else None
+
+
+def psnr(a,b):
+    mse=float(np.mean((a-b)**2)); return 'inf' if mse==0 else -10*math.log10(mse)
+
+
+def metrics(rb,rw,cb,cw):
+    if not rb.shape==rw.shape==cb.shape==cw.shape: raise ValueError('Capture sizes differ')
+    h,w,_=rb.shape
+    dr=(rw-rb).mean(axis=2); dc=(cw-cb).mean(axis=2)
+    r=np.clip(dr,0,1); c=np.clip(dc,0,1)
+    mask=r<=.10; gap=mask&(c>=.50)
+    # Central 50% of image width/height, not a perceptual model of the viewer.
+    center=np.zeros((h,w),bool); center[h//4:h-h//4,w//4:w-w//4]=True
+    # Interior of the opaque reference: remove an edge band of 4 pixels (L-infinity).
+    interior=mask.copy()
+    pad=np.pad(mask,4,constant_values=False)
+    for dy in range(9):
+        for dx in range(9): interior &= pad[dy:dy+h,dx:dx+w]
+    out={}
+    for name,region in [('all',np.ones_like(mask)),('center',center),('edge',~center),('interior',interior)]:
+        den=int(np.count_nonzero(mask&region)); num=int(np.count_nonzero(gap&region))
+        out.update({name+'_ref_pixels':den,name+'_gap_pixels':num,name+'_gap_fraction':frac(num,den)})
+    tiles=[]
+    for iy,ys in enumerate(np.array_split(np.arange(h),8)):
+        for ix,xs in enumerate(np.array_split(np.arange(w),8)):
+            sel=np.ix_(ys,xs); den=int(mask[sel].sum()); num=int(gap[sel].sum())
+            tiles.append(dict(x=ix,y=iy,ref_pixels=den,gap_pixels=num,gap_fraction=frac(num,den)))
+    ratios=[t['gap_fraction'] for t in tiles if t['ref_pixels']>=16]
+    # Background sensitivity is NOT calibrated linear alpha. Negative differences flag capture problems.
+    rs=r<.50; cs=c<.50
+    out.update(opaque_tiles=len(ratios),tile_gap_gt_05_fraction=frac(sum(x>.05 for x in ratios),len(ratios)),
+        tile_gap_gt_20_fraction=frac(sum(x>.20 for x in ratios),len(ratios)),
+        tile_gap_p95=float(np.percentile(ratios,95)) if ratios else None,
+        silhouette_proxy_iou=frac(int((rs&cs).sum()),int((rs|cs).sum())),
+        sensitivity_mae=float(np.mean(abs(r-c))),psnr_black_db=psnr(rb,cb),psnr_white_db=psnr(rw,cw),
+        ref_background_signal_pixels=int((r>.75).sum()),candidate_background_signal_pixels=int((c>.75).sum()),
+        ref_negative_fraction=float((dr<-.05).mean()),candidate_negative_fraction=float((dc<-.05).mean()))
+    overlay=rgb8(cb*.65); overlay[gap]=[255,45,35]; overlay[gap&center]=[255,180,0]
+    # Orange = central missing region; red = peripheral missing region.
+    return out,tiles,overlay
+
+
+def plan(a):
+    views=[(y,0,1) for y in ([0,90,180,270] if a.profile=='quick' else range(0,360,45))]
+    if a.profile!='quick': views += [(0,-30,1),(0,30,1),(0,0,.6),(90,0,.6)]
+    if a.profile=='extended': views += [(180,-30,1),(180,30,1),(180,0,.6),(270,0,.6),(0,0,1.6),(180,0,1.6)]
+    if a.views: views=[tuple(map(float,s.split(','))) for s in a.views]
+    if any(len(v)!=3 or not all(math.isfinite(x) for x in v) or abs(v[1])>80 or not .25<=v[2]<=4 for v in views): raise ValueError('Invalid view yaw,pitch,distance')
+    return list(dict.fromkeys(views))
+
+
+def model_meta(path):
+    p=Path(path).resolve(strict=True)
+    if p.suffix.lower() not in ('.spz','.ply','.splat'): raise ValueError('Expected SPZ, PLY or SPLAT')
+    meta=dict(path=str(p),sha256=sha256(p),bytes=p.stat().st_size)
+    if p.suffix.lower()=='.spz':
+        with p.open('rb') as f: h=f.read(32)
+        if len(h)!=32 or h[:4]!=b'NGSP': raise ValueError('Expected SPZ v4')
+        version,n,degree,fracbits,flags,streams,toc=struct.unpack_from('<IIBBBBI',h,4)
+        if version!=4 or not 0<n<=LIMIT: raise ValueError('Unsupported SPZ version/count')
+        meta.update(source_count=n,spz_version=version,sh_degree=degree,fractional_bits=fracbits,flags=flags,streams=streams,toc=toc)
+    return meta
+
+
+def run_process(cmd, log, timeout):
+    start=time.monotonic()
+    env=dict(os.environ,LC_ALL='C')
+    with log.open('w',encoding='utf-8') as f:
+        proc=subprocess.Popen(cmd,cwd=ROOT,env=env,stdout=f,stderr=subprocess.STDOUT,start_new_session=True)
+        try: rc=proc.wait(timeout=timeout)
+        except BaseException:
+            try: os.killpg(proc.pid,signal.SIGKILL)
+            except ProcessLookupError: pass
+            proc.wait(); raise
+    if rc: raise RuntimeError(f'exit {rc}; see {log}')
+    return (time.monotonic()-start)*1000
+
+
+def parse_log(log):
+    text=log.read_text(errors='replace')
+    lines=[s for s in text.splitlines() if s.startswith('ObjectCapture mode=')]
+    refs=re.findall(r'N=(\d+) submitted=(\d+) cull=([\d.]+) ms sort=([\d.]+) ms upload=([\d.]+) ms',text)
+    if len(lines)!=1 or len(refs)!=1: raise ValueError('Missing or duplicate capture statistics')
+    fields=dict(re.findall(r'(\w+)=([^\s]+)',lines[0]))
+    setup=[s for s in text.splitlines() if s.startswith('ObjectCaptureSetup ')]
+    if len(setup)!=1: raise ValueError('Missing renderer setup statistics: rebuild the dev1 Viewer')
+    fields.update(dict(re.findall(r'(\w+)=([^\s]+)',setup[0])))
+    n,submitted,cull,sort,upload=refs[0]
+    if int(n)!=int(fields['N']) or int(submitted)!=int(n): raise ValueError('Unexpected draw count')
+    stats={k:int(fields[k]) for k in ('source','valid','N','eligible','managed_bytes')}
+    stats.update({k:float(fields[k]) for k in ('select_ms','model_ms','load_ms','renderer_ms','data_upload_ms','norm_scale','yaw','pitch','distance_factor','radius')})
+    stats.update(sort_ms=float(sort),index_upload_ms=float(upload),mode=fields['mode'],guard=fields['guard'],background=fields['background'])
+    return stats
+
+
+def capture(a, dest, model, mode, budget, radius, guard, view, bg):
+    file=dest/(bg+'.ppm'); log=dest/(bg+'.log'); done=dest/(bg+'.json'); rss=dest/(bg+'.rss')
+    dest.mkdir(parents=True,exist_ok=True)
+    if done.exists() and file.exists() and log.exists():
+        saved=json.loads(done.read_text())
+        if saved['image_sha256']==sha256(file) and saved['log_sha256']==sha256(log):
+            read_ppm(file); return saved
+    for p in (file,log,done,rss): p.unlink(missing_ok=True)
+    cmd=[str(ROOT/'run.sh'),'--object-capture',model['path'],mode,str(budget),str(radius),str(view[0]),str(file),bg,guard,str(view[1]),str(view[2]),str(a.width),str(a.height)]
+    if Path('/usr/bin/time').is_file(): cmd=['/usr/bin/time','-f','%M','-o',str(rss)]+cmd
+    wall=run_process(cmd,log,a.timeout)
+    stats=parse_log(log); w,h,_=read_ppm(file)
+    if (w,h)!=(a.width,a.height): raise ValueError('Wrong capture dimensions')
+    if stats['mode']!=mode or stats['guard']!=str(guard=='reject20') or stats['background']!=bg: raise ValueError('Unexpected capture configuration')
+    if 'source_count' in model and stats['source']!=model['source_count']: raise ValueError('Unexpected source count')
+    if any(not math.isclose(stats[k],v,abs_tol=1e-5) for k,v in zip(('yaw','pitch','distance_factor','radius'),(*view,radius))): raise ValueError('Unexpected camera/radius')
+    if mode=='Full' and stats['N']!=stats['valid']: raise ValueError('Full reference is not full')
+    if mode not in ('Full','Dynamic','FixedScreenArea') and stats['N']!=min(budget,stats['valid']): raise ValueError('Incorrect fixed budget')
+    if not 0<stats['N']<=min(budget,stats['valid']): raise ValueError('Invalid selected count')
+    stats.update(wall_ms=wall,peak_rss_kib=int(rss.read_text().strip()) if rss.exists() else None,image_sha256=sha256(file),log_sha256=sha256(log))
+    dump(done,stats); return stats
+
+
+def pair(a,dest,model,mode,budget,radius,guard,view):
+    b=capture(a,dest,model,mode,budget,radius,guard,view,'black')
+    w=capture(a,dest,model,mode,budget,radius,guard,view,'white')
+    for k in ('source','valid','N','eligible','norm_scale','yaw','pitch','distance_factor','radius'):
+        if b[k]!=w[k]: raise ValueError(f'Black/white mismatch: {k}')
+    return b,w
+
+
+def write_csv(path,rows):
+    if not rows: return
+    keys=list(dict.fromkeys(k for row in rows for k in row))
+    tmp=path.with_suffix('.tmp')
+    with tmp.open('w',newline='',encoding='utf-8') as f:
+        writer=csv.DictWriter(f,fieldnames=keys);writer.writeheader();writer.writerows(rows)
+    tmp.replace(path)
+
+
+def aggregate(rows):
+    groups={}
+    for r in rows:
+        key=tuple(r[k] for k in ('model','mode','budget','radius','guard'))
+        groups.setdefault(key,[]).append(r)
+    result=[]
+    for key,rs in groups.items():
+        o=dict(zip(('model','mode','budget','radius','guard'),key));o['views']=len(rs);o['metric_valid_views']=sum(all(r[k] is not None for k in ('center_gap_fraction','tile_gap_gt_05_fraction','all_gap_fraction')) for r in rs);o['background_unverified_views']=sum(r['ref_background_signal_pixels']==0 or r['candidate_background_signal_pixels']==0 for r in rs)
+        for k in ('all_gap_fraction','center_gap_fraction','interior_gap_fraction','tile_gap_gt_05_fraction','silhouette_proxy_iou','select_ms','peak_rss_kib'):
+            values=[r[k] for r in rs if r.get(k) is not None]
+            o[k+'_mean']=float(np.mean(values)) if values else None
+            o[k+'_worst']=(min(values) if k=='silhouette_proxy_iou' else max(values)) if values else None
+        o['count_shortfall_views']=sum(r['N']<min(r['budget'],r['valid']) for r in rs)
+        result.append(o)
+    return result
+
+
+def report(dest,rows,errors,expected):
+    esc=lambda v:html.escape(str(v))
+    def fmt(v):return '—' if v is None else f'{v*100:.2f}%' if isinstance(v,(int,float)) else esc(v)
+    summary=aggregate(rows)
+    planned=json.loads((dest/'manifest.json').read_text())['settings']
+    for r in summary:
+        r['complete']=r['views']==len(planned['views'])
+        r['quality_rank']=None
+    for key in set((r['model'],r['budget'],r['radius'],r['guard']) for r in summary):
+        group=[r for r in summary if tuple(r[k] for k in ('model','budget','radius','guard'))==key]
+        base=next((r for r in group if r['mode']=='SurfaceArea' and r['complete']),None)
+        for r in group:
+            b=base['center_gap_fraction_mean'] if base else None
+            v=r['center_gap_fraction_mean']
+            r['center_gap_reduction_vs_surfacearea']=None if not b or v is None or not r['complete'] else (b-v)/b
+        # Only rank complete matched groups with the requested count and verified backgrounds.
+        if len(group)==len(planned['modes']) and all(r['complete'] and r['metric_valid_views']==r['views'] and r['background_unverified_views']==0 and r['count_shortfall_views']==0 and all(r[k] is not None for k in ('center_gap_fraction_mean','tile_gap_gt_05_fraction_mean','all_gap_fraction_mean')) for r in group):
+            for rank,r in enumerate(sorted(group,key=lambda r:(r['center_gap_fraction_mean'],r['tile_gap_gt_05_fraction_mean'],r['all_gap_fraction_mean'],r['mode'])),1):r['quality_rank']=rank
+    write_csv(dest/'summary.csv',summary);write_csv(dest/'comparison.csv',rows)
+    dump(dest/'summary.json',dict(expected=expected,completed=len(rows),errors=errors,groups=summary))
+    parts=['<!doctype html><meta charset="utf-8"><title>Object quality matrix</title><style>body{font:15px system-ui;margin:24px;color:#222;background:#fafafa}table{border-collapse:collapse}td,th{padding:7px;border:1px solid #ddd;text-align:right}th:first-child,td:first-child{text-align:left}.images{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.images img{width:100%;height:auto;background:#ddd}figure{margin:0}section{border-top:1px solid #ccc;padding:12px 0}small{color:#555}</style><h1>Object quality matrix</h1>',f'<p>Completed {len(rows)}/{expected}; errors {len(errors)}. Rank: central hole rate, then tile spread, then total hole rate; equal-count complete groups only. A missing rank can indicate unverified background signal or insufficient opaque reference. Proxy holes: red peripheral, orange central. Static captures, not FPS.</p>', '<p><a href="comparison.csv">Per-view CSV</a> · <a href="summary.csv">Summary CSV</a> · <a href="manifest.json">Manifest</a> · <a href="summary.json">JSON</a></p>','<table><tr><th>Model</th><th>Mode</th><th>Budget</th><th>Radius</th><th>Guard</th><th>Views</th><th>Rank</th><th>Background unverified</th><th>Count shortfall</th><th>All holes mean</th><th>Center holes mean</th><th>Interior holes mean</th><th>Worst center</th><th>Spread mean</th><th>IoU mean</th></tr>']
+    for r in summary:
+        vals=[esc(r[k]) for k in ('model','mode','budget','radius','guard','views','quality_rank','background_unverified_views','count_shortfall_views')]+[fmt(r[k]) for k in ('all_gap_fraction_mean','center_gap_fraction_mean','interior_gap_fraction_mean','center_gap_fraction_worst','tile_gap_gt_05_fraction_mean','silhouette_proxy_iou_mean')]
+        parts.append('<tr>'+''.join('<td>'+v+'</td>' for v in vals)+'</tr>')
+    parts.append('</table>')
+    if errors: parts.append('<h2>Failures</h2><pre>'+esc('\n'.join(errors))+'</pre>')
+    for r in rows:
+        parts.append('<section><h3>'+esc(f"{r['model']} | {r['mode']} | {r['budget']} | {r['view']} | {r['radius']}σ | {r['guard']}")+'</h3><p>All '+fmt(r['all_gap_fraction'])+' · center '+fmt(r['center_gap_fraction'])+' · spread '+fmt(r['tile_gap_gt_05_fraction'])+' · retained '+esc(r['N'])+'</p><div class="images">')
+        for label,k in [('Full reference','ref_png'),('Candidate','candidate_png'),('Missing regions','overlay_png'),('Candidate white background','white_png'),('Tile gaps (green=low, red=high, gray=insufficient reference)','tiles_png')]:
+            parts.append(f'<figure><a href="{esc(r[k])}"><img loading="lazy" src="{esc(r[k])}"></a><figcaption>{label}</figcaption></figure>')
+        parts.append('</div></section>')
+    tmp=dest/'index.tmp';tmp.write_text('\n'.join(parts),encoding='utf-8');tmp.replace(dest/'index.html')
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('models',nargs='+');p.add_argument('--out',type=Path,required=True);p.add_argument('--resume',action='store_true');p.add_argument('--no-build',action='store_true');p.add_argument('--plan',action='store_true')
+    p.add_argument('--profile',choices=['quick','standard','extended'],default='standard');p.add_argument('--views',nargs='+',help='override with yaw,pitch,distance-factor triples')
+    p.add_argument('--counts',nargs='+',type=int,default=[50000]);p.add_argument('--modes',nargs='+',choices=MODES,default=MODES)
+    p.add_argument('--radii',nargs='+',type=float,default=[2.0]);p.add_argument('--guards',nargs='+',choices=['none','reject20'],default=['none'])
+    p.add_argument('--width',type=int,default=1280);p.add_argument('--height',type=int,default=800);p.add_argument('--timeout',type=int,default=240)
+    a=p.parse_args();a.counts=list(dict.fromkeys(a.counts));a.radii=list(dict.fromkeys(a.radii));a.guards=list(dict.fromkeys(a.guards));a.modes=list(dict.fromkeys(a.modes))
+    if any(not 1<=n<=300000 for n in a.counts) or any(not 1<=r<=3 for r in a.radii) or not 320<=a.width<=3840 or not 240<=a.height<=2160 or a.timeout<1: p.error('Invalid capture settings')
+    models=[model_meta(p) for p in a.models];views=plan(a)
+    settings=dict(models=models,views=[list(v) for v in views],counts=a.counts,modes=a.modes,radii=a.radii,guards=a.guards,width=a.width,height=a.height)
+    refs=len(models)*len(views)*len(a.radii)*len(a.guards);expected=refs*len(a.counts)*len(a.modes)
+    print(f'{refs} full pairs + {expected} candidate pairs = {2*(refs+expected)} capture processes',flush=True)
+    if a.plan: print(json.dumps(settings,indent=2));return 0
+    dest=a.out.resolve(); manifest=dest/'manifest.json'
+    if a.resume and not manifest.is_file(): raise ValueError('--resume requires an existing manifest')
+    if not a.resume and dest.exists(): raise ValueError('Output exists; use a new path or --resume')
+    if not (os.environ.get('DISPLAY') or os.environ.get('WAYLAND_DISPLAY')): raise ValueError('Linux graphical session required; run on GPU desktop')
+    if a.resume:
+        old=json.loads(manifest.read_text());
+        if old['settings']!=settings: raise ValueError('Resume settings or model hash differ')
+    else: dest.mkdir(parents=True)
+    if not a.no_build: run_process(['make','build'],dest/'build.log',max(a.timeout,1200))
+    binary=ROOT/'samples/Viewer/bin/Release/net10.0'
+    files=[binary/'Viewer.dll',binary/'GaussianSplat.Core.dll',binary/'GaussianSplat.StereoKit.dll']+sorted((binary/'Assets').glob('gaussian*.sks'))
+    if len(files)<4 or any(not f.is_file() for f in files): raise ValueError('Build output missing; run make build')
+    fingerprint={f.name:sha256(f) for f in files}; fingerprint['matrix_script']=sha256(Path(__file__))
+    if a.resume and old['fingerprint']!=fingerprint: raise ValueError('Resume build/script fingerprint differs; use new output')
+    dump(manifest,dict(settings=settings,fingerprint=fingerprint,expected=expected,created_utc=time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime()),metric='background sensitivity proxy, thresholds .10/.50; 8x8 tiles; central half of each dimension'))
+    rows=[];errors=[];report(dest,rows,errors,expected)
+    for mi,model in enumerate(models):
+        name=f'{mi+1:02d}-{Path(model["path"]).stem}'
+        # Numeric directory components avoid model names being interpreted as URL fragments.
+        for radius in a.radii:
+            for guard in a.guards:
+                for vi,view in enumerate(views):
+                    base=dest/f'm{mi+1:02d}'/f'r{radius:g}-{guard}'/f'v{vi+1:02d}'
+                    ref=base/'Full'; label=f'{name} {radius:g} {guard} view={view}'
+                    print('Full:',label,flush=True)
+                    try:
+                        rbmeta,rwmeta=pair(a,ref,model,'Full',LIMIT,radius,guard,view)
+                        rb,rw=image(ref/'black.ppm'),image(ref/'white.ppm')
+                        if float(((rw-rb).mean(axis=2)<-.05).mean())>.01: raise ValueError('Black/white reference inconsistent')
+                        png(ref/'black.png',rgb8(rb))
+                    except (OSError,ValueError,RuntimeError,subprocess.TimeoutExpired) as e:
+                        errors.append(f'Full {label}: {e}');report(dest,rows,errors,expected);continue
+                    for n in a.counts:
+                        for mode in a.modes:
+                            d=base/f'{n}-{mode}';print(f'  {n} {mode}',flush=True)
+                            try:
+                                b,w=pair(a,d,model,mode,n,radius,guard,view)
+                                if any(b[k]!=rbmeta[k] for k in ('source','valid','norm_scale')): raise ValueError('Reference/candidate source or normalization differs')
+                                cb,cw=image(d/'black.ppm'),image(d/'white.ppm');m,tiles,overlay=metrics(rb,rw,cb,cw)
+                                if m['candidate_negative_fraction']>.01: raise ValueError('Black/white candidate inconsistent')
+                                for f,data in [('black.png',rgb8(cb)),('white.png',rgb8(cw)),('holes.png',overlay)]:png(d/f,data)
+                                dump(d/'tiles.json',tiles)
+                                heat=np.full((8,8,3),[128,128,128],dtype=np.uint8)
+                                for t in tiles:
+                                    if t['ref_pixels']>=16:
+                                        f=t['gap_fraction'];heat[t['y'],t['x']]=[round(255*f),round(180*(1-f)),round(180*(1-f))]
+                                png(d/'tiles.png',np.repeat(np.repeat(heat,24,axis=0),24,axis=1))
+                                row=dict(model=name,mode=mode,budget=n,radius=radius,guard=guard,view=str(view),yaw=view[0],pitch=view[1],distance_factor=view[2],**{k:b[k] for k in ('source','valid','N','eligible','select_ms','model_ms','load_ms','renderer_ms','data_upload_ms','index_upload_ms','sort_ms','managed_bytes','wall_ms','peak_rss_kib')},**m)
+                                row.update(ref_png=str((ref/'black.png').relative_to(dest)),candidate_png=str((d/'black.png').relative_to(dest)),white_png=str((d/'white.png').relative_to(dest)),overlay_png=str((d/'holes.png').relative_to(dest)),tiles_png=str((d/'tiles.png').relative_to(dest)))
+                                rows.append(row)
+                            except (OSError,ValueError,RuntimeError,subprocess.TimeoutExpired) as e:errors.append(f'{label} {n} {mode}: {e}')
+                            report(dest,rows,errors,expected)
+    print(f'Completed {len(rows)}/{expected}; errors={len(errors)}; {dest/"index.html"}',flush=True)
+    return 0 if len(rows)==expected and not errors else 1
+
+
+if __name__=='__main__':
+    try: sys.exit(main())
+    except (OSError,ValueError,RuntimeError,subprocess.TimeoutExpired) as e:print('ERROR:',e,file=sys.stderr);sys.exit(1)

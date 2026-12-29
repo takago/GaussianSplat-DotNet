@@ -114,3 +114,8 @@ object-experiment-settings-test:
 	python3 tools/check-object-experiment.py
 
 release-check: object-experiment-settings-test
+
+# PC-only image metrics and orchestration tests (mock renderer, no GPU).
+.PHONY: object-quality-matrix-test
+object-quality-matrix-test:
+	python3 tools/check-object-quality-matrix.py
