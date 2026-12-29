@@ -23,6 +23,8 @@ for y,x,kind in [(26,26,'center'),(8,8,'edge')]:
     assert a['interior_gap_pixels']==64 and sum(z['gap_pixels'] for z in t)==64
     assert len(t)==64 and np.all(overlay[y,x]==([255,180,0] if kind=='center' else [255,45,35]))
 a,_,_=m.metrics(rb,rw,rb,rw);assert a['all_gap_fraction']==0 and a['psnr_white_db']=='inf' and a['silhouette_proxy_iou']==1
+expanded=rw.copy();expanded[:4]=0
+a,_,_=m.metrics(rb,rw,rb,expanded);assert a['false_coverage_fraction']>0 and a['all_gap_fraction']==0
 blank=np.ones_like(rb);a,_,_=m.metrics(rb,blank,rb,blank);assert a['all_gap_fraction'] is None
 
 with tempfile.TemporaryDirectory() as td:
@@ -62,6 +64,12 @@ print(f'Reference view: {w}x{h} N={n} submitted={n} cull=0.00 ms sort=6.00 ms up
     assert m.main()==0
     summary=json.loads((dev2/'summary.json').read_text());assert summary['completed']==4 and not summary['errors']
     assert {g['mode'] for g in summary['groups']}=={'SurfaceArea','SpatialSurfaceArea','LocalCoverage','LocalCoverageFine'}
+    # dev3 names travel through the same capture and metrics pipeline.
+    dev3=root/'dev3'; modes=m.MODES[-6:]
+    sys.argv=[str(path),str(model),'--out',str(dev3),'--no-build','--views','0,0,1','--counts','50','--modes',*modes,'--width','320','--height','240']
+    assert m.main()==0
+    summary=json.loads((dev3/'summary.json').read_text());assert summary['completed']==6 and not summary['errors']
+    assert {g['mode'] for g in summary['groups']}==set(modes)
     # Refuse resume if source content changes.
     sys.argv=args+['--resume']
     model.write_bytes(b'1'*3200)

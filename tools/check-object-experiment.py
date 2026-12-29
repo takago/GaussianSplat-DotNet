@@ -15,7 +15,7 @@ with tempfile.TemporaryDirectory() as tmp:
     env=dict(os.environ, ADB=str(stub))
     def run(*args):
         return subprocess.run(['bash',str(root/'tools/quest.sh'),*args],env=env,capture_output=True,text=True,timeout=5)
-    for mode in ('Uniform','Importance','ImportanceArea','SurfaceArea','FixedScreenArea','Dynamic','Full','SpatialSurfaceArea','LocalCoverage','LocalCoverageFine'):
+    for mode in ('Uniform','Importance','ImportanceArea','SurfaceArea','FixedScreenArea','Dynamic','Full','SpatialSurfaceArea','LocalCoverage','LocalCoverageFine','LocalCoverageUltraFine','LocalCoverageFineScale125','LocalCoverageFineScale150','LocalCoverageFineScale200','LocalCoverageFineAdaptive','LocalCoverageFineTangential'):
         for guard in ('true','false'):
             p=run('object-experiment',mode,guard)
             assert p.returncode==0,p.stderr
@@ -25,4 +25,4 @@ with tempfile.TemporaryDirectory() as tmp:
     for args in [('bogus',),('Uniform','bogus'),('Uniform','false','extra')]:
         p=run('object-experiment',*args);assert p.returncode!=0 and not p.stdout
     p=run('object-experiment-clear');assert p.returncode==0 and p.stdout.splitlines()[0]==f'shell rm -f {remote}/object-experiment.json'
-print('PASS: 20 object experiment settings, invalid arguments, clear (mock adb only)')
+print('PASS: 32 object experiment settings, invalid arguments, clear (mock adb only)')

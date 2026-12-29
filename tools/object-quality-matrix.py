@@ -22,7 +22,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 LIMIT = 2_097_152
 BASELINE_MODES = ['Uniform', 'Importance', 'ImportanceArea', 'SurfaceArea', 'FixedScreenArea', 'Dynamic']
-MODES = BASELINE_MODES + ['SpatialSurfaceArea', 'LocalCoverage', 'LocalCoverageFine']
+MODES = BASELINE_MODES + ['SpatialSurfaceArea', 'LocalCoverage', 'LocalCoverageFine', 'LocalCoverageUltraFine', 'LocalCoverageFineScale125', 'LocalCoverageFineScale150', 'LocalCoverageFineScale200', 'LocalCoverageFineAdaptive', 'LocalCoverageFineTangential']
 read_ppm = runpy.run_path(str(ROOT/'tools/reference-matrix.py'))['read_ppm']
 sha256 = runpy.run_path(str(ROOT/'tools/reference-matrix.py'))['sha256']
 
@@ -88,6 +88,7 @@ def metrics(rb,rw,cb,cw):
         tile_gap_gt_20_fraction=frac(sum(x>.20 for x in ratios),len(ratios)),
         tile_gap_p95=float(np.percentile(ratios,95)) if ratios else None,
         silhouette_proxy_iou=frac(int((rs&cs).sum()),int((rs|cs).sum())),
+        false_coverage_fraction=frac(int(((r>=.9)&(c<.5)).sum()),int((r>=.9).sum())),
         sensitivity_mae=float(np.mean(abs(r-c))),psnr_black_db=psnr(rb,cb),psnr_white_db=psnr(rw,cw),
         ref_background_signal_pixels=int((r>.75).sum()),candidate_background_signal_pixels=int((c>.75).sum()),
         ref_negative_fraction=float((dr<-.05).mean()),candidate_negative_fraction=float((dc<-.05).mean()))
@@ -197,10 +198,14 @@ def aggregate(rows):
     result=[]
     for key,rs in groups.items():
         o=dict(zip(('model','mode','budget','radius','guard'),key));o['views']=len(rs);o['metric_valid_views']=sum(all(r[k] is not None for k in ('center_gap_fraction','tile_gap_gt_05_fraction','all_gap_fraction')) for r in rs);o['background_unverified_views']=sum(r['ref_background_signal_pixels']==0 or r['candidate_background_signal_pixels']==0 for r in rs)
-        for k in ('all_gap_fraction','center_gap_fraction','interior_gap_fraction','tile_gap_gt_05_fraction','silhouette_proxy_iou','select_ms','peak_rss_kib'):
+        for k in ('all_gap_fraction','center_gap_fraction','interior_gap_fraction','tile_gap_gt_05_fraction','silhouette_proxy_iou','false_coverage_fraction','sensitivity_mae','select_ms','model_ms','peak_rss_kib'):
             values=[r[k] for r in rs if r.get(k) is not None]
             o[k+'_mean']=float(np.mean(values)) if values else None
             o[k+'_worst']=(min(values) if k=='silhouette_proxy_iou' else max(values)) if values else None
+        for k in ('psnr_black_db','psnr_white_db'):
+            values=[float(r[k]) for r in rs if r.get(k) not in (None,'inf')]
+            o[k+'_finite_mean']=float(np.mean(values)) if values else None
+            o[k+'_perfect_views']=sum(r.get(k)=='inf' for r in rs)
         o['count_shortfall_views']=sum(r['N']<min(r['budget'],r['valid']) for r in rs)
         result.append(o)
     return result
@@ -226,9 +231,9 @@ def report(dest,rows,errors,expected):
             for rank,r in enumerate(sorted(group,key=lambda r:(r['center_gap_fraction_mean'],r['tile_gap_gt_05_fraction_mean'],r['all_gap_fraction_mean'],r['mode'])),1):r['quality_rank']=rank
     write_csv(dest/'summary.csv',summary);write_csv(dest/'comparison.csv',rows)
     dump(dest/'summary.json',dict(expected=expected,completed=len(rows),errors=errors,groups=summary))
-    parts=['<!doctype html><meta charset="utf-8"><title>Object quality matrix</title><style>body{font:15px system-ui;margin:24px;color:#222;background:#fafafa}table{border-collapse:collapse}td,th{padding:7px;border:1px solid #ddd;text-align:right}th:first-child,td:first-child{text-align:left}.images{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.images img{width:100%;height:auto;background:#ddd}figure{margin:0}section{border-top:1px solid #ccc;padding:12px 0}small{color:#555}</style><h1>Object quality matrix</h1>',f'<p>Completed {len(rows)}/{expected}; errors {len(errors)}. Rank: central hole rate, then tile spread, then total hole rate; equal-count complete groups only. A missing rank can indicate unverified background signal or insufficient opaque reference. Proxy holes: red peripheral, orange central. Static captures, not FPS.</p>', '<p><a href="comparison.csv">Per-view CSV</a> · <a href="summary.csv">Summary CSV</a> · <a href="manifest.json">Manifest</a> · <a href="summary.json">JSON</a></p>','<table><tr><th>Model</th><th>Mode</th><th>Budget</th><th>Radius</th><th>Guard</th><th>Views</th><th>Rank</th><th>Background unverified</th><th>Count shortfall</th><th>All holes mean</th><th>Center holes mean</th><th>Interior holes mean</th><th>Worst center</th><th>Spread mean</th><th>IoU mean</th></tr>']
+    parts=['<!doctype html><meta charset="utf-8"><title>Object quality matrix</title><style>body{font:15px system-ui;margin:24px;color:#222;background:#fafafa}table{border-collapse:collapse}td,th{padding:7px;border:1px solid #ddd;text-align:right}th:first-child,td:first-child{text-align:left}.images{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.images img{width:100%;height:auto;background:#ddd}figure{margin:0}section{border-top:1px solid #ccc;padding:12px 0}small{color:#555}</style><h1>Object quality matrix</h1>',f'<p>Completed {len(rows)}/{expected}; errors {len(errors)}. Rank: central hole rate, then tile spread, then total hole rate; equal-count complete groups only. A missing rank can indicate unverified background signal or insufficient opaque reference. Proxy holes: red peripheral, orange central. Static captures, not FPS. False coverage: reference background sensitivity ≥ .90, candidate &lt; .50; monitor over-expansion separately from hole rank.</p>', '<p><a href="comparison.csv">Per-view CSV</a> · <a href="summary.csv">Summary CSV</a> · <a href="manifest.json">Manifest</a> · <a href="summary.json">JSON</a></p>','<table><tr><th>Model</th><th>Mode</th><th>Budget</th><th>Radius</th><th>Guard</th><th>Views</th><th>Rank</th><th>Background unverified</th><th>Count shortfall</th><th>All holes mean</th><th>Center holes mean</th><th>Interior holes mean</th><th>Worst center</th><th>Spread mean</th><th>IoU mean</th><th>False coverage mean</th></tr>']
     for r in summary:
-        vals=[esc(r[k]) for k in ('model','mode','budget','radius','guard','views','quality_rank','background_unverified_views','count_shortfall_views')]+[fmt(r[k]) for k in ('all_gap_fraction_mean','center_gap_fraction_mean','interior_gap_fraction_mean','center_gap_fraction_worst','tile_gap_gt_05_fraction_mean','silhouette_proxy_iou_mean')]
+        vals=[esc(r[k]) for k in ('model','mode','budget','radius','guard','views','quality_rank','background_unverified_views','count_shortfall_views')]+[fmt(r[k]) for k in ('all_gap_fraction_mean','center_gap_fraction_mean','interior_gap_fraction_mean','center_gap_fraction_worst','tile_gap_gt_05_fraction_mean','silhouette_proxy_iou_mean','false_coverage_fraction_mean')]
         parts.append('<tr>'+''.join('<td>'+v+'</td>' for v in vals)+'</tr>')
     parts.append('</table>')
     if errors: parts.append('<h2>Failures</h2><pre>'+esc('\n'.join(errors))+'</pre>')
@@ -243,7 +248,7 @@ def report(dest,rows,errors,expected):
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('models',nargs='+');p.add_argument('--out',type=Path,required=True);p.add_argument('--resume',action='store_true');p.add_argument('--no-build',action='store_true');p.add_argument('--plan',action='store_true')
-    p.add_argument('--profile',choices=['quick','standard','extended'],default='standard');p.add_argument('--views',nargs='+',help='override with yaw,pitch,distance-factor triples')
+    p.add_argument('--performance',action='store_true',help='after complete quality matrix, run fixed-mode desktop sweeps');p.add_argument('--profile',choices=['quick','standard','extended'],default='standard');p.add_argument('--views',nargs='+',help='override with yaw,pitch,distance-factor triples')
     p.add_argument('--counts',nargs='+',type=int,default=[50000]);p.add_argument('--modes',nargs='+',choices=MODES,default=BASELINE_MODES)
     p.add_argument('--radii',nargs='+',type=float,default=[2.0]);p.add_argument('--guards',nargs='+',choices=['none','reject20'],default=['none'])
     p.add_argument('--width',type=int,default=1280);p.add_argument('--height',type=int,default=800);p.add_argument('--timeout',type=int,default=240)
@@ -307,7 +312,10 @@ def main():
                             except (OSError,ValueError,RuntimeError,subprocess.TimeoutExpired) as e:errors.append(f'{label} {n} {mode}: {e}')
                             report(dest,rows,errors,expected)
     print(f'Completed {len(rows)}/{expected}; errors={len(errors)}; {dest/"index.html"}',flush=True)
-    return 0 if len(rows)==expected and not errors else 1
+    if len(rows)!=expected or errors: return 1
+    if a.performance:
+        return subprocess.call([sys.executable,str(ROOT/'tools/object-performance-matrix.py'),str(dest)],cwd=ROOT)
+    return 0
 
 
 if __name__=='__main__':

@@ -488,7 +488,7 @@ JacobianSmoke.Run();
 
 // v0.2.3-dev2: coverage experiments are fixed selections, not production defaults.
 {
-    var modes=new[]{ObjectSelectionMode.SpatialSurfaceArea,ObjectSelectionMode.LocalCoverage,ObjectSelectionMode.LocalCoverageFine};
+    var modes=new[]{ObjectSelectionMode.SpatialSurfaceArea,ObjectSelectionMode.LocalCoverage,ObjectSelectionMode.LocalCoverageFine,ObjectSelectionMode.LocalCoverageUltraFine};
     var q=DynamicQuality.ViewerDefaults(4);
     Gaussian Make(float x,float size,float alpha=1)=>Gaussian.Create(new(x,0,0),new(size),Quaternion.Identity,new(1,1,1,alpha));
     // Many identical large Gaussians at one position; smaller Gaussians elsewhere.
@@ -506,7 +506,7 @@ JacobianSmoke.Run();
     var randomSource=DynamicGaussianSource.FromModel(new GaussianModel(spatialRandom));
     // Independent LINQ full-sort oracle (not the bounded heap or compact sorted array).
     int[] Oracle(ObjectSelectionMode mode,int budget) {
-        int grid=mode==ObjectSelectionMode.LocalCoverageFine?128:64;
+        int grid=mode==ObjectSelectionMode.LocalCoverageUltraFine?256:mode==ObjectSelectionMode.LocalCoverageFine?128:64;
         var lo=spatialRandom.Select(g=>g.Center).Aggregate(Vector3.Min);var hi=spatialRandom.Select(g=>g.Center).Aggregate(Vector3.Max);
         double span=Math.Max((double)hi.X-lo.X,Math.Max((double)hi.Y-lo.Y,(double)hi.Z-lo.Z));
         int Axis(float x,float min)=>Math.Clamp((int)(((double)x-min)*(grid/span)),0,grid-1);
@@ -548,4 +548,37 @@ JacobianSmoke.Run();
         Check(ViewerModelData.LoadObject(path,q with {Budget=1}).ObjectSelection==ObjectSelectionMode.SurfaceArea,"v023 default Object unchanged");
         Check(ViewerModelData.Load(path,ViewerRenderMode.Dynamic,1).Mode==ViewerRenderMode.Dynamic,"v023 Scene unchanged");
     } finally {Directory.Delete(spatialDir,true);}
+}
+
+// v0.2.3-dev3: identical selected IDs, scale attributes only, no correction at Full.
+{
+    var q=DynamicQuality.ViewerDefaults(2);
+    var g=Gaussian.Create(Vector3.Zero,new(.1f,.2f,.01f),Quaternion.Identity,new(.2f,.5f,.7f,.8f));
+    var splats=Enumerable.Repeat(g,8).ToArray();
+    var src=DynamicGaussianSource.FromModel(new GaussianModel(splats));
+    var ids=ObjectExperiment.Select(src,ObjectSelectionMode.LocalCoverageFine,q).Ids;
+    var baseline=src.CreateModel(ids);
+    var cases=new[]{(ObjectSelectionMode.LocalCoverageFineScale125,1.25f,false),
+        (ObjectSelectionMode.LocalCoverageFineScale150,1.5f,false),
+        (ObjectSelectionMode.LocalCoverageFineScale200,2f,false),
+        (ObjectSelectionMode.LocalCoverageFineAdaptive,2f,false),
+        (ObjectSelectionMode.LocalCoverageFineTangential,2f,true)};
+    foreach(var (mode,factor,tangent) in cases) {
+        var actual=ObjectExperiment.Select(src,mode,q).Ids;
+        Check(actual.SequenceEqual(ids),$"dev3 {mode} uses identical Fine IDs");
+        var corrected=src.CreateObjectModel(actual,mode);
+        for(int i=0;i<corrected.Splats.Length;i++) {
+            var a=baseline.Splats[i];var b=corrected.Splats[i];
+            Check(a.Center==b.Center&&a.Rgba==b.Rgba&&b.AxisX==a.AxisX*factor&&b.AxisY==a.AxisY*factor&&b.AxisZ==a.AxisZ*(tangent?1:factor),$"dev3 {mode} only scales intended axes");
+        }
+        var all=ViewerRenderPolicy.FixedIds(src.Count,src.Count);
+        Check(src.CreateObjectModel(all,mode).Splats.SequenceEqual(src.CreateModel(all).Splats),$"dev3 {mode} Full untouched");
+        Check(src.CreateModel(ids).Splats.SequenceEqual(baseline.Splats),$"dev3 {mode} source untouched");
+        bool cancelled=false;try{src.CreateObjectModel(ids,mode,new CancellationToken(true));}catch(OperationCanceledException){cancelled=true;}
+        Check(cancelled,$"dev3 {mode} cancellation");
+    }
+    // No global scale or guard changes; equal local mass in an isolated cell means factor 1.
+    var sparse=DynamicGaussianSource.FromModel(new GaussianModel(new[]{g,g with {Center=new Vector3(10,0,0)}}));
+    var single=new[]{0};
+    Check(sparse.CreateObjectModel(single,ObjectSelectionMode.LocalCoverageFineAdaptive).Splats.SequenceEqual(sparse.CreateModel(single).Splats),"dev3 isolated retained region remains unchanged");
 }

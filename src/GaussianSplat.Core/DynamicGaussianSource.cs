@@ -107,6 +107,13 @@ public sealed class DynamicGaussianSource
     }
     internal int[] SpatialFixedIds(int budget,ObjectSelectionMode mode,bool dedicated,CancellationToken token)
         => SpatialObjectSelector.Select(model.Splats,budget,mode,dedicated,token);
+    public GaussianModel CreateObjectModel(int[] ids,ObjectSelectionMode mode,CancellationToken token=default) {
+        token.ThrowIfCancellationRequested();
+        var result=CreateModel(ids);
+        if(ids.Length<Count&&ObjectSizeCorrection.Enabled(mode))
+            ObjectSizeCorrection.Apply(model.Splats,ids,result.Splats,mode,token);
+        return result;
+    }
     public GaussianModel CreateModel(int[] ids) {
         var selected=new Gaussian[ids.Length];int last=-1;
         for(int i=0;i<ids.Length;i++) { int id=ids[i];if(id<=last||id>=Count)throw new ArgumentException("Invalid source IDs");var g=model.Splats[id];selected[i]=new(Normalization.Point(g.Center),Normalization.Axis(g.AxisX),Normalization.Axis(g.AxisY),Normalization.Axis(g.AxisZ),g.Rgba);last=id; }

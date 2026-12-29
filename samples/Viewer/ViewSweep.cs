@@ -12,7 +12,7 @@ internal sealed class ViewSweep : IDisposable
     private readonly View[] views;
     private readonly double warmup,measure;
     private readonly float radius,alphaCutoff;
-    private readonly bool tightBounds,noDraw;
+    private readonly bool tightBounds,noDraw,objectYawOrbit;
     private readonly StreamWriter summary,frames;
     private readonly List<Sample> samples=new();
     private readonly string path;
@@ -25,9 +25,9 @@ internal sealed class ViewSweep : IDisposable
     private long lastSorts,lastUploads;
     public bool Completed { get; private set; }
 
-    public ViewSweep(GaussianRenderer renderer,float size,double warmup,double measure,string path,int width,int height,float radius,float alphaCutoff,bool tightBounds,bool noDraw)
+    public ViewSweep(GaussianRenderer renderer,float size,double warmup,double measure,string path,int width,int height,float radius,float alphaCutoff,bool tightBounds,bool noDraw,bool objectYawOrbit=false)
     {
-        this.radius=radius;this.alphaCutoff=alphaCutoff;this.tightBounds=tightBounds;this.noDraw=noDraw;
+        this.objectYawOrbit=objectYawOrbit;this.radius=radius;this.alphaCutoff=alphaCutoff;this.tightBounds=tightBounds;this.noDraw=noDraw;
         this.renderer=renderer;this.warmup=warmup;this.measure=measure;this.path=Path.GetFullPath(path);
         float d=Math.Max(1.4f,size*1.8f),near=size*.8f,far=d*1.8f;
         views=new[]{new View("side",d,0,0),new View("oblique",d,45,0),new View("face",d,90,0),new View("side_yaw90",d,0,90),
@@ -39,7 +39,7 @@ internal sealed class ViewSweep : IDisposable
         frames.WriteLine("view,frame,frame_ms,submit_cpu_ms,sort_events,sort_ms,upload_events,upload_ms");summary.Flush();frames.Flush();
         Width=width;Height=height;
         Console.WriteLine($"Sweep: {views.Length} views, warmup {warmup}s + measurement {measure}s each, requested resolution {width}x{height}; keep window focused, do not move simulator camera.");
-        Console.WriteLine("Relative view is changed by transforming model, not physical head/camera. Orbit makes a full pitch revolution during measurement.");
+        Console.WriteLine("Relative view is changed by transforming model, not physical head/camera. Orbit makes a full "+(objectYawOrbit?"yaw":"pitch")+" revolution during measurement.");
     }
     private int Width {get;} private int Height {get;}
     private static string F(double v)=>v.ToString("F4",CultureInfo.InvariantCulture);
@@ -60,11 +60,13 @@ internal sealed class ViewSweep : IDisposable
             now=Stopwatch.GetTimestamp();Begin(now);elapsed=0;
         }
         var view=views[index];
-        float pitch=view.Orbit?(float)(360*(elapsed-warmup)/measure):view.Pitch;
+        float phase=(float)(360*(elapsed-warmup)/measure);
+        float pitch=view.Orbit&&!objectYawOrbit?phase:view.Pitch;
+        float yaw=view.Orbit&&objectYawOrbit?phase:view.Yaw;
         var center=anchor.position+anchor.Forward*view.Distance;
         long sortBefore=renderer.CompletedSorts,uploadBefore=renderer.IndexUploads;
         long drawStart=Stopwatch.GetTimestamp();
-        if(!noDraw)renderer.Draw(Matrix.TRS(center,anchor.orientation*Quat.FromAngles(pitch,view.Yaw,0),1));
+        if(!noDraw)renderer.Draw(Matrix.TRS(center,anchor.orientation*Quat.FromAngles(pitch,yaw,0),1));
         lastSubmit=Stopwatch.GetElapsedTime(drawStart).TotalMilliseconds;
         lastSorts=renderer.CompletedSorts-sortBefore;lastUploads=renderer.IndexUploads-uploadBefore;
         lastSort=lastSorts>0?renderer.LastSortMilliseconds:null;lastUpload=lastUploads>0?renderer.LastUploadMilliseconds:null;

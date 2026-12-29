@@ -31,8 +31,8 @@ internal static class ObjectSelectionPolicy
         if((source.Count<=quality.Budget&&mode!=ObjectSelectionMode.Dynamic)||mode==ObjectSelectionMode.Uniform)ids=ViewerRenderPolicy.FixedIds(source.Count,quality.Budget);
         else if(mode is ObjectSelectionMode.Importance or ObjectSelectionMode.ImportanceArea or ObjectSelectionMode.SurfaceArea)
             ids=source.RankedFixedIds(quality.Budget,mode,quality.DedicatedSelectionHeap,token);
-        else if(mode is ObjectSelectionMode.SpatialSurfaceArea or ObjectSelectionMode.LocalCoverage or ObjectSelectionMode.LocalCoverageFine)
-            ids=source.SpatialFixedIds(quality.Budget,mode,quality.DedicatedSelectionHeap,token);
+        else if((mode is ObjectSelectionMode.SpatialSurfaceArea or ObjectSelectionMode.LocalCoverage or ObjectSelectionMode.LocalCoverageFine or ObjectSelectionMode.LocalCoverageUltraFine) || ObjectSizeCorrection.Enabled(mode))
+            ids=source.SpatialFixedIds(quality.Budget,ObjectSizeCorrection.Enabled(mode)?ObjectSelectionMode.LocalCoverageFine:mode,quality.DedicatedSelectionHeap,token);
         else {
             var result=source.Select(SelectionViewFor(source,Camera(source,mode==ObjectSelectionMode.FixedScreenArea?0:yaw)),quality,token:token);
             ids=result.SourceIds;eligible=result.EligibleCount;

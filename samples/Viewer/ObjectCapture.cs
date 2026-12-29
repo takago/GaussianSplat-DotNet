@@ -8,7 +8,7 @@ using StereoKit;
 // One capture per process to bound GPU resource lifetime (including full reference meshes).
 internal static class ObjectCapture
 {
-    public static int Run(string[] args) {
+    public static int Run(string[] args,bool sweep=false) {
         if(args.Length is <6 or >12)throw new ArgumentException("--object-capture MODEL MODE BUDGET RADIUS YAW OUTPUT.ppm [black|white] [none|reject20] [pitch] [distance-factor] [width] [height]");
         var path=args[0];
         if(!Enum.TryParse<ObjectSelectionMode>(args[1],true,out var mode)||!Enum.IsDefined(mode)||char.IsDigit(args[1][0]))throw new ArgumentException("Invalid selection mode.");
@@ -19,12 +19,14 @@ internal static class ObjectCapture
         bool guard=args.Length<8||args[7]=="reject20";
         if(args.Length>7&&args[7] is not ("none" or "reject20"))throw new ArgumentException("Expected none or reject20.");
         if(budget<1||budget>DynamicGaussianSource.MaxRecords||mode!=ObjectSelectionMode.Full&&budget>DynamicQuality.MaxBudget||!float.IsFinite(radius)||radius<1||radius>3||!float.IsFinite(yaw))throw new ArgumentException("Invalid capture settings.");
-        if(!Path.GetExtension(output).Equals(".ppm",StringComparison.OrdinalIgnoreCase)||File.Exists(output))throw new ArgumentException("Expected new .ppm output.");
+        if(!Path.GetExtension(output).Equals(sweep?".csv":".ppm",StringComparison.OrdinalIgnoreCase)||File.Exists(output)||sweep&&File.Exists(output+".frames.csv"))throw new ArgumentException("Expected new .ppm or sweep .csv output.");
+        if(sweep&&(mode is ObjectSelectionMode.Dynamic or ObjectSelectionMode.FixedScreenArea or ObjectSelectionMode.Full))throw new ArgumentException("Object sweep supports fixed bounded modes only.");
         float pitch=args.Length>8?float.Parse(args[8],CultureInfo.InvariantCulture):0;
         float distanceFactor=args.Length>9?float.Parse(args[9],CultureInfo.InvariantCulture):1;
         int width=args.Length>10?int.Parse(args[10],CultureInfo.InvariantCulture):1280;
         int height=args.Length>11?int.Parse(args[11],CultureInfo.InvariantCulture):800;
         if(!float.IsFinite(pitch)||MathF.Abs(pitch)>80||!float.IsFinite(distanceFactor)||distanceFactor<.25f||distanceFactor>4||width<320||width>3840||height<240||height>2160)throw new ArgumentException("Invalid diagnostic view.");
+        if(sweep&&(yaw!=0||pitch!=0||distanceFactor!=1||white))throw new ArgumentException("Sweep uses its own fixed relative views; require yaw/pitch 0, distance 1, black.");
         var load=Stopwatch.StartNew();var source=DynamicGaussianSource.Load(path);double loadMs=load.Elapsed.TotalMilliseconds;
         var camera=ObjectExperiment.Camera(source,yaw,width,height);
         if(pitch!=0||distanceFactor!=1){
@@ -42,17 +44,22 @@ internal static class ObjectCapture
             if(result.SourceIds.Length==0)throw new InvalidOperationException("No eligible Gaussian in diagnostic view.");
             selection=new(result.SourceIds,result.EligibleCount,watch.Elapsed.TotalMilliseconds);
         } else selection=ObjectExperiment.Select(source,mode,DynamicQuality.ViewerDefaults(budget) with {Radius=radius},yaw);
-        watch.Restart();var model=source.CreateModel(selection.Ids);
+        watch.Restart();var model=source.CreateObjectModel(selection.Ids,mode);
         Console.WriteLine(FormattableString.Invariant($"ObjectCapture mode={mode} yaw={yaw} source={source.SourceCount} valid={source.Count} N={model.Splats.Length} eligible={selection.Eligible} select_ms={selection.Milliseconds:F2} model_ms={watch.Elapsed.TotalMilliseconds:F2} radius={radius} guard={guard} background={(white?"white":"black")} norm_center={source.Normalization.Center} norm_scale={source.Normalization.Scale:G9} load_ms={loadMs:F2} pitch={pitch:G} distance_factor={distanceFactor:G}"));
         if(!SK.Initialize(new SKSettings{appName="Gaussian Object Capture",assetsFolder=Path.Combine(AppContext.BaseDirectory,"Assets"),mode=AppMode.Simulator,flatscreenWidth=camera.Width,flatscreenHeight=camera.Height}))return 2;
         GaussianRenderer? render=null;
         try {
             Renderer.EnableSky=false;Renderer.ClearColor=white?new Color(1,1,1,1):new Color(0,0,0,1);
             var shader=Shader.FromFile("gaussian.hlsl.sks")??Shader.FromFile("gaussian.sks")??throw new InvalidOperationException("Gaussian shader missing");
-            watch.Restart();render=new GaussianRenderer(model,shader){AsyncSort=false};
+            watch.Restart();render=new GaussianRenderer(model,shader){AsyncSort=sweep};
             Console.WriteLine(FormattableString.Invariant($"ObjectCaptureSetup renderer_ms={watch.Elapsed.TotalMilliseconds:F2} data_upload_ms={render.LastFrameUploadMilliseconds:F2} managed_bytes={GC.GetTotalMemory(false)}"));
             var quality=new RenderQuality(radius,1f/255f,true,0,0,0,1,guard?new ProjectionGuard(OversizeMode.Reject,.2f):default);
             render.ApplyQuality(quality,camera.Width,camera.Height);
+            if(sweep) {
+                using var bench=new ViewSweep(render,.8f,2,4,output,width,height,radius,1f/255f,true,false,objectYawOrbit:true);
+                while(!bench.Completed&&SK.Step(bench.Step)) { }
+                return bench.Completed?0:3;
+            }
             ReferenceCapture.Run(render,camera,output,quality,false);return 0;
         } finally {try{render?.CompleteSort();}finally{SK.Shutdown();}}
     }

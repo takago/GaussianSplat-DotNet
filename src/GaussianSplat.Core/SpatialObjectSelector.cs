@@ -13,6 +13,7 @@ internal static class SpatialObjectSelector
         int grid=mode switch {
             ObjectSelectionMode.SpatialSurfaceArea or ObjectSelectionMode.LocalCoverage=>64,
             ObjectSelectionMode.LocalCoverageFine=>128,
+            ObjectSelectionMode.LocalCoverageUltraFine=>256,
             _=>throw new ArgumentOutOfRangeException(nameof(mode))
         };
         if(budget<1||splats.Length==0)throw new ArgumentOutOfRangeException(nameof(budget));

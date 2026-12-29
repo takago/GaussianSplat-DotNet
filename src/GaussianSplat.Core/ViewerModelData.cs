@@ -100,7 +100,7 @@ public sealed class ViewerModelData
         var selection=selectionMode is {} modeToSelect?ObjectSelectionPolicy.Select(source,modeToSelect,quality!,token:token):null;
         var ids=selection?.Ids??ViewerRenderPolicy.FixedIds(source.Count,budget);
         double selectionMs=watch.Elapsed.TotalMilliseconds;watch.Restart();
-        var fixedModel=source.CreateModel(ids);
+        var fixedModel=selectionMode is {} objectMode?source.CreateObjectModel(ids,objectMode,token):source.CreateModel(ids);
         token.ThrowIfCancellationRequested();
         return new(chosen,null,fixedModel,null,null,source.Normalization,source.Minimum,source.Maximum) {
             Experiment=experiment,ObjectSelection=selectionMode,ValidCount=source.Count,SelectionMilliseconds=selectionMs,ModelPrepareMilliseconds=watch.Elapsed.TotalMilliseconds,
