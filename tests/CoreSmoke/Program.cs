@@ -610,3 +610,21 @@ SceneScaleSmoke.Run();
     bool cancelled=false;try{SceneGaussianMerge.Reduce(input,3,out _,new CancellationToken(true));}catch(OperationCanceledException){cancelled=true;}
     Check(cancelled,"dev9 cancellation");
 }
+
+// dev10: projected opacity overlap, bounded diagnostics, and nonmutating repeatability.
+{
+    var a=Gaussian.Create(Vector3.Zero,new(.1f,.1f,.01f),Quaternion.Identity,new(.5f,.5f,.5f,.5f));
+    var input=new GaussianModel(new[]{a,a});
+    var old=SceneGaussianMerge.Reduce(input,1,out var legacy);
+    var overlap=SceneGaussianMerge.Reduce(input,1,SceneMergePolicy.Overlap,out var stats);
+    Check(old.Splats.Length==1&&Near(old.Splats[0].Rgba.W,1)&&overlap.Splats.Length==1&&Near(overlap.Splats[0].Rgba.W,.875f),"dev10 coincident planar pair integrated alpha");
+    Check(stats.Probes==1&&stats.Rejections!.Sum()==0&&stats.AlphaClamped==0&&stats.Policy==SceneMergePolicy.Overlap,"dev10 accepted probe accounting");
+    var mixed=new GaussianModel(new[]{a,a with {Rgba=new(1,0,0,.5f)}});
+    var unchanged=SceneGaussianMerge.Reduce(mixed,1,SceneMergePolicy.Wide,out var rejected);
+    Check(unchanged.Splats.SequenceEqual(mixed.Splats)&&rejected.EarlyStopped&&rejected.Passes==4&&rejected.Rejections![(int)SceneMergeRejection.Color]==4&&rejected.Probes==4,"dev10 early stop and rejection accounting");
+    var repeated=SceneGaussianMerge.Reduce(input,1,SceneMergePolicy.Overlap,out var again);
+    Check(repeated.Splats.SequenceEqual(overlap.Splats)&&again.Sha256==stats.Sha256&&input.Splats.All(g=>g==a),"dev10 deterministic and nonmutating overlap");
+    var many=new GaussianModel(Enumerable.Repeat(a,32).ToArray());
+    var compact=SceneGaussianMerge.Reduce(many,8,SceneMergePolicy.Wide,out var wide);
+    Check(compact.Splats.Length>=8&&wide.Probes==wide.Rejections!.Sum()+wide.Input-wide.Output&&compact.Splats.All(g=>g.Rgba.W>0&&g.Rgba.W<=1),"dev10 multipass compaction accounting");
+}

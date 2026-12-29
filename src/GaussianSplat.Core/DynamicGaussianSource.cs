@@ -30,9 +30,9 @@ public sealed class DynamicGaussianSource
     private DynamicGaussianSource(GaussianModel reduced,DynamicGaussianSource original) {
         model=reduced;Normalization=original.Normalization;Minimum=original.Minimum;Maximum=original.Maximum;
     }
-    public DynamicGaussianSource MergeSceneExperiment(int percent,out SceneMergeStats stats,CancellationToken token=default) {
+    public DynamicGaussianSource MergeSceneExperiment(int percent,out SceneMergeStats stats,CancellationToken token=default,SceneMergePolicy policy=SceneMergePolicy.Legacy) {
         if(percent is not (75 or 50 or 25))throw new ArgumentOutOfRangeException(nameof(percent));
-        var reduced=SceneGaussianMerge.Reduce(model,Math.Max(1,(int)Math.Ceiling(Count*percent/100.0)),out stats,token);
+        var reduced=SceneGaussianMerge.Reduce(model,Math.Max(1,(int)Math.Ceiling(Count*percent/100.0)),policy,out stats,token);
         return new(reduced,this);
     }
     public static DynamicGaussianSource Load(string path,float size=.8f,bool flip=false,float trim=0,CancellationToken token=default) {

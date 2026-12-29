@@ -25,6 +25,8 @@ BASELINE_MODES = ['Uniform', 'Importance', 'ImportanceArea', 'SurfaceArea', 'Fix
 MODES = BASELINE_MODES + ['SpatialSurfaceArea', 'LocalCoverage', 'LocalCoverageFine', 'LocalCoverageUltraFine', 'LocalCoverageFineScale125', 'LocalCoverageFineScale150', 'LocalCoverageFineScale200', 'LocalCoverageFineAdaptive', 'LocalCoverageFineTangential']
 SCENE_MODES = ['Dynamic', 'CostZero', 'CostHigh', 'CenterWeighted', 'TileCoverage', 'CenterTileCoverage', 'CenterTileCoverageFine', 'CenterWeighted2', 'CenterWeighted3', 'CenterTileCoverageFineFast', 'CenterTileCoverageFine25', 'CenterTileCoverageFine50', 'CenterTileCoverageFineWeight2', 'DynamicAdaptive', 'TileFineAdaptive', 'TileWeight2Adaptive', 'TileWeight2Tangential', 'TileWeight2Structure', 'TileWeight2Soft125', 'TileWeight2Soft150', 'TileWeight2Soft175', 'TileWeight2Relaxed150']
 MERGE_MODES = [f'Merge{p}{m}' for p in (75,50,25) for m in ('Full','Dynamic','Tile')]
+MERGE_MODES += [f'Merge{p}{policy}{m}' for p,policy in ((75,'Overlap'),(50,'Wide')) for m in ('Full','Dynamic','Tile')]
+MERGE_DIAGNOSTICS=('policy','probes','probe_limited','early_stopped',*('reject_'+k for k in ('used','color','alpha','shape','orientation','depth','distance','covariance','growth','invalid')))
 SCENE_MODES += MERGE_MODES
 read_ppm = runpy.run_path(str(ROOT/'tools/reference-matrix.py'))['read_ppm']
 sha256 = runpy.run_path(str(ROOT/'tools/reference-matrix.py'))['sha256']
@@ -198,7 +200,13 @@ def parse_log(log):
         for k in ('input','output','target','passes','alpha_clamped'):stats['merge_'+k]=int(values[k])
         stats['merge_ms']=float(values['merge_ms']);stats['merge_sha256']=values['sha256']
         if not re.fullmatch('[0-9a-f]{64}',stats['merge_sha256']):raise ValueError('Invalid reduced model hash')
-        if not (stats['merge_input']==stats['valid'] and 1<=stats['merge_target']<=stats['merge_output']<=stats['merge_input'] and 0<=stats['merge_passes']<=6 and 0<=stats['merge_alpha_clamped']<=stats['merge_input']-stats['merge_output'] and math.isfinite(stats['merge_ms']) and stats['merge_ms']>=0):raise ValueError('Invalid merge statistics')
+        if not (stats['merge_input']==stats['valid'] and 1<=stats['merge_target']<=stats['merge_output']<=stats['merge_input'] and 0<=stats['merge_passes']<=(8 if values.get('policy')=='Wide' else 6) and 0<=stats['merge_alpha_clamped']<=stats['merge_input']-stats['merge_output'] and math.isfinite(stats['merge_ms']) and stats['merge_ms']>=0):raise ValueError('Invalid merge statistics')
+        if 'policy' in values:
+            policy=values['policy'];stats['merge_policy']=policy
+            if policy not in ('Legacy','Overlap','Wide'):raise ValueError('Invalid merge policy')
+            for k in MERGE_DIAGNOSTICS[1:]:stats['merge_'+k]=int(values[k])
+            rejected=sum(stats['merge_'+k] for k in MERGE_DIAGNOSTICS if k.startswith('reject_'))
+            if (any(stats['merge_'+k]<0 for k in MERGE_DIAGNOSTICS[1:]) or stats['merge_probes']!=rejected+stats['merge_input']-stats['merge_output'] or stats['merge_probe_limited']>rejected or stats['merge_early_stopped'] not in (0,1) or (stats['merge_early_stopped'] and (policy!='Wide' or stats['merge_passes']<4 or stats['merge_passes']>=8 or stats['merge_output']<=stats['merge_target']))):raise ValueError('Invalid merge diagnostics')
     return stats
 
 
@@ -241,6 +249,8 @@ def capture(a, dest, model, mode, budget, radius, guard, view, bg):
     if mode=='Full' and stats['N']!=stats['valid']: raise ValueError('Full reference is not full')
     if mode not in ('Full','FixedScreenArea',*SCENE_MODES) and stats['N']!=min(budget,stats['valid']): raise ValueError('Incorrect fixed budget')
     if mode in MERGE_MODES:
+        policy='Overlap' if 'Overlap' in mode else 'Wide' if 'Wide' in mode else 'Legacy'
+        if stats.get('merge_policy','Legacy')!=policy:raise ValueError('Merge policy mismatch')
         if stats.get('merge_target')!=(stats['valid']*int(mode[5:7])+99)//100:raise ValueError('Merge target mismatch')
         if mode.endswith('Full'):
             if stats['N']!=stats['merge_output'] or stats['eligible']!=stats['merge_output']:raise ValueError('Reduced Full is not full')
@@ -255,7 +265,7 @@ def pair(a,dest,model,mode,budget,radius,guard,view):
     w=capture(a,dest,model,mode,budget,radius,guard,view,'white')
     for k in ('source','valid','N','eligible','norm_scale','yaw','pitch','distance_factor','radius')+ (('source_x','source_y','source_z','scene_size','near','far','inside_bounds') if a.kind=='scene' else ()):
         if b[k]!=w[k]: raise ValueError(f'Black/white mismatch: {k}')
-    for k in ('reference_camera_index','reference_fx','reference_fy','selection_sha256','scale_expanded','scale_guard_limited','scale_mean_scale','scale_max_scale','scale_area_ratio','scale_projected_area_ratio','scale_cache_hit','merge_input','merge_output','merge_target','merge_passes','merge_alpha_clamped','merge_sha256'):
+    for k in ('reference_camera_index','reference_fx','reference_fy','selection_sha256','scale_expanded','scale_guard_limited','scale_mean_scale','scale_max_scale','scale_area_ratio','scale_projected_area_ratio','scale_cache_hit','merge_input','merge_output','merge_target','merge_passes','merge_alpha_clamped','merge_sha256',*('merge_'+d for d in MERGE_DIAGNOSTICS)):
         if b.get(k)!=w.get(k):raise ValueError(f'Black/white mismatch: {k}')
     return b,w
 

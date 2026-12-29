@@ -12,10 +12,13 @@ internal static class ObjectCapture
         if(scene ? (args.Length is not (16 or 18)||sweep) : (args.Length is <6 or >12))throw new ArgumentException(scene?"--scene-capture MODEL MODE BUDGET RADIUS YAW OUTPUT.ppm BG GUARD PITCH 1 WIDTH HEIGHT SOURCE_X SOURCE_Y SOURCE_Z FIT_SIZE [CAMERAS_JSON INDEX]":"--object-capture MODEL MODE BUDGET RADIUS YAW OUTPUT.ppm [black|white] [none|reject20] [pitch] [distance-factor] [width] [height]");
         var path=args[0];
         if(string.IsNullOrEmpty(args[1])||char.IsDigit(args[1][0]))throw new ArgumentException("Invalid selection mode.");
-        string selectionName=args[1];int mergePercent=0;
+        string selectionName=args[1];int mergePercent=0;SceneMergePolicy mergePolicy=SceneMergePolicy.Legacy;
         if(scene&&selectionName.StartsWith("Merge",StringComparison.Ordinal)) {
             if(selectionName.Length<8||!int.TryParse(selectionName.AsSpan(5,2),out mergePercent)||mergePercent is not (75 or 50 or 25))throw new ArgumentException("Invalid merge mode.");
-            selectionName=selectionName[7..] switch {"Full"=>"Full","Dynamic"=>"Dynamic","Tile"=>"CenterTileCoverageFineWeight2",_=>throw new ArgumentException("Invalid merge selection.")};
+            string suffix=selectionName[7..];
+            if(suffix.StartsWith("Overlap",StringComparison.Ordinal)){mergePolicy=SceneMergePolicy.Overlap;suffix=suffix[7..];}
+            else if(suffix.StartsWith("Wide",StringComparison.Ordinal)){mergePolicy=SceneMergePolicy.Wide;suffix=suffix[4..];}
+            selectionName=suffix switch {"Full"=>"Full","Dynamic"=>"Dynamic","Tile"=>"CenterTileCoverageFineWeight2",_=>throw new ArgumentException("Invalid merge selection.")};
         }
         bool sceneExperiment=scene&&Enum.TryParse<SceneCoverageMode>(selectionName,false,out var parsedSceneMode)&&Enum.IsDefined(parsedSceneMode)&&selectionName==parsedSceneMode.ToString();
         // Separate enums: experimental Scene modes cannot be selected via Object settings.
@@ -45,8 +48,8 @@ internal static class ObjectCapture
         var load=Stopwatch.StartNew();var source=DynamicGaussianSource.Load(path,fitSize);double loadMs=load.Elapsed.TotalMilliseconds;
         int originalValid=source.Count;
         if(mergePercent!=0) {
-            source=source.MergeSceneExperiment(mergePercent,out var merge);
-            Console.WriteLine(FormattableString.Invariant($"SceneMerge input={merge.Input} output={merge.Output} target={merge.Target} passes={merge.Passes} alpha_clamped={merge.AlphaClamped} merge_ms={merge.Milliseconds:F2} sha256={merge.Sha256}"));
+            source=source.MergeSceneExperiment(mergePercent,out var merge,policy:mergePolicy);
+            Console.WriteLine(FormattableString.Invariant($"SceneMerge input={merge.Input} output={merge.Output} target={merge.Target} passes={merge.Passes} alpha_clamped={merge.AlphaClamped} merge_ms={merge.Milliseconds:F2} sha256={merge.Sha256} policy={merge.Policy} probes={merge.Probes} probe_limited={merge.ProbeLimited} early_stopped={(merge.EarlyStopped?1:0)}")+string.Concat(Enum.GetValues<SceneMergeRejection>().Select(r=>FormattableString.Invariant($" reject_{r.ToString().ToLowerInvariant()}={merge.Rejections![(int)r]}"))));
             if(mode==ObjectSelectionMode.Full)budget=source.Count;
         }
         var camera=ObjectExperiment.Camera(source,yaw,width,height);
