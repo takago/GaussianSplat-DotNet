@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Diagnostics;
 
 try {
+    if(args.Length>0&&args[0]=="--scene-capture")return ObjectCapture.Run(args[1..],scene:true);
     if(args.Length>0&&args[0]=="--object-capture")return ObjectCapture.Run(args[1..]);
     if(args.Length>0&&args[0]=="--object-sweep")return ObjectCapture.Run(args[1..],true);
     if(args.Contains("--dynamic")||args.Contains("--server-viewer"))return DynamicDesktop.Run(args);

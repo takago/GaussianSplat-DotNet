@@ -6,10 +6,11 @@ using System.Runtime.InteropServices;
 using System.Text;
 
 internal static class ReferenceCapture {
-    public static void Run(GaussianRenderer renderer,ReferenceCamera camera,string path,RenderQuality quality,bool cpuCull) {
+    public static void Run(GaussianRenderer renderer,ReferenceCamera camera,string path,RenderQuality quality,bool cpuCull,float near=.2f,float far=200f) {
+        if(cpuCull&&(near!=.2f||far!=200f))throw new ArgumentException("Custom clip range requires unculled capture.");
         var output=Path.GetFullPath(path);Directory.CreateDirectory(Path.GetDirectoryName(output)!);
         if(File.Exists(output))throw new IOException("Capture already exists: "+output);
-        var cam=camera.CameraToWorld;var proj=camera.Projection();
+        var cam=camera.CameraToWorld;var proj=camera.Projection(near,far);
         byte[]? pixels=null;int w=0,h=0;bool submitted=false;Exception? failure=null;
         var clock=Stopwatch.StartNew();
         while(pixels==null&&failure==null&&clock.Elapsed.TotalSeconds<15&&SK.Step(()=>{

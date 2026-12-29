@@ -36,7 +36,7 @@ with tempfile.TemporaryDirectory() as td:
     runner=root/'run.sh'
     runner.write_text('''#!/usr/bin/env python3
 import sys,pathlib
-_,model,mode,budget,radius,yaw,output,bg,guard,pitch,distance,w,h=sys.argv[1:]
+command,model,mode,budget,radius,yaw,output,bg,guard,pitch,distance,w,h,*extra=sys.argv[1:]
 w,h=int(w),int(h); n=100 if mode=='Full' else int(budget)
 img=bytearray([255 if bg=='white' else 0])*(w*h*3)
 for y in range(20,40):
@@ -44,6 +44,9 @@ for y in range(20,40):
   if mode=='Full' or x<30: img[(y*w+x)*3:(y*w+x)*3+3]=b'\\0\\0\\0'
 pathlib.Path(output).write_bytes(f'P6\\n{w} {h}\\n255\\n'.encode()+img)
 print(f'ObjectCapture mode={mode} yaw={yaw} source=100 valid=100 N={n} eligible=100 select_ms=1.00 model_ms=2.00 radius={radius} guard={guard=="reject20"} background={bg} norm_center=<0, 0, 0> norm_scale=1 load_ms=3.00 pitch={pitch} distance_factor={distance}')
+if command=='--scene-capture':
+ x,y,z,size=extra
+ print(f'SceneCapture source_x={x} source_y={y} source_z={z} scene_size={size} near=.05 far=200 inside_bounds=True')
 print('ObjectCaptureSetup renderer_ms=4.00 data_upload_ms=5.00 managed_bytes=1234')
 print(f'Reference view: {w}x{h} N={n} submitted={n} cull=0.00 ms sort=6.00 ms upload=7.00 ms; {output}')
 ''');runner.chmod(0o755)
@@ -70,6 +73,27 @@ print(f'Reference view: {w}x{h} N={n} submitted={n} cull=0.00 ms sort=6.00 ms up
     assert m.main()==0
     summary=json.loads((dev3/'summary.json').read_text());assert summary['completed']==6 and not summary['errors']
     assert {g['mode'] for g in summary['groups']}==set(modes)
+    # Scene captures must carry explicit source coordinates; no orbit or Object sweep.
+    scene=root/'scene';sys.argv=[str(path),str(model),'--kind','scene','--out',str(scene),'--no-build','--views','90,0,0.5,0,0','--counts','50','--modes','Dynamic','--width','320','--height','240']
+    assert m.main()==0
+    manifest=json.loads((scene/'manifest.json').read_text());assert manifest['settings']['kind']=='scene' and manifest['settings']['guards']==['reject20']
+    import csv
+    with (scene/'comparison.csv').open() as f:row=next(csv.DictReader(f))
+    assert float(row['source_x'])==.5 and row['inside_bounds']=='True' and row['distance_factor']==''
+    assert 'Scene interior quality matrix' in (scene/'index.html').read_text()
+    # Object rank must not favor center holes over whole-reference coverage.
+    rankdir=root/'rank';rankdir.mkdir()
+    m.dump(rankdir/'manifest.json',dict(settings=dict(kind='object',views=[[0,0,1]],modes=['SurfaceArea','LocalCoverageFine'])))
+    ref=dict(model='fixture',budget=50000,radius=2,guard='none',N=50000,valid=100000,ref_background_signal_pixels=100,candidate_background_signal_pixels=100,interior_gap_fraction=.1,tile_gap_gt_05_fraction=.2,silhouette_proxy_iou=.9,false_coverage_fraction=.01,sensitivity_mae=.1,select_ms=1,model_ms=1,peak_rss_kib=1,psnr_black_db=30,psnr_white_db=30,view='v',ref_png='',candidate_png='',white_png='',overlay_png='',tiles_png='')
+    rows=[dict(ref,mode='SurfaceArea',all_gap_fraction=.2,center_gap_fraction=.01),dict(ref,mode='LocalCoverageFine',all_gap_fraction=.1,center_gap_fraction=.3)]
+    m.report(rankdir,rows,[],2)
+    groups=json.loads((rankdir/'summary.json').read_text())['groups'];assert {g['mode']:g['quality_rank'] for g in groups}=={'SurfaceArea':2,'LocalCoverageFine':1}
+    # A lower-count mode can be compared against actual SurfaceArea 100k, with signed deltas.
+    crossdir=root/'cross';crossdir.mkdir();m.dump(crossdir/'manifest.json',dict(settings=dict(kind='object',views=[[0,0,1]],modes=['SurfaceArea','LocalCoverageFine'])))
+    m.report(crossdir,[dict(rows[0],budget=100000,N=100000),rows[1]],[],2)
+    with (crossdir/'budget-comparison.csv').open() as f:cross=list(csv.DictReader(f))
+    candidate=next(v for v in cross if v['mode']=='LocalCoverageFine')
+    assert int(candidate['reference_budget'])==100000 and abs(float(candidate['delta_vs_surface100k_all_gap_fraction_mean'])+.1)<1e-9
     # Refuse resume if source content changes.
     sys.argv=args+['--resume']
     model.write_bytes(b'1'*3200)

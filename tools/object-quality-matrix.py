@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Automated Linux Object quality captures; uses the production renderer, not a CPU rasterizer."""
+"""Automated Linux Object / Scene interior quality captures using the existing renderer."""
 import argparse
 import csv
 import hashlib
@@ -98,6 +98,15 @@ def metrics(rb,rw,cb,cw):
 
 
 def plan(a):
+    if a.kind=='scene':
+        # Positions are decoded source coordinates, not bounds-relative orbit views.
+        # Origin and a short horizontal offset are hypotheses, not recovered capture poses.
+        views=[(y,0,x,0,0) for x in (0,.5) for y in (0,90,180,270)]
+        if a.profile!='quick': views += [(y,p,0,0,0) for y in (0,90,180,270) for p in (-25,25)]
+        if a.profile=='extended': views += [(y,0,0,0,z) for z in (-.5,.5) for y in (0,90,180,270)]
+        if a.views: views=[tuple(map(float,s.split(','))) for s in a.views]
+        if any(len(v)!=5 or not all(math.isfinite(x) for x in v) or abs(v[1])>80 or any(abs(x)>1e7 for x in v[2:]) for v in views): raise ValueError('Expected scene view yaw,pitch,source-x,source-y,source-z')
+        return list(dict.fromkeys(views))
     views=[(y,0,1) for y in ([0,90,180,270] if a.profile=='quick' else range(0,360,45))]
     if a.profile!='quick': views += [(0,-30,1),(0,30,1),(0,0,.6),(90,0,.6)]
     if a.profile=='extended': views += [(180,-30,1),(180,30,1),(180,0,.6),(270,0,.6),(0,0,1.6),(180,0,1.6)]
@@ -158,14 +167,24 @@ def capture(a, dest, model, mode, budget, radius, guard, view, bg):
         if saved['image_sha256']==sha256(file) and saved['log_sha256']==sha256(log):
             read_ppm(file); return saved
     for p in (file,log,done,rss): p.unlink(missing_ok=True)
-    cmd=[str(ROOT/'run.sh'),'--object-capture',model['path'],mode,str(budget),str(radius),str(view[0]),str(file),bg,guard,str(view[1]),str(view[2]),str(a.width),str(a.height)]
+    scene=a.kind=='scene'
+    cmd=[str(ROOT/'run.sh'),'--scene-capture' if scene else '--object-capture',model['path'],mode,str(budget),str(radius),str(view[0]),str(file),bg,guard,str(view[1]),str(1 if scene else view[2]),str(a.width),str(a.height)]
+    if scene: cmd.extend([*(str(x) for x in view[2:]),str(a.scene_size)])
     if Path('/usr/bin/time').is_file(): cmd=['/usr/bin/time','-f','%M','-o',str(rss)]+cmd
     wall=run_process(cmd,log,a.timeout)
     stats=parse_log(log); w,h,_=read_ppm(file)
     if (w,h)!=(a.width,a.height): raise ValueError('Wrong capture dimensions')
     if stats['mode']!=mode or stats['guard']!=str(guard=='reject20') or stats['background']!=bg: raise ValueError('Unexpected capture configuration')
     if 'source_count' in model and stats['source']!=model['source_count']: raise ValueError('Unexpected source count')
-    if any(not math.isclose(stats[k],v,abs_tol=1e-5) for k,v in zip(('yaw','pitch','distance_factor','radius'),(*view,radius))): raise ValueError('Unexpected camera/radius')
+    if any(not math.isclose(stats[k],v,abs_tol=1e-5) for k,v in zip(('yaw','pitch','distance_factor','radius'),(view[0],view[1],1 if scene else view[2],radius))): raise ValueError('Unexpected camera/radius')
+    if scene:
+        lines=[line for line in log.read_text(errors='replace').splitlines() if line.startswith('SceneCapture ')]
+        if len(lines)!=1: raise ValueError('Missing scene camera statistics')
+        fields=dict(re.findall(r'(\w+)=([^\s]+)',lines[0]))
+        keys=('source_x','source_y','source_z','scene_size','near','far')
+        stats.update({k:float(fields[k]) for k in keys})
+        stats['inside_bounds']=fields['inside_bounds']=='True'
+        if not all(math.isclose(stats[k],v,rel_tol=1e-6,abs_tol=1e-6) for k,v in zip(keys,(*view[2:],a.scene_size,.05,200))): raise ValueError('Scene camera mismatch')
     if mode=='Full' and stats['N']!=stats['valid']: raise ValueError('Full reference is not full')
     if mode not in ('Full','Dynamic','FixedScreenArea') and stats['N']!=min(budget,stats['valid']): raise ValueError('Incorrect fixed budget')
     if not 0<stats['N']<=min(budget,stats['valid']): raise ValueError('Invalid selected count')
@@ -176,7 +195,7 @@ def capture(a, dest, model, mode, budget, radius, guard, view, bg):
 def pair(a,dest,model,mode,budget,radius,guard,view):
     b=capture(a,dest,model,mode,budget,radius,guard,view,'black')
     w=capture(a,dest,model,mode,budget,radius,guard,view,'white')
-    for k in ('source','valid','N','eligible','norm_scale','yaw','pitch','distance_factor','radius'):
+    for k in ('source','valid','N','eligible','norm_scale','yaw','pitch','distance_factor','radius')+ (('source_x','source_y','source_z','scene_size','near','far','inside_bounds') if a.kind=='scene' else ()):
         if b[k]!=w[k]: raise ValueError(f'Black/white mismatch: {k}')
     return b,w
 
@@ -216,26 +235,52 @@ def report(dest,rows,errors,expected):
     def fmt(v):return '—' if v is None else f'{v*100:.2f}%' if isinstance(v,(int,float)) else esc(v)
     summary=aggregate(rows)
     planned=json.loads((dest/'manifest.json').read_text())['settings']
+    scene=planned.get('kind','object')=='scene'
     for r in summary:
+        if not scene:
+            rs=[v for v in rows if all(v[k]==r[k] for k in ('model','mode','budget','radius','guard'))]
+            r['metric_valid_views']=sum(v['all_gap_fraction'] is not None and v['silhouette_proxy_iou'] is not None for v in rs)
         r['complete']=r['views']==len(planned['views'])
+        if scene:r['outside_bounds_views']=sum(not v['inside_bounds'] for v in rows if all(v[k]==r[k] for k in ('model','mode','budget','radius','guard')))
         r['quality_rank']=None
     for key in set((r['model'],r['budget'],r['radius'],r['guard']) for r in summary):
         group=[r for r in summary if tuple(r[k] for k in ('model','budget','radius','guard'))==key]
         base=next((r for r in group if r['mode']=='SurfaceArea' and r['complete']),None)
+        metric='center_gap_fraction_mean' if scene else 'all_gap_fraction_mean'
         for r in group:
-            b=base['center_gap_fraction_mean'] if base else None
-            v=r['center_gap_fraction_mean']
-            r['center_gap_reduction_vs_surfacearea']=None if not b or v is None or not r['complete'] else (b-v)/b
-        # Only rank complete matched groups with the requested count and verified backgrounds.
-        if len(group)==len(planned['modes']) and all(r['complete'] and r['metric_valid_views']==r['views'] and r['background_unverified_views']==0 and r['count_shortfall_views']==0 and all(r[k] is not None for k in ('center_gap_fraction_mean','tile_gap_gt_05_fraction_mean','all_gap_fraction_mean')) for r in group):
-            for rank,r in enumerate(sorted(group,key=lambda r:(r['center_gap_fraction_mean'],r['tile_gap_gt_05_fraction_mean'],r['all_gap_fraction_mean'],r['mode'])),1):r['quality_rank']=rank
+            b=base[metric] if base else None
+            v=r[metric]
+            r[('center' if scene else 'all')+'_gap_reduction_vs_surfacearea']=None if not b or v is None or not r['complete'] else (b-v)/b
+        # Scene: view-space center/spread. Object: whole reference silhouette, never center priority.
+        required=('center_gap_fraction_mean','tile_gap_gt_05_fraction_mean','all_gap_fraction_mean') if scene else ('all_gap_fraction_mean','silhouette_proxy_iou_mean','false_coverage_fraction_mean')
+        if len(group)==len(planned['modes']) and all(r['complete'] and r['metric_valid_views']==r['views'] and r['background_unverified_views']==0 and r['count_shortfall_views']==0 and (not scene or r['outside_bounds_views']==0) and all(r[k] is not None for k in required) for r in group):
+            keyfn=(lambda r:(r['center_gap_fraction_mean'],r['tile_gap_gt_05_fraction_mean'],r['all_gap_fraction_mean'],r['mode'])) if scene else (lambda r:(r['all_gap_fraction_mean'],-r['silhouette_proxy_iou_mean'],r['false_coverage_fraction_mean'],r['mode']))
+            for rank,r in enumerate(sorted(group,key=keyfn),1):r['quality_rank']=rank
+    if not scene:
+        # Compare each complete Object result against the actual 100k SurfaceArea result, not extrapolation.
+        cross=[]
+        for r in summary:
+            b=next((b for b in summary if b['model']==r['model'] and b['radius']==r['radius'] and b['guard']==r['guard'] and b['mode']=='SurfaceArea' and b['budget']==100000),None)
+            def valid(x):return x and x['complete'] and x['background_unverified_views']==0 and x['count_shortfall_views']==0 and x['metric_valid_views']==x['views']
+            if not valid(r) or not valid(b):continue
+            q=dict(model=r['model'],mode=r['mode'],budget=r['budget'],radius=r['radius'],guard=r['guard'],reference_budget=100000)
+            for k in ('all_gap_fraction_mean','all_gap_fraction_worst','silhouette_proxy_iou_mean','false_coverage_fraction_mean','psnr_black_db_finite_mean','psnr_white_db_finite_mean','sensitivity_mae_mean'):
+                q[k]=r[k];q['delta_vs_surface100k_'+k]=None if r[k] is None or b[k] is None else r[k]-b[k]
+            cross.append(q)
+        if cross:write_csv(dest/'budget-comparison.csv',cross)
+        else:(dest/'budget-comparison.csv').unlink(missing_ok=True)
     write_csv(dest/'summary.csv',summary);write_csv(dest/'comparison.csv',rows)
     dump(dest/'summary.json',dict(expected=expected,completed=len(rows),errors=errors,groups=summary))
-    parts=['<!doctype html><meta charset="utf-8"><title>Object quality matrix</title><style>body{font:15px system-ui;margin:24px;color:#222;background:#fafafa}table{border-collapse:collapse}td,th{padding:7px;border:1px solid #ddd;text-align:right}th:first-child,td:first-child{text-align:left}.images{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.images img{width:100%;height:auto;background:#ddd}figure{margin:0}section{border-top:1px solid #ccc;padding:12px 0}small{color:#555}</style><h1>Object quality matrix</h1>',f'<p>Completed {len(rows)}/{expected}; errors {len(errors)}. Rank: central hole rate, then tile spread, then total hole rate; equal-count complete groups only. A missing rank can indicate unverified background signal or insufficient opaque reference. Proxy holes: red peripheral, orange central. Static captures, not FPS. False coverage: reference background sensitivity ≥ .90, candidate &lt; .50; monitor over-expansion separately from hole rank.</p>', '<p><a href="comparison.csv">Per-view CSV</a> · <a href="summary.csv">Summary CSV</a> · <a href="manifest.json">Manifest</a> · <a href="summary.json">JSON</a></p>','<table><tr><th>Model</th><th>Mode</th><th>Budget</th><th>Radius</th><th>Guard</th><th>Views</th><th>Rank</th><th>Background unverified</th><th>Count shortfall</th><th>All holes mean</th><th>Center holes mean</th><th>Interior holes mean</th><th>Worst center</th><th>Spread mean</th><th>IoU mean</th><th>False coverage mean</th></tr>']
+    rank_label='central holes, tile spread, total holes' if scene else 'whole-object holes, silhouette IoU, false coverage (center not prioritized)'
+    parts=['<!doctype html><meta charset="utf-8"><title>Object quality matrix</title><style>body{font:15px system-ui;margin:24px;color:#222;background:#fafafa}table{border-collapse:collapse}td,th{padding:7px;border:1px solid #ddd;text-align:right}th:first-child,td:first-child{text-align:left}.images{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.images img{width:100%;height:auto;background:#ddd}figure{margin:0}section{border-top:1px solid #ccc;padding:12px 0}small{color:#555}</style><h1>Object quality matrix</h1>',f'<p>Completed {len(rows)}/{expected}; errors {len(errors)}. Rank: {rank_label}; equal-count complete groups only. A missing rank can indicate unverified background signal or insufficient opaque reference. Proxy holes: red missing reference; orange central (Scene only). Static captures, not FPS. False coverage: reference background sensitivity ≥ .90, candidate &lt; .50; monitor over-expansion separately from hole rank.</p>', '<p><a href="comparison.csv">Per-view CSV</a> · <a href="summary.csv">Summary CSV</a> · <a href="manifest.json">Manifest</a> · <a href="summary.json">JSON</a></p>','<table><tr><th>Model</th><th>Mode</th><th>Budget</th><th>Radius</th><th>Guard</th><th>Views</th><th>Rank</th><th>Background unverified</th><th>Count shortfall</th><th>All holes mean</th><th>Center holes mean</th><th>Interior holes mean</th><th>Worst center</th><th>Spread mean</th><th>IoU mean</th><th>False coverage mean</th></tr>']
     for r in summary:
         vals=[esc(r[k]) for k in ('model','mode','budget','radius','guard','views','quality_rank','background_unverified_views','count_shortfall_views')]+[fmt(r[k]) for k in ('all_gap_fraction_mean','center_gap_fraction_mean','interior_gap_fraction_mean','center_gap_fraction_worst','tile_gap_gt_05_fraction_mean','silhouette_proxy_iou_mean','false_coverage_fraction_mean')]
         parts.append('<tr>'+''.join('<td>'+v+'</td>' for v in vals)+'</tr>')
     parts.append('</table>')
+    if scene:
+        parts[0]=parts[0].replace('Object quality matrix','Scene interior quality matrix')
+        parts.append('<p>Scene: static independent per-view selection, no live prediction or FPS claim. Source-coordinate camera positions are hypotheses; inspect Full images and adjust if not inside useful space. No background signal may be legitimate in a fully covered scene; such views are flagged, not ranked.</p>')
+    elif (dest/'budget-comparison.csv').is_file(): parts.append('<p><a href="budget-comparison.csv">Cross-budget comparison vs SurfaceArea 100k (CSV)</a></p>')
     if errors: parts.append('<h2>Failures</h2><pre>'+esc('\n'.join(errors))+'</pre>')
     for r in rows:
         parts.append('<section><h3>'+esc(f"{r['model']} | {r['mode']} | {r['budget']} | {r['view']} | {r['radius']}σ | {r['guard']}")+'</h3><p>All '+fmt(r['all_gap_fraction'])+' · center '+fmt(r['center_gap_fraction'])+' · spread '+fmt(r['tile_gap_gt_05_fraction'])+' · retained '+esc(r['N'])+'</p><div class="images">')
@@ -247,15 +292,17 @@ def report(dest,rows,errors,expected):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--kind',choices=['object','scene'],default='object');p.add_argument('--scene-size',type=float,default=8,help='normalized maximum extent in world meters');
     p.add_argument('models',nargs='+');p.add_argument('--out',type=Path,required=True);p.add_argument('--resume',action='store_true');p.add_argument('--no-build',action='store_true');p.add_argument('--plan',action='store_true')
-    p.add_argument('--performance',action='store_true',help='after complete quality matrix, run fixed-mode desktop sweeps');p.add_argument('--profile',choices=['quick','standard','extended'],default='standard');p.add_argument('--views',nargs='+',help='override with yaw,pitch,distance-factor triples')
-    p.add_argument('--counts',nargs='+',type=int,default=[50000]);p.add_argument('--modes',nargs='+',choices=MODES,default=BASELINE_MODES)
-    p.add_argument('--radii',nargs='+',type=float,default=[2.0]);p.add_argument('--guards',nargs='+',choices=['none','reject20'],default=['none'])
+    p.add_argument('--performance',action='store_true',help='after complete quality matrix, run fixed-mode desktop sweeps');p.add_argument('--profile',choices=['quick','standard','extended'],default='standard');p.add_argument('--views',nargs='+',help='Object: yaw,pitch,distance-factor; Scene: yaw,pitch,source-x,source-y,source-z')
+    p.add_argument('--counts',nargs='+',type=int,default=[50000]);p.add_argument('--modes',nargs='+',choices=MODES)
+    p.add_argument('--radii',nargs='+',type=float,default=[2.0]);p.add_argument('--guards',nargs='+',choices=['none','reject20'])
     p.add_argument('--width',type=int,default=1280);p.add_argument('--height',type=int,default=800);p.add_argument('--timeout',type=int,default=240)
-    a=p.parse_args();a.counts=list(dict.fromkeys(a.counts));a.radii=list(dict.fromkeys(a.radii));a.guards=list(dict.fromkeys(a.guards));a.modes=list(dict.fromkeys(a.modes))
+    a=p.parse_args();a.guards=a.guards or (['reject20'] if a.kind=='scene' else ['none']);a.modes=a.modes or (['Dynamic'] if a.kind=='scene' else BASELINE_MODES);a.counts=list(dict.fromkeys(a.counts));a.radii=list(dict.fromkeys(a.radii));a.guards=list(dict.fromkeys(a.guards));a.modes=list(dict.fromkeys(a.modes))
     if any(not 1<=n<=300000 for n in a.counts) or any(not 1<=r<=3 for r in a.radii) or not 320<=a.width<=3840 or not 240<=a.height<=2160 or a.timeout<1: p.error('Invalid capture settings')
+    if a.kind=='scene' and (a.performance or not set(a.modes)<={'Dynamic','SurfaceArea'} or not math.isfinite(a.scene_size) or not .1<=a.scene_size<=1000):p.error('Scene uses Dynamic and optional SurfaceArea control; no Object sweep; scene-size .1..1000')
     models=[model_meta(p) for p in a.models];views=plan(a)
-    settings=dict(models=models,views=[list(v) for v in views],counts=a.counts,modes=a.modes,radii=a.radii,guards=a.guards,width=a.width,height=a.height)
+    settings=dict(kind=a.kind,scene_size=a.scene_size if a.kind=='scene' else None,models=models,views=[list(v) for v in views],counts=a.counts,modes=a.modes,radii=a.radii,guards=a.guards,width=a.width,height=a.height)
     refs=len(models)*len(views)*len(a.radii)*len(a.guards);expected=refs*len(a.counts)*len(a.modes)
     print(f'{refs} full pairs + {expected} candidate pairs = {2*(refs+expected)} capture processes',flush=True)
     if a.plan: print(json.dumps(settings,indent=2));return 0
@@ -298,6 +345,7 @@ def main():
                                 b,w=pair(a,d,model,mode,n,radius,guard,view)
                                 if any(b[k]!=rbmeta[k] for k in ('source','valid','norm_scale')): raise ValueError('Reference/candidate source or normalization differs')
                                 cb,cw=image(d/'black.ppm'),image(d/'white.ppm');m,tiles,overlay=metrics(rb,rw,cb,cw)
+                                if a.kind=='object':overlay[(overlay==[255,180,0]).all(axis=2)]=[255,45,35]
                                 if m['candidate_negative_fraction']>.01: raise ValueError('Black/white candidate inconsistent')
                                 for f,data in [('black.png',rgb8(cb)),('white.png',rgb8(cw)),('holes.png',overlay)]:png(d/f,data)
                                 dump(d/'tiles.json',tiles)
@@ -308,6 +356,7 @@ def main():
                                 png(d/'tiles.png',np.repeat(np.repeat(heat,24,axis=0),24,axis=1))
                                 row=dict(model=name,mode=mode,budget=n,radius=radius,guard=guard,view=str(view),yaw=view[0],pitch=view[1],distance_factor=view[2],**{k:b[k] for k in ('source','valid','N','eligible','select_ms','model_ms','load_ms','renderer_ms','data_upload_ms','index_upload_ms','sort_ms','managed_bytes','wall_ms','peak_rss_kib')},**m)
                                 row.update(ref_png=str((ref/'black.png').relative_to(dest)),candidate_png=str((d/'black.png').relative_to(dest)),white_png=str((d/'white.png').relative_to(dest)),overlay_png=str((d/'holes.png').relative_to(dest)),tiles_png=str((d/'tiles.png').relative_to(dest)))
+                                if a.kind=='scene': row.update(distance_factor=None,**{k:b[k] for k in ('source_x','source_y','source_z','scene_size','near','far','inside_bounds')})
                                 rows.append(row)
                             except (OSError,ValueError,RuntimeError,subprocess.TimeoutExpired) as e:errors.append(f'{label} {n} {mode}: {e}')
                             report(dest,rows,errors,expected)
