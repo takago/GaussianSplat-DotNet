@@ -129,3 +129,8 @@ dev6-evaluation-test:
 .PHONY: dev7-evaluation-test
 dev7-evaluation-test:
 	python3 tools/check-dev7-evaluate.py
+
+# v0.2.3-dev8 developer-only structure confidence evaluation.
+.PHONY: dev8-evaluation-test
+dev8-evaluation-test:
+	python3 tools/check-dev8-evaluate.py

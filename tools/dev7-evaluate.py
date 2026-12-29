@@ -18,12 +18,12 @@ KEYS=DEV6['KEYS']
 METRICS=('center_gap_fraction','all_gap_fraction','tile_gap_gt_05_fraction','false_coverage_fraction','sensitivity_mae','psnr_black_db','psnr_white_db','select_ms','model_ms','peak_rss_kib')
 
 
-def compare(dest,modes):
+def compare(dest,modes,pairs=None):
     with (dest/'comparison.csv').open() as f:rows=list(csv.DictReader(f))
     def key(r):return tuple(r[k] for k in KEYS)
     by_mode={m:{key(r):r for r in rows if r['mode']==m} for m in modes}
     output=[];ok=True
-    for mode,base in PAIRS.items():
+    for mode,base in (PAIRS if pairs is None else pairs).items():
         if mode not in modes:continue
         a=by_mode.get(base,{});b=by_mode[mode]
         if not a or not b:ok=False

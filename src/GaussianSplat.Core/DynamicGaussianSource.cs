@@ -8,6 +8,8 @@ public sealed class DynamicGaussianSource
 {
     public const int MaxRecords=2_097_152;
     private readonly GaussianModel model;
+    // Experimental, source-owned immutable moments. Never allocated by the live path.
+    private SceneSizeCorrection.Analysis? sceneAnalysis;
     public int Count=>model.Splats.Length;
     public int SourceCount=>model.SourceCount;
     public Vector3 Minimum { get; }
@@ -121,7 +123,7 @@ public sealed class DynamicGaussianSource
         token.ThrowIfCancellationRequested();
         if(!Enum.IsDefined(mode)||eligible<ids.Length||eligible>Count)throw new ArgumentException("Invalid scene correction parameters.");
         var result=CreateModel(ids);
-        stats=SceneSizeCorrection.Apply(model.Splats,ids,result.Splats,eligible,mode,view.Camera,guard,token);
+        stats=SceneSizeCorrection.Apply(model.Splats,ids,result.Splats,eligible,mode,view.Camera,guard,ref sceneAnalysis,token);
         return result;
     }
     public GaussianModel CreateModel(int[] ids) {

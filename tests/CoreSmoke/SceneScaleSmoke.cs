@@ -36,10 +36,38 @@ internal static class SceneScaleSmoke
         Check(info.Expanded==ids.Length&&info.MaxScale==2&&s.Splats[0].AxisX==2*p.Splats[0].AxisX,"density deficit expands");
         var tangent=src.CreateSceneExperimentModel(ids,101,SceneCoverageMode.TileWeight2Structure,view,false,out var st);
         Check(st.Expanded>0&&st.MaxScale<=1.5&&tangent.Splats[0].AxisZ==p.Splats[0].AxisZ,"planar gate and thickness");
+        var softModes=new[]{SceneCoverageMode.TileWeight2Soft125,SceneCoverageMode.TileWeight2Soft150,SceneCoverageMode.TileWeight2Soft175,SceneCoverageMode.TileWeight2Relaxed150};
+        var caps=new[]{1.25,1.5,1.75,1.5};
+        var cold=DynamicGaussianSource.FromModel(new GaussianModel(dense));
+        for(int i=0;i<softModes.Length;i++) {
+            var selected=cold.SelectSceneExperiment(view,DynamicQuality.ViewerDefaults(10),softModes[i]);
+            var control=cold.SelectSceneExperiment(view,DynamicQuality.ViewerDefaults(10),SceneCoverageMode.CenterTileCoverageFineWeight2);
+            Check(selected.SourceIds.SequenceEqual(control.SourceIds)&&selected.EligibleCount==control.EligibleCount,"soft selection parity");
+            var a=cold.CreateSceneExperimentModel(ids,101,softModes[i],view,false,out var sa);
+            var b=cold.CreateSceneExperimentModel(ids,101,softModes[i],view,false,out var sb);
+            Check(sa.CacheHit==(i>0)&&sb.CacheHit&&a.Splats.SequenceEqual(b.Splats),"cold/warm exact parity");
+            Check(sa.Expanded==ids.Length&&sa.MaxScale>1&&sa.MaxScale<=caps[i]+1e-6,"soft cap");
+            Check(sa.ProjectedAreaRatio>1&&sa.ProjectedAreaRatio<=caps[i]*caps[i]+1e-6,"projected area bound");
+            Check(a.Splats[0].AxisZ==p.Splats[0].AxisZ,"soft thickness preserved");
+            var other=Enumerable.Range(1,10).Select(j=>j*9).ToArray();
+            var changed=cold.CreateSceneExperimentModel(other,101,softModes[i],view,true,out var sc);
+            var fresh=DynamicGaussianSource.FromModel(new GaussianModel(dense));
+            var independent=fresh.CreateSceneExperimentModel(other,101,softModes[i],view,true,out var sd);
+            Check(sc.CacheHit&&!sd.CacheHit&&changed.Splats.SequenceEqual(independent.Splats),"cache independent of selection");
+            Check(cold.CreateModel(ids).Splats.SequenceEqual(p.Splats),"source unmodified");
+        }
         var mixed=dense.Select((g,i)=>g with {Rgba=i%2==0?Vector4.One:new Vector4(0,0,0,1)}).ToArray();
         var mixedSource=DynamicGaussianSource.FromModel(new GaussianModel(mixed));
         mixedSource.CreateSceneExperimentModel(ids,101,SceneCoverageMode.TileWeight2Structure,view,false,out var mixedStats);
         Check(mixedStats.Expanded==0,"color boundary rejected");
+        foreach(var mode in softModes) {
+            mixedSource.CreateSceneExperimentModel(ids,101,mode,view,false,out var sm);
+            Check(sm.Expanded==0,"soft color boundary rejected");
+        }
+        // Two short axes indicate a line, not a planar splat.
+        var line=DynamicGaussianSource.FromModel(new GaussianModel(dense.Select(g=>g with {AxisY=new Vector3(0,.001f,0)}).ToArray()));
+        line.CreateSceneExperimentModel(ids,101,SceneCoverageMode.TileWeight2Relaxed150,view,false,out var ls);
+        Check(ls.Expanded==0,"line shape rejected");
         var oversized=dense.Select(g=>g with {AxisX=new Vector3(.49f,0,0),AxisY=new Vector3(0,.49f,0)}).ToArray();
         var large=DynamicGaussianSource.FromModel(new GaussianModel(oversized));
         large.CreateSceneExperimentModel(ids,101,SceneCoverageMode.TileWeight2Adaptive,view,true,out var guarded);

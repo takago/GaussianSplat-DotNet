@@ -1,7 +1,7 @@
 namespace GaussianSplat.Core;
 
 /// <summary>Static developer-only Scene comparisons. No effect on live selection or saved settings.</summary>
-public enum SceneCoverageMode { Dynamic, CostZero, CostHigh, CenterWeighted, TileCoverage, CenterTileCoverage, CenterTileCoverageFine, CenterWeighted2, CenterWeighted3, CenterTileCoverageFineFast, CenterTileCoverageFine25, CenterTileCoverageFine50, CenterTileCoverageFineWeight2, DynamicAdaptive, TileFineAdaptive, TileWeight2Adaptive, TileWeight2Tangential, TileWeight2Structure }
+public enum SceneCoverageMode { Dynamic, CostZero, CostHigh, CenterWeighted, TileCoverage, CenterTileCoverage, CenterTileCoverageFine, CenterWeighted2, CenterWeighted3, CenterTileCoverageFineFast, CenterTileCoverageFine25, CenterTileCoverageFine50, CenterTileCoverageFineWeight2, DynamicAdaptive, TileFineAdaptive, TileWeight2Adaptive, TileWeight2Tangential, TileWeight2Structure, TileWeight2Soft125, TileWeight2Soft150, TileWeight2Soft175, TileWeight2Relaxed150 }
 
 public static partial class ScreenAreaSelector
 {
