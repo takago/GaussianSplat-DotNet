@@ -70,10 +70,13 @@ public sealed partial class DynamicGaussianRenderer : IDisposable
         var o=m.Transform(new Vec3(0,0,0));var x=m.Transform(new Vec3(1,0,0))-o;var y=m.Transform(new Vec3(0,1,0))-o;var z=m.Transform(new Vec3(0,0,1))-o;
         return new(x.x,x.y,x.z,0,y.x,y.y,y.z,0,z.x,z.y,z.z,0,o.x,o.y,o.z,1);
     }
-    public void Draw(){
+    public void Draw()=>Draw(transform);
+    /// <summary>Diagnostic hosts may remap a synthetic selection view to the actual render camera.
+    /// The remapping must preserve the relative camera/model pose.</summary>
+    public void Draw(Matrix displayTransform){
         ObjectDisposedException.ThrowIf(disposed,this);
         if(ids.Length>0&&renderer!=null){
-            renderer.Draw(transform);
+            renderer.Draw(displayTransform);
             if(appliedRequest!=null&&firstDrawSubmitAge<0) {
                 firstDrawSubmitAge=Stopwatch.GetElapsedTime(appliedRequest.Started).TotalMilliseconds;
                 EndPrediction(appliedRequest,appliedModelChanged?"drawn":"unchanged",firstDrawSubmitAge);

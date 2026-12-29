@@ -18,7 +18,7 @@ public static partial class ScreenAreaSelector
     internal static ViewSelectionResult SelectWithClip(ReadOnlySpan<Gaussian> splats, ReferenceCamera camera,
         int count, double radius, double maxSigmaFraction, CancellationToken cancellationToken, ScreenAreaIndex? index,
         int[]? previousIds, double retention, double margin, double costPenalty, double near, double far, SelectionProfile? profile=null,
-        SelectionCamera? future=null, double reserveFraction=0, DirectionalMargin direction=default, bool fast=false, bool dedicatedHeap=false, bool jacobian=false)
+        SelectionCamera? future=null, double reserveFraction=0, DirectionalMargin direction=default, bool fast=false, bool dedicatedHeap=false, bool jacobian=false, SceneSelectionMode sceneMode=SceneSelectionMode.ScreenArea)
     {
         long setupStart=profile!=null?Stopwatch.GetTimestamp():0;
         if (count < 1) throw new ArgumentOutOfRangeException(nameof(count));
@@ -47,7 +47,9 @@ public static partial class ScreenAreaSelector
                 if ((uint)id < (uint)sourceCount) previous[id >> 5] |= 1u << (id & 31);
         // ReferenceCamera.Load validates and normalizes the OpenCV rotation columns.
         // Min-heap: the worst retained candidate is the lowest score, then largest ID.
-        var heap = new SelectionTopK(Math.Min(count, splats.Length),dedicatedHeap);
+        bool tiled=sceneMode==SceneSelectionMode.CenterTileCoverageFineWeight2;
+        using var tileCandidates=tiled?new LiveTileCandidates(splats.Length):null;
+        var heap = new SelectionTopK(tiled?0:Math.Min(count, splats.Length),dedicatedHeap);
         int capacity = Math.Min(count, splats.Length), eligible = 0;
         double limit = maxSigmaFraction * Math.Min(camera.Width, camera.Height);
         double maxExtent = radius * limit + 1e-6;
@@ -109,9 +111,13 @@ public static partial class ScreenAreaSelector
             // Optional diminishing return for large projected quads. Not a measured GPU cost.
             if (costPenalty > 0) score /= 1 + costPenalty * footprint / costArea;
             if (previous != null && (previous[i >> 5] & (1u << (i & 31))) != 0) score *= 1 + retention;
-            int action=heap.Offer(i,score);
+            int action=0;
+            if(tileCandidates!=null) {
+                var (u,v)=TileCenter(g,camera);
+                tileCandidates.Add(i,TileIndex(u,v,32,20),score);
+            } else action=heap.Offer(i,score);
             if(profile!=null){if(action==1)profile.HeapInserted++;else if(action==2)profile.HeapReplaced++;}
-            if(sampled){profile!.HeapTicks+=Stopwatch.GetTimestamp()-started;profile.HeapSamples++;}
+            if(sampled&&!tiled){profile!.HeapTicks+=Stopwatch.GetTimestamp()-started;profile.HeapSamples++;}
         }
         long scanStart=0;
         if(profile!=null){scanStart=Stopwatch.GetTimestamp();profile.SetupMilliseconds=Stopwatch.GetElapsedTime(setupStart,scanStart).TotalMilliseconds;}
@@ -138,15 +144,18 @@ public static partial class ScreenAreaSelector
         if(profile!=null){exportStart=Stopwatch.GetTimestamp();profile.ScanMilliseconds=Stopwatch.GetElapsedTime(scanStart,exportStart).TotalMilliseconds;profile.Eligible=eligible;}
         // Never replace an empty current result with a future-only frame:
         // preserve the existing renderer's hold-previous behavior.
-        if(heap.Count==0)reserve?.Clear();
+        if(eligible==0)reserve?.Clear();
         int reserved=reserve?.Count??0;
         while(heap.Count+reserved>capacity)heap.RemoveWorst();
-        var ids = new int[heap.Count+reserved];
+        int[]? tiledIds=tileCandidates?.Select(Math.Min(eligible,capacity-reserved),dedicatedHeap,cancellationToken);
+        var ids = new int[(tiledIds?.Length??heap.Count)+reserved];
         // Export is sorted by original record ID, so the heap need not be drained
         // in score order (which would cost another O(K log K)).
-        int at=heap.CopyIds(ids,0);
+        int at;
+        if(tiledIds!=null){tiledIds.CopyTo(ids,0);at=tiledIds.Length;}else at=heap.CopyIds(ids,0);
         reserve?.CopyIds(ids,at);
         Array.Sort(ids); // preserve original record order, not score order
+        if(tiled)cancellationToken.ThrowIfCancellationRequested();
         if(profile!=null)profile.ExportMilliseconds=Stopwatch.GetElapsedTime(exportStart).TotalMilliseconds;
         return new(ids, eligible) {PrefetchCount=reserved,PrefetchCandidates=futureEligible,PrefetchEvaluated=futureEvaluated,
             DirectionalEvaluated=directionalEvaluated,DirectionalExtraProjected=directionalExtraProjected};

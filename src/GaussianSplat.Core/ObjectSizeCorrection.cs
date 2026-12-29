@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace GaussianSplat.Core;
 
-/// <summary>Experimental fixed Object dilation. Source positions, rotation, color and opacity stay unchanged.
+/// <summary>Fixed Object dilation (dev11 opt-in production candidate). Source positions, rotation, color and opacity stay unchanged.
 /// Local alpha-area deficit is a proxy, not a visibility or surface-normal estimate.</summary>
 internal static class ObjectSizeCorrection
 {

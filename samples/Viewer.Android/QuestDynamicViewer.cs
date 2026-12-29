@@ -7,12 +7,12 @@ namespace GaussianSplat.Quest;
 internal static class QuestDynamicViewer
 {
     private static void Report(string text)=>global::Android.Util.Log.Info("GaussianSplatViewer",text);
-    public static void Run(string assets,string demos,string models,string settings,string? requested,int? budget,float? radius,float? renderScale,Func<bool> stopping) {
+    public static void Run(string assets,string demos,string models,string settings,string? requested,int? budget,float? radius,float? renderScale,Func<bool> stopping,bool? selectionCandidate=null) {
         if(stopping())return;
         // Quest-only defaults; a valid saved preset and explicit extras take precedence.
         DynamicQuality quality=DynamicQuality.ViewerDefaults(renderScale:.70f);
         if(File.Exists(settings))try{quality=DynamicQuality.Load(settings);}catch(Exception e){Report("Settings ignored: "+e.Message);}
-        quality=quality with {Budget=budget??quality.Budget,Radius=radius??quality.Radius,RenderScale=renderScale??quality.RenderScale};quality.Validate();
+        quality=quality with {Budget=budget??quality.Budget,Radius=radius??quality.Radius,RenderScale=renderScale??quality.RenderScale};if(selectionCandidate.HasValue)quality=quality with {AdaptiveObjectSelection=selectionCandidate.Value,SceneSelection=selectionCandidate.Value?SceneSelectionMode.CenterTileCoverageFineWeight2:SceneSelectionMode.ScreenArea};quality.Validate();
         string[] bundledSamples=[Path.Combine(demos,"magic-circle.glb"),Path.Combine(demos,"magic-circle-namuamidabutsu.glb")];
         string? path=null;
         if(requested!=null){
@@ -26,7 +26,7 @@ internal static class QuestDynamicViewer
             Renderer.EnableSky=false;Renderer.ClearColor=new Color(.12f,.14f,.17f,1);Renderer.SetClip(.05f,200);
             var shader=Shader.FromFile("gaussian.hlsl.sks")??throw new InvalidOperationException("Gaussian shader missing");
             Report("Unified Quest viewer: Auto / Fixed / Dynamic / Animated");
-            Report(FormattableString.Invariant($"Startup quality: budget={quality.Budget} radius={quality.Radius:F2} scale={quality.RenderScale:F2} kernel={quality.SelectionKernelName} heap={(quality.DedicatedSelectionHeap?"fixed":"standard")} prefetch={quality.PrefetchEnabled} method={(quality.DirectionalPrefetch?"directional":"dual")} model={requested??"(none)"}"));
+            Report(FormattableString.Invariant($"Startup quality: scene_selection={quality.SceneSelection} adaptive_object={quality.AdaptiveObjectSelection} budget={quality.Budget} radius={quality.Radius:F2} scale={quality.RenderScale:F2} kernel={quality.SelectionKernelName} heap={(quality.DedicatedSelectionHeap?"fixed":"standard")} prefetch={quality.PrefetchEnabled} method={(quality.DirectionalPrefetch?"directional":"dual")} model={requested??"(none)"}"));
             var model=global::Android.OS.Build.Model;var device=global::Android.OS.Build.Device;
             var profile=ViewerObjectQuality.Detect(model,device);
             Report($"Quest device model={model} device={device} profile={profile}");

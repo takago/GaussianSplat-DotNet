@@ -72,11 +72,11 @@ public sealed class ViewerModelData
         if(ViewerRenderPolicy.IsGlb(path))throw new NotSupportedException("Object experiment excludes GLB.");
         return LoadInternal(path,experiment.Mode==ObjectSelectionMode.Dynamic?ViewerRenderMode.Dynamic:ViewerRenderMode.Fixed,quality.Budget,size,flip,trim,token,experiment.Mode,quality,experiment);
     }
-    // Unified Object default: stable surface-area ranking; all valid records when budget fits.
+    // Unified Object: stable ranking, optional adaptive correction; all valid records when budget fits.
     public static ViewerModelData LoadObject(string path,DynamicQuality quality,float size=.8f,bool flip=false,float trim=0,CancellationToken token=default) {
         quality.Validate();
         if(ViewerRenderPolicy.IsGlb(path))return Load(path,ViewerRenderMode.Auto,quality.Budget,size,flip,trim,token);
-        return LoadInternal(path,ViewerRenderMode.Fixed,quality.Budget,size,flip,trim,token,ObjectSelectionMode.SurfaceArea,quality,null);
+        return LoadInternal(path,ViewerRenderMode.Fixed,quality.Budget,size,flip,trim,token,quality.AdaptiveObjectSelection?ObjectSelectionMode.LocalCoverageFineAdaptive:ObjectSelectionMode.SurfaceArea,quality,null);
     }
     private static ViewerModelData LoadInternal(string path,ViewerRenderMode requested,int budget,float size,bool flip,float trim,CancellationToken token,ObjectSelectionMode? selectionMode,DynamicQuality? quality,ObjectExperiment? experiment) {
         if(budget<=0||budget>DynamicQuality.MaxBudget||!float.IsFinite(size)||size<=0)throw new ArgumentOutOfRangeException();

@@ -95,6 +95,12 @@ case "${1:-}" in
      --ez live_preview true --ef preview_radius "$radius" --ez preview_panel "$panel" --ez live_grid "$grid" --ez live_stable "$stable" --ez live_update "$update" \
      --ef live_scale "$scale" --ez live_draw "$draw" --ez live_freeze_sort "$freeze" --ez live_tight "$tight" --ez live_fast "$fast" --ef live_period "$period" --ef live_cost "$cost" --ez live_project_fast "$projectfast"
    ;;
+ candidate-start|baseline-start)
+   # Session-only A/B override; keep launcher defaults and stored presets.
+   flag=false; [[ "$1" != candidate-start ]] || flag=true
+   "$ADB" shell am force-stop "$pkg"
+   "$ADB" shell am start -W -n "$pkg/.MainActivity" --ez dynamic_viewer true --ez selection_candidate "$flag"
+   ;;
  dynamic-start)
    model=${2:-}; count=${3:-}; radius=${4:-}; scale=${5:-}
    [[ $# -le 5 ]] || { echo "Camera mode removed; Screen Area is automatic." >&2; exit 2; }
@@ -148,5 +154,5 @@ case "${1:-}" in
    ;;
  log) "$ADB" logcat -s GaussianSplat-XR GaussianSplatViewer StereoKit SK AndroidRuntime DEBUG ;;
  stop) "$ADB" shell am force-stop "$pkg" ;;
- *) echo 'quest.sh build|install|start|legacy-start|preview-start COUNT RADIUS PANEL|perf-start PROFILE [PANEL]|live-start COUNT RADIUS PANEL GRID STABLE UPDATE [SCALE DRAW FREEZE_SORT TIGHT FAST PERIOD COST PROJECT_FAST]|dynamic-start [MODEL COUNT RADIUS SCALE]|push MODEL|push-scene MODEL|push-object MODEL|object-experiment MODE [true|false]|object-experiment-clear|log|stop'; exit 2;;
+ *) echo 'quest.sh build|install|start|candidate-start|baseline-start|legacy-start|preview-start COUNT RADIUS PANEL|perf-start PROFILE [PANEL]|live-start COUNT RADIUS PANEL GRID STABLE UPDATE [SCALE DRAW FREEZE_SORT TIGHT FAST PERIOD COST PROJECT_FAST]|dynamic-start [MODEL COUNT RADIUS SCALE]|push MODEL|push-scene MODEL|push-object MODEL|object-experiment MODE [true|false]|object-experiment-clear|log|stop'; exit 2;;
 esac

@@ -67,7 +67,7 @@ public sealed class DynamicGaussianSource
     public ViewSelectionResult Select(SelectionCamera view,DynamicQuality quality,int[]? previous=null,CancellationToken token=default) {
         quality.Validate();bool stable=previous is {Length:>0};
         return ScreenAreaSelector.SelectWithClip(model.Splats,view.Camera,quality.Budget,quality.Radius,.2,token,null,previous,
-            stable?quality.Retention:0,stable?quality.Margin:0,quality.CostPenalty,view.Near,view.Far,fast:quality.FastSelection,dedicatedHeap:quality.DedicatedSelectionHeap,jacobian:quality.JacobianSelection);
+            stable?quality.Retention:0,stable?quality.Margin:0,quality.CostPenalty,view.Near,view.Far,fast:quality.FastSelection,dedicatedHeap:quality.DedicatedSelectionHeap,jacobian:quality.JacobianSelection,sceneMode:quality.SceneSelection);
     }
     /// <summary>Developer-only independent Scene capture; never invoked by the live renderer.</summary>
     public ViewSelectionResult SelectSceneExperiment(SelectionCamera view,DynamicQuality quality,SceneCoverageMode mode,CancellationToken token=default)
@@ -77,7 +77,7 @@ public sealed class DynamicGaussianSource
         ArgumentNullException.ThrowIfNull(profile);
         quality.Validate();bool stable=previous is {Length:>0};
         return ScreenAreaSelector.SelectWithClip(model.Splats,view.Camera,quality.Budget,quality.Radius,.2,token,null,previous,
-            stable?quality.Retention:0,stable?quality.Margin:0,quality.CostPenalty,view.Near,view.Far,profile,fast:quality.FastSelection,dedicatedHeap:quality.DedicatedSelectionHeap,jacobian:quality.JacobianSelection);
+            stable?quality.Retention:0,stable?quality.Margin:0,quality.CostPenalty,view.Near,view.Far,profile,fast:quality.FastSelection,dedicatedHeap:quality.DedicatedSelectionHeap,jacobian:quality.JacobianSelection,sceneMode:quality.SceneSelection);
     }
     /// <summary>One traversal; keep the current ranking and reserve at most a fraction for future-only candidates.</summary>
     public ViewSelectionResult SelectPrefetch(SelectionCamera current,SelectionCamera future,DynamicQuality quality,
@@ -86,7 +86,7 @@ public sealed class DynamicGaussianSource
         if(!quality.PrefetchEnabled||!stable||quality.PrefetchFraction<=0)
             return profile==null?Select(current,quality,previous,token):SelectProfiled(current,quality,profile,previous,token);
         return ScreenAreaSelector.SelectWithClip(model.Splats,current.Camera,quality.Budget,quality.Radius,.2,token,null,previous,
-            quality.Retention,quality.Margin,quality.CostPenalty,current.Near,current.Far,profile,future,quality.PrefetchFraction,fast:quality.FastSelection,dedicatedHeap:quality.DedicatedSelectionHeap,jacobian:quality.JacobianSelection);
+            quality.Retention,quality.Margin,quality.CostPenalty,current.Near,current.Far,profile,future,quality.PrefetchFraction,fast:quality.FastSelection,dedicatedHeap:quality.DedicatedSelectionHeap,jacobian:quality.JacobianSelection,sceneMode:quality.SceneSelection);
     }
     /// <summary>Single-camera projection with an asymmetric additional margin. No parallax approximation.</summary>
     public ViewSelectionResult SelectDirectionalPrefetch(SelectionCamera current,SelectionCamera future,DynamicQuality quality,
@@ -96,7 +96,7 @@ public sealed class DynamicGaussianSource
         if(!quality.PrefetchEnabled||!stable||quality.PrefetchFraction<=0||!direction.Active)
             return profile==null?Select(current,quality,previous,token):SelectProfiled(current,quality,profile,previous,token);
         return ScreenAreaSelector.SelectWithClip(model.Splats,current.Camera,quality.Budget,quality.Radius,.2,token,null,previous,
-            quality.Retention,quality.Margin,quality.CostPenalty,current.Near,current.Far,profile,null,quality.PrefetchFraction,direction,fast:quality.FastSelection,dedicatedHeap:quality.DedicatedSelectionHeap,jacobian:quality.JacobianSelection);
+            quality.Retention,quality.Margin,quality.CostPenalty,current.Near,current.Far,profile,null,quality.PrefetchFraction,direction,fast:quality.FastSelection,dedicatedHeap:quality.DedicatedSelectionHeap,jacobian:quality.JacobianSelection,sceneMode:quality.SceneSelection);
     }
     /// <summary>Deterministic top-K by the existing alpha * absolute determinant metric; IDs sorted in source order.</summary>
     public int[] ImportanceIds(int budget,bool dedicated=true,CancellationToken token=default)

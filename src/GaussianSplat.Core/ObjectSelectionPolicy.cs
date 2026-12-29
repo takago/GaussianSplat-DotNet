@@ -34,7 +34,7 @@ internal static class ObjectSelectionPolicy
         else if((mode is ObjectSelectionMode.SpatialSurfaceArea or ObjectSelectionMode.LocalCoverage or ObjectSelectionMode.LocalCoverageFine or ObjectSelectionMode.LocalCoverageUltraFine) || ObjectSizeCorrection.Enabled(mode))
             ids=source.SpatialFixedIds(quality.Budget,ObjectSizeCorrection.Enabled(mode)?ObjectSelectionMode.LocalCoverageFine:mode,quality.DedicatedSelectionHeap,token);
         else {
-            var result=source.Select(SelectionViewFor(source,Camera(source,mode==ObjectSelectionMode.FixedScreenArea?0:yaw)),quality,token:token);
+            var result=source.Select(SelectionViewFor(source,Camera(source,mode==ObjectSelectionMode.FixedScreenArea?0:yaw)),quality with {SceneSelection=SceneSelectionMode.ScreenArea},token:token);
             ids=result.SourceIds;eligible=result.EligibleCount;
             if(ids.Length==0)throw new InvalidOperationException("No eligible Gaussian in canonical experiment view.");
         }

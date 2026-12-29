@@ -2,12 +2,17 @@ using System.Text.Json;
 
 namespace GaussianSplat.Core;
 
+public enum SceneSelectionMode { ScreenArea, CenterTileCoverageFineWeight2 }
+
 public sealed record DynamicQuality(int Budget=50000, float Radius=2, float IntervalSeconds=.2f,
     float Retention=.15f, float Margin=.15f, float CostPenalty=1, float RenderScale=.75f,
     bool TightBounds=true, bool StaticShader=true, bool Enabled=true, int SchemaVersion=1)
 {
     // Opt-in to preserve the v0.1.6 library and saved-settings defaults.
     public bool PrefetchEnabled {get;init;}
+    // dev11 candidates: opt-in until live/Quest regression results are available.
+    public SceneSelectionMode SceneSelection {get;init;}
+    public bool AdaptiveObjectSelection {get;init;}
     // Directional is preferred when prefetch is enabled. Library/old JSON default remains OFF.
     public bool DirectionalPrefetch {get;init;}=true;
     public float PrefetchFraction {get;init;}=.10f;
@@ -30,7 +35,7 @@ public sealed record DynamicQuality(int Budget=50000, float Radius=2, float Inte
     public const int MaxBudget=300000;
     public void Validate() {
         static bool In(float v,float a,float b)=>float.IsFinite(v)&&v>=a&&v<=b;
-        if(SchemaVersion!=1||Budget<1||Budget>MaxBudget||!In(Radius,1,3)||!In(IntervalSeconds,.2f,3)||
+        if(!Enum.IsDefined(SceneSelection)||SchemaVersion!=1||Budget<1||Budget>MaxBudget||!In(Radius,1,3)||!In(IntervalSeconds,.2f,3)||
             !In(Retention,0,1)||!In(Margin,0,.5f)||!In(CostPenalty,0,4)||!In(RenderScale,.5f,1)||
             !In(PrefetchFraction,0,.10f)||!In(PredictionGain,0,1))
             throw new ArgumentException("Invalid dynamic quality settings.");

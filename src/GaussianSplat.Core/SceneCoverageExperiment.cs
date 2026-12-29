@@ -1,11 +1,11 @@
 namespace GaussianSplat.Core;
 
 /// <summary>Static developer-only Scene comparisons. No effect on live selection or saved settings.</summary>
-public enum SceneCoverageMode { Dynamic, CostZero, CostHigh, CenterWeighted, TileCoverage, CenterTileCoverage, CenterTileCoverageFine, CenterWeighted2, CenterWeighted3, CenterTileCoverageFineFast, CenterTileCoverageFine25, CenterTileCoverageFine50, CenterTileCoverageFineWeight2, DynamicAdaptive, TileFineAdaptive, TileWeight2Adaptive, TileWeight2Tangential, TileWeight2Structure, TileWeight2Soft125, TileWeight2Soft150, TileWeight2Soft175, TileWeight2Relaxed150 }
+public enum SceneCoverageMode { Dynamic, CostZero, CostHigh, CenterWeighted, TileCoverage, CenterTileCoverage, CenterTileCoverageFine, CenterWeighted2, CenterWeighted3, CenterTileCoverageFineFast, CenterTileCoverageFine25, CenterTileCoverageFine50, CenterTileCoverageFineWeight2, DynamicAdaptive, TileFineAdaptive, TileWeight2Adaptive, TileWeight2Tangential, TileWeight2Structure, TileWeight2Soft125, TileWeight2Soft150, TileWeight2Soft175, TileWeight2Relaxed150, CenterTileCoverageFineWeight2Reference, LiveWeight2 }
 
 public static partial class ScreenAreaSelector
 {
-    private readonly record struct TileCandidate(int Id, double Score, int Tile);
+    private readonly record struct TileCandidate(int Id, int Tile, double Score);
     private static double CenterWeight(double x,double y,double peak=4) {
         // x/y are normalized to [0,1]. Smooth, bounded, no gaze tracking.
         double dx=2*x-1,dy=2*y-1;
@@ -22,6 +22,9 @@ public static partial class ScreenAreaSelector
             return SelectWithClip(splats,view.Camera,quality.Budget,quality.Radius,.2,token,null,null,0,0,penalty,view.Near,view.Far,
                 fast:quality.FastSelection,dedicatedHeap:quality.DedicatedSelectionHeap,jacobian:quality.JacobianSelection);
         }
+        if(mode==SceneCoverageMode.LiveWeight2)
+            return SelectWithClip(splats,view.Camera,quality.Budget,quality.Radius,.2,token,null,null,0,0,quality.CostPenalty,view.Near,view.Far,
+                fast:quality.FastSelection,dedicatedHeap:quality.DedicatedSelectionHeap,jacobian:quality.JacobianSelection,sceneMode:SceneSelectionMode.CenterTileCoverageFineWeight2);
         var c=view.Camera;
         if(c.Width<1||c.Height<1||!float.IsFinite(c.Fx)||!float.IsFinite(c.Fy)||c.Fx<=0||c.Fy<=0||!double.IsFinite(view.Near)||!double.IsFinite(view.Far)||view.Near<=0||view.Far<=view.Near)
             throw new ArgumentException("Invalid scene experiment camera.");
@@ -29,9 +32,9 @@ public static partial class ScreenAreaSelector
         bool tiled=mode is not (SceneCoverageMode.CenterWeighted or SceneCoverageMode.CenterWeighted2 or SceneCoverageMode.CenterWeighted3);
         bool weighted=mode!=SceneCoverageMode.TileCoverage;
         bool fastQuota=mode is SceneCoverageMode.CenterTileCoverageFineFast or SceneCoverageMode.CenterTileCoverageFine25 or SceneCoverageMode.CenterTileCoverageFine50 or SceneCoverageMode.CenterTileCoverageFineWeight2;
-        double peak=mode is SceneCoverageMode.CenterWeighted2 or SceneCoverageMode.CenterTileCoverageFineWeight2?2:mode==SceneCoverageMode.CenterWeighted3?3:4;
+        double peak=mode is SceneCoverageMode.CenterWeighted2 or SceneCoverageMode.CenterTileCoverageFineWeight2 or SceneCoverageMode.CenterTileCoverageFineWeight2Reference?2:mode==SceneCoverageMode.CenterWeighted3?3:4;
         int reservePercent=mode==SceneCoverageMode.CenterTileCoverageFine25?25:mode==SceneCoverageMode.CenterTileCoverageFine50?50:75;
-        bool fine=fastQuota||mode==SceneCoverageMode.CenterTileCoverageFine;
+        bool fine=fastQuota||mode is SceneCoverageMode.CenterTileCoverageFine or SceneCoverageMode.CenterTileCoverageFineWeight2Reference;
         int nx=fine?32:16,ny=fine?20:10;
         // Bounded by source count. No per-candidate allocation. Only used by developer captures.
         var candidates=tiled?new List<TileCandidate>():null;
@@ -50,16 +53,10 @@ public static partial class ScreenAreaSelector
             if(!(score>0)||!double.IsFinite(score))continue;
             eligible++;
             score/=1+quality.CostPenalty*footprint/costArea;
-            double x=(double)g.Center.X-c.Position.X,y=(double)g.Center.Y-c.Position.Y,z=(double)g.Center.Z-c.Position.Z;
-            double depth=x*c.Forward.X+y*c.Forward.Y+z*c.Forward.Z;
-            // Projected centers outside the viewport can still have an overlapping ellipse.
-            // Assign those to the nearest edge tile rather than dropping valid candidates.
-            double u=Math.Clamp(.5+(x*c.Right.X+y*c.Right.Y+z*c.Right.Z)/depth*c.Fx/c.Width,0,1);
-            double v=Math.Clamp(.5+(x*c.Down.X+y*c.Down.Y+z*c.Down.Z)/depth*c.Fy/c.Height,0,1);
+            var (u,v)=TileCenter(g,c);
             if(!tiled){heap!.Offer(i,score*CenterWeight(u,v,peak));continue;}
-            int tx=Math.Min(nx-1,(int)(u*nx)),ty=Math.Min(ny-1,(int)(v*ny));
-            int tile=ty*nx+tx;
-            candidates!.Add(new(i,score,tile));
+            int tile=TileIndex(u,v,nx,ny);
+            candidates!.Add(new(i,tile,score));
             if(counts!=null)counts[tile]++;
         }
         if(tiled) {
@@ -70,7 +67,7 @@ public static partial class ScreenAreaSelector
                 for(int i=0;i<all.Length;i++) {if((i&4095)==0)token.ThrowIfCancellationRequested();all[i]=candidates[i].Id;}
                 token.ThrowIfCancellationRequested();return new(all,eligible);
             }
-            if(fastQuota)return new(SelectQuotaFast(candidates,counts!,splats.Length,capacity,nx,ny,peak,reservePercent,quality.DedicatedSelectionHeap,token),eligible);
+            if(fastQuota)return new(SelectQuotaFast(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(candidates),counts!,splats.Length,capacity,nx,ny,peak,reservePercent,quality.DedicatedSelectionHeap,token),eligible);
             // Sort once by tile and descending existing Screen Area score, ties by source ID.
             // This is a center-tile quota proxy, NOT exact ellipse overlap or occlusion.
             candidates!.Sort(static (a,b)=>{int c=a.Tile.CompareTo(b.Tile);if(c!=0)return c;c=b.Score.CompareTo(a.Score);return c!=0?c:a.Id.CompareTo(b.Id);});
@@ -81,7 +78,7 @@ public static partial class ScreenAreaSelector
                 starts[t]=next[t]=i;ends[t]=j;
                 // Candidate count is only a demand proxy; sqrt tempers density differences.
                 // A nonempty tile always has nonzero demand; no allocation to empty tiles.
-                weights[t]=Math.Sqrt(j-i)*(weighted?CenterWeight((t%nx+.5)/nx,(t/nx+.5)/ny):1);
+                weights[t]=Math.Sqrt(j-i)*(weighted?CenterWeight((t%nx+.5)/nx,(t/nx+.5)/ny,peak):1);
                 i=j;
             }
             int target=Math.Min(capacity,candidates.Count),reserved=(int)((long)target*3/4);
@@ -110,7 +107,7 @@ public static partial class ScreenAreaSelector
     // Quota depends ONLY on candidate counts, not scores. Reproduce the dev5
     // priority queue exactly, then keep bounded top-K in each tile. No full sort,
     // no second projection. A second linear scan fills the disjoint global pool.
-    private static int[] SelectQuotaFast(List<TileCandidate> candidates,int[] counts,int sourceCount,int target,
+    private static int[] SelectQuotaFast(ReadOnlySpan<TileCandidate> candidates,int[] counts,int sourceCount,int target,
         int nx,int ny,double peak,int reservePercent,bool dedicated,CancellationToken token) {
         int tiles=counts.Length;var quota=new int[tiles];var weights=new double[tiles];
         var queue=new PriorityQueue<int,(double NegativePriority,int Tile)>();
@@ -126,7 +123,7 @@ public static partial class ScreenAreaSelector
         }
         var heaps=new SelectionTopK?[tiles];
         for(int t=0;t<tiles;t++)if(quota[t]>0)heaps[t]=new SelectionTopK(quota[t],dedicated);
-        for(int i=0;i<candidates.Count;i++) {
+        for(int i=0;i<candidates.Length;i++) {
             if((i&4095)==0)token.ThrowIfCancellationRequested();
             var a=candidates[i];heaps[a.Tile]?.Offer(a.Id,a.Score);
         }
@@ -138,7 +135,7 @@ public static partial class ScreenAreaSelector
         var chosen=new bool[sourceCount];
         for(int i=0;i<at;i++)chosen[ids[i]]=true;
         var fill=new SelectionTopK(target-at,dedicated);
-        for(int i=0;i<candidates.Count;i++) {
+        for(int i=0;i<candidates.Length;i++) {
             if((i&4095)==0)token.ThrowIfCancellationRequested();
             var a=candidates[i];if(!chosen[a.Id])fill.Offer(a.Id,a.Score);
         }

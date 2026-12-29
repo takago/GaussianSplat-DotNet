@@ -384,6 +384,7 @@ FastKernelSmoke.Run();
 FixedHeapSmoke.Run();
 JacobianSmoke.Run();
 SceneCoverageSmoke.Run();
+LiveTileSmoke.Run();
 SceneScaleSmoke.Run();
 
 // v0.2.1-dev1: exact bounded importance, canonical screen selection, and opt-in settings.
@@ -479,7 +480,12 @@ SceneScaleSmoke.Run();
         var reference=ViewerModelData.LoadExperimental(path,q,new ObjectExperiment(ObjectSelectionMode.SurfaceArea));
         Check(actual.ObjectSelection==ObjectSelectionMode.SurfaceArea&&actual.Experiment==null&&actual.Mode==ViewerRenderMode.Fixed&&actual.Source==null,"dev3 production fixed mode");
         Check(actual.Model!.Splats.SequenceEqual(reference.Model!.Splats)&&actual.Normalization==reference.Normalization,"dev3 default matches SurfaceArea experiment");
+        var adaptive=ViewerModelData.LoadObject(path,q with {AdaptiveObjectSelection=true});
+        var adaptiveReference=ViewerModelData.LoadExperimental(path,q,new ObjectExperiment(ObjectSelectionMode.LocalCoverageFineAdaptive));
+        Check(adaptive.ObjectSelection==ObjectSelectionMode.LocalCoverageFineAdaptive&&adaptive.Experiment==null&&adaptive.Model!.Splats.SequenceEqual(adaptiveReference.Model!.Splats),"dev11 production adaptive matches experiment");
+        var fullAdaptive=ViewerModelData.LoadObject(path,q with {Budget=10,AdaptiveObjectSelection=true});
         var full=ViewerModelData.LoadObject(path,q with {Budget=10});
+        Check(fullAdaptive.Model!.Splats.SequenceEqual(full.Model!.Splats),"dev11 full Object attributes unchanged");
         var legacy=ViewerModelData.Load(path,ViewerRenderMode.Fixed,10);
         Check(full.Count==full.ValidCount&&full.Model!.Splats.SequenceEqual(legacy.Model!.Splats),"dev3 all valid records within budget");
         Check(legacy.ObjectSelection==null&&legacy.Experiment==null,"dev3 library fixed unchanged");

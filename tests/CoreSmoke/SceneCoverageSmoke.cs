@@ -46,9 +46,14 @@ internal static class SceneCoverageSmoke
                 var old=source.SelectSceneExperiment(view,quality,SceneCoverageMode.CenterTileCoverageFine);
                 var fast=source.SelectSceneExperiment(view,quality,SceneCoverageMode.CenterTileCoverageFineFast);
                 Check(old.EligibleCount==fast.EligibleCount&&old.SourceIds.SequenceEqual(fast.SourceIds),$"exact fast quota parity trial={trial} budget={budget} heap={dedicated}");
+                var weight2=source.SelectSceneExperiment(view,quality,SceneCoverageMode.CenterTileCoverageFineWeight2);
+                var reference=source.SelectSceneExperiment(view,quality,SceneCoverageMode.CenterTileCoverageFineWeight2Reference);
+                var live=source.Select(view,quality with {SceneSelection=SceneSelectionMode.CenterTileCoverageFineWeight2});
+                Check(weight2.EligibleCount==reference.EligibleCount&&weight2.SourceIds.SequenceEqual(reference.SourceIds),"Weight2 full-sort parity");
+                Check(live.EligibleCount==weight2.EligibleCount&&live.SourceIds.SequenceEqual(weight2.SourceIds),"live Weight2 static parity");
             }
         }
-        Console.WriteLine("PASS: 168 exact dev5/fast tile parity comparisons (ties, rejection, quotas and both heaps)");
+        Console.WriteLine("PASS: 168 comparisons each: dev5/fast tile, Weight2 full-sort/fast, static/live Weight2");
         Console.WriteLine("PASS: Scene coverage baseline parity, cost, quota spread, count, order, saturation, cancellation");
     }
 }
