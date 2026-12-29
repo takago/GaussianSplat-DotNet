@@ -132,7 +132,7 @@ public static partial class ScreenAreaSelector
         return levels;
     }
 
-    private static int AllocateRoundedRect(ReadOnlySpan<TileCandidate> candidates,int[] counts,int sourceCount,int target,int nx,int ny,double peak,bool dedicated,CancellationToken token) {
+    private static int[] AllocateRoundedRect(ReadOnlySpan<TileCandidate> candidates,int[] counts,int sourceCount,int target,int nx,int ny,double peak,bool dedicated,CancellationToken token) {
         int tiles=counts.Length;var quota=new int[tiles];var weights=new double[tiles];
         for(int t=0;t<tiles;t++)if(counts[t]>0)weights[t]=Math.Sqrt(counts[t])*CenterWeight((t%nx+.5)/nx,(t/ nx+.5)/ny,peak);
         const int shellCount=12;var levels=RoundedRectLevels(nx,ny,shellCount);
