@@ -1,7 +1,7 @@
 namespace GaussianSplat.Core;
 
 /// <summary>Static developer-only Scene comparisons. No effect on live selection or saved settings.</summary>
-public enum SceneCoverageMode { Dynamic, CostZero, CostHigh, CenterWeighted, TileCoverage, CenterTileCoverage, CenterTileCoverageFine, CenterWeighted2, CenterWeighted3, CenterTileCoverageFineFast, CenterTileCoverageFine25, CenterTileCoverageFine50, CenterTileCoverageFineWeight2 }
+public enum SceneCoverageMode { Dynamic, CostZero, CostHigh, CenterWeighted, TileCoverage, CenterTileCoverage, CenterTileCoverageFine, CenterWeighted2, CenterWeighted3, CenterTileCoverageFineFast, CenterTileCoverageFine25, CenterTileCoverageFine50, CenterTileCoverageFineWeight2, DynamicAdaptive, TileFineAdaptive, TileWeight2Adaptive, TileWeight2Tangential, TileWeight2Structure }
 
 public static partial class ScreenAreaSelector
 {
@@ -16,6 +16,7 @@ public static partial class ScreenAreaSelector
         DynamicQuality quality, SceneCoverageMode mode, CancellationToken token=default) {
         quality.Validate();token.ThrowIfCancellationRequested();
         if(!Enum.IsDefined(mode))throw new ArgumentOutOfRangeException(nameof(mode));
+        mode=SceneSizeCorrection.BaseMode(mode);
         if(mode is SceneCoverageMode.Dynamic or SceneCoverageMode.CostZero or SceneCoverageMode.CostHigh) {
             double penalty=mode==SceneCoverageMode.CostZero?0:mode==SceneCoverageMode.CostHigh?4:quality.CostPenalty;
             return SelectWithClip(splats,view.Camera,quality.Budget,quality.Radius,.2,token,null,null,0,0,penalty,view.Near,view.Far,

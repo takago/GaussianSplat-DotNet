@@ -384,6 +384,7 @@ FastKernelSmoke.Run();
 FixedHeapSmoke.Run();
 JacobianSmoke.Run();
 SceneCoverageSmoke.Run();
+SceneScaleSmoke.Run();
 
 // v0.2.1-dev1: exact bounded importance, canonical screen selection, and opt-in settings.
 {

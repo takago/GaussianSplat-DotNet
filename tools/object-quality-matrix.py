@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 LIMIT = 2_097_152
 BASELINE_MODES = ['Uniform', 'Importance', 'ImportanceArea', 'SurfaceArea', 'FixedScreenArea', 'Dynamic']
 MODES = BASELINE_MODES + ['SpatialSurfaceArea', 'LocalCoverage', 'LocalCoverageFine', 'LocalCoverageUltraFine', 'LocalCoverageFineScale125', 'LocalCoverageFineScale150', 'LocalCoverageFineScale200', 'LocalCoverageFineAdaptive', 'LocalCoverageFineTangential']
-SCENE_MODES = ['Dynamic', 'CostZero', 'CostHigh', 'CenterWeighted', 'TileCoverage', 'CenterTileCoverage', 'CenterTileCoverageFine', 'CenterWeighted2', 'CenterWeighted3', 'CenterTileCoverageFineFast', 'CenterTileCoverageFine25', 'CenterTileCoverageFine50', 'CenterTileCoverageFineWeight2']
+SCENE_MODES = ['Dynamic', 'CostZero', 'CostHigh', 'CenterWeighted', 'TileCoverage', 'CenterTileCoverage', 'CenterTileCoverageFine', 'CenterWeighted2', 'CenterWeighted3', 'CenterTileCoverageFineFast', 'CenterTileCoverageFine25', 'CenterTileCoverageFine50', 'CenterTileCoverageFineWeight2', 'DynamicAdaptive', 'TileFineAdaptive', 'TileWeight2Adaptive', 'TileWeight2Tangential', 'TileWeight2Structure']
 read_ppm = runpy.run_path(str(ROOT/'tools/reference-matrix.py'))['read_ppm']
 sha256 = runpy.run_path(str(ROOT/'tools/reference-matrix.py'))['sha256']
 
@@ -174,6 +174,13 @@ def parse_log(log):
     hashes=re.findall(r'^SceneSelectionHash sha256=([0-9a-f]{64})$',text,re.M)
     if len(hashes)>1:raise ValueError('Duplicate Scene selection hash')
     if hashes:stats['selection_sha256']=hashes[0]
+    scales=[s for s in text.splitlines() if s.startswith('SceneScale ')]
+    if len(scales)>1:raise ValueError('Duplicate SceneScale statistics')
+    if scales:
+        values=dict(re.findall(r'(\w+)=([^\s]+)',scales[0]))
+        for k in ('expanded','guard_limited'):stats['scale_'+k]=int(values[k])
+        for k in ('mean_scale','max_scale','area_ratio','analysis_ms','apply_ms'):stats['scale_'+k]=float(values[k])
+        if not (0<=stats['scale_expanded']<=stats['N'] and 0<=stats['scale_guard_limited']<=stats['N'] and 1<=stats['scale_mean_scale']<=stats['scale_max_scale']<=2.000001 and 1-1e-6<=stats['scale_area_ratio']<=4.00001 and all(math.isfinite(stats['scale_'+k]) and stats['scale_'+k]>=0 for k in ('analysis_ms','apply_ms'))):raise ValueError('Invalid SceneScale statistics')
     return stats
 
 
@@ -225,7 +232,7 @@ def pair(a,dest,model,mode,budget,radius,guard,view):
     w=capture(a,dest,model,mode,budget,radius,guard,view,'white')
     for k in ('source','valid','N','eligible','norm_scale','yaw','pitch','distance_factor','radius')+ (('source_x','source_y','source_z','scene_size','near','far','inside_bounds') if a.kind=='scene' else ()):
         if b[k]!=w[k]: raise ValueError(f'Black/white mismatch: {k}')
-    for k in ('reference_camera_index','reference_fx','reference_fy','selection_sha256'):
+    for k in ('reference_camera_index','reference_fx','reference_fy','selection_sha256','scale_expanded','scale_guard_limited','scale_mean_scale','scale_max_scale','scale_area_ratio'):
         if b.get(k)!=w.get(k):raise ValueError(f'Black/white mismatch: {k}')
     return b,w
 
@@ -247,7 +254,7 @@ def aggregate(rows):
     result=[]
     for key,rs in groups.items():
         o=dict(zip(('model','mode','budget','radius','guard'),key));o['views']=len(rs);o['metric_valid_views']=sum(all(r[k] is not None for k in ('center_gap_fraction','tile_gap_gt_05_fraction','all_gap_fraction')) for r in rs);o['background_unverified_views']=sum(r['ref_background_signal_pixels']==0 or r['candidate_background_signal_pixels']==0 for r in rs)
-        for k in ('all_gap_fraction','center_gap_fraction','interior_gap_fraction','tile_gap_gt_05_fraction','silhouette_proxy_iou','false_coverage_fraction','sensitivity_mae','select_ms','model_ms','peak_rss_kib'):
+        for k in ('all_gap_fraction','center_gap_fraction','interior_gap_fraction','tile_gap_gt_05_fraction','silhouette_proxy_iou','false_coverage_fraction','sensitivity_mae','select_ms','model_ms','peak_rss_kib','scale_expanded','scale_guard_limited','scale_mean_scale','scale_max_scale','scale_area_ratio','scale_analysis_ms','scale_apply_ms'):
             values=[r[k] for r in rs if r.get(k) is not None]
             o[k+'_mean']=float(np.mean(values)) if values else None
             o[k+'_worst']=(min(values) if k=='silhouette_proxy_iou' else max(values)) if values else None
@@ -433,6 +440,7 @@ def main():
                                 row=dict(model=name,mode=mode,budget=n,radius=radius,guard=guard,view=str(view),yaw=view[0],pitch=view[1],distance_factor=view[2],**{k:b[k] for k in ('source','valid','N','eligible','select_ms','model_ms','load_ms','renderer_ms','data_upload_ms','index_upload_ms','sort_ms','managed_bytes','wall_ms','peak_rss_kib')},**m)
                                 row.update(ref_png=str((ref/'black.png').relative_to(dest)),candidate_png=str((d/'black.png').relative_to(dest)),white_png=str((d/'white.png').relative_to(dest)),overlay_png=str((d/'holes.png').relative_to(dest)),tiles_png=str((d/'tiles.png').relative_to(dest)))
                                 if a.kind=='scene': row.update(selection_sha256=b.get('selection_sha256'),select_ms_white=w['select_ms'],distance_factor=None,**{k:b[k] for k in ('source_x','source_y','source_z','scene_size','near','far','inside_bounds')})
+                                if a.kind=='scene':row.update({k:v for k,v in b.items() if k.startswith('scale_')})
                                 if a.scene_cameras:row.update(**{k:b[k] for k in ('reference_camera_index','reference_fx','reference_fy')})
                                 rows.append(row)
                             except (OSError,ValueError,RuntimeError,subprocess.TimeoutExpired) as e:errors.append(f'{label} {n} {mode}: {e}')

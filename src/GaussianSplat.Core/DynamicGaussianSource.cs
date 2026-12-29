@@ -117,6 +117,13 @@ public sealed class DynamicGaussianSource
             ObjectSizeCorrection.Apply(model.Splats,ids,result.Splats,mode,token);
         return result;
     }
+    public GaussianModel CreateSceneExperimentModel(int[] ids,int eligible,SceneCoverageMode mode,SelectionCamera view,bool guard,out SceneScaleStats stats,CancellationToken token=default) {
+        token.ThrowIfCancellationRequested();
+        if(!Enum.IsDefined(mode)||eligible<ids.Length||eligible>Count)throw new ArgumentException("Invalid scene correction parameters.");
+        var result=CreateModel(ids);
+        stats=SceneSizeCorrection.Apply(model.Splats,ids,result.Splats,eligible,mode,view.Camera,guard,token);
+        return result;
+    }
     public GaussianModel CreateModel(int[] ids) {
         var selected=new Gaussian[ids.Length];int last=-1;
         for(int i=0;i<ids.Length;i++) { int id=ids[i];if(id<=last||id>=Count)throw new ArgumentException("Invalid source IDs");var g=model.Splats[id];selected[i]=new(Normalization.Point(g.Center),Normalization.Axis(g.AxisX),Normalization.Axis(g.AxisY),Normalization.Axis(g.AxisZ),g.Rgba);last=id; }

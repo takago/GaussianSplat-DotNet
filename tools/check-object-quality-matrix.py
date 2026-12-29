@@ -47,6 +47,7 @@ print(f'ObjectCapture mode={mode} yaw={yaw} source=100 valid=100 N={n} eligible=
 if command=='--scene-capture':
  import hashlib
  print('SceneSelectionHash sha256='+hashlib.sha256(str(n).encode()).hexdigest())
+ if mode!='Full':print('SceneScale expanded=0 guard_limited=0 mean_scale=1 max_scale=1 area_ratio=1 analysis_ms=0 apply_ms=0')
  x,y,z,size,*ref=extra
  if ref:
   camera=json.loads(pathlib.Path(ref[0]).read_text())[int(ref[1])]

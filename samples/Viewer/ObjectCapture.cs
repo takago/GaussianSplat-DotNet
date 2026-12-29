@@ -65,6 +65,7 @@ internal static class ObjectCapture
         }
         var watch=Stopwatch.StartNew();
         ObjectSelectionResult selection;
+        SelectionCamera? sceneSelectionView=null;
         if(mode==ObjectSelectionMode.Full){if(source.Count>budget)throw new InvalidOperationException("Full budget is smaller than valid count.");selection=new(ViewerRenderPolicy.FixedIds(source.Count,budget),source.Count,watch.Elapsed.TotalMilliseconds);}
         else if(mode==ObjectSelectionMode.Dynamic){
             SelectionCamera selectionView;
@@ -73,6 +74,7 @@ internal static class ObjectCapture
                 if(!Matrix4x4.Invert(camera.CameraToWorld,out var view))throw new InvalidOperationException("Invalid scene camera.");
                 selectionView=source.CameraFor(Matrix4x4.Identity,new SelectionView(view,60,width,height,sceneNear,200));
             } else selectionView=ObjectExperiment.SelectionViewFor(source,camera);
+            if(sceneExperiment)sceneSelectionView=selectionView;
             var q=DynamicQuality.ViewerDefaults(budget) with {Radius=radius};
             var result=sceneExperiment?source.SelectSceneExperiment(selectionView,q,sceneMode):source.Select(selectionView,q);
             if(result.SourceIds.Length==0)throw new InvalidOperationException("No eligible Gaussian in diagnostic view.");
@@ -80,7 +82,9 @@ internal static class ObjectCapture
         } else selection=ObjectExperiment.Select(source,mode,DynamicQuality.ViewerDefaults(budget) with {Radius=radius},yaw);
         // Hash source IDs outside selection/model timing (supported hosts are little endian).
         if(scene)Console.WriteLine("SceneSelectionHash sha256="+Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Runtime.InteropServices.MemoryMarshal.AsBytes(selection.Ids.AsSpan()))).ToLowerInvariant());
-        watch.Restart();var model=source.CreateObjectModel(selection.Ids,mode);
+        watch.Restart();SceneScaleStats scaleStats=default;
+        var model=sceneExperiment?source.CreateSceneExperimentModel(selection.Ids,selection.Eligible,sceneMode,sceneSelectionView!.Value,guard,out scaleStats):source.CreateObjectModel(selection.Ids,mode);
+        if(sceneExperiment)Console.WriteLine(FormattableString.Invariant($"SceneScale expanded={scaleStats.Expanded} guard_limited={scaleStats.GuardLimited} mean_scale={scaleStats.MeanScale:G9} max_scale={scaleStats.MaxScale:G9} area_ratio={scaleStats.AreaRatio:G9} analysis_ms={scaleStats.AnalysisMilliseconds:F2} apply_ms={scaleStats.ApplyMilliseconds:F2}"));
         Console.WriteLine(FormattableString.Invariant($"ObjectCapture mode={(sceneExperiment?sceneMode.ToString():mode.ToString())} yaw={yaw} source={source.SourceCount} valid={source.Count} N={model.Splats.Length} eligible={selection.Eligible} select_ms={selection.Milliseconds:F2} model_ms={watch.Elapsed.TotalMilliseconds:F2} radius={radius} guard={guard} background={(white?"white":"black")} norm_center={source.Normalization.Center} norm_scale={source.Normalization.Scale:G9} load_ms={loadMs:F2} pitch={pitch:G} distance_factor={distanceFactor:G}"));
         if(scene)Console.WriteLine(FormattableString.Invariant($"SceneCapture source_x={sourcePosition.X:G9} source_y={sourcePosition.Y:G9} source_z={sourcePosition.Z:G9} scene_size={fitSize:G9} near={sceneNear:G9} far={sceneFar:G9} inside_bounds={camera.Position.X>=source.Minimum.X&&camera.Position.X<=source.Maximum.X&&camera.Position.Y>=source.Minimum.Y&&camera.Position.Y<=source.Maximum.Y&&camera.Position.Z>=source.Minimum.Z&&camera.Position.Z<=source.Maximum.Z}"));
         if(sourceReference!=null)Console.WriteLine(FormattableString.Invariant($"SceneReference index={referenceIndex} fx={camera.Fx:G9} fy={camera.Fy:G9}"));

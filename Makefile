@@ -124,3 +124,8 @@ object-quality-matrix-test:
 .PHONY: dev6-evaluation-test
 dev6-evaluation-test:
 	python3 tools/check-dev6-evaluate.py
+
+# v0.2.3-dev7 offline report checks (distinct from historical v0.1.7 dev7-test).
+.PHONY: dev7-evaluation-test
+dev7-evaluation-test:
+	python3 tools/check-dev7-evaluate.py
