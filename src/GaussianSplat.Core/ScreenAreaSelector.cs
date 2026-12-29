@@ -47,7 +47,7 @@ public static partial class ScreenAreaSelector
                 if ((uint)id < (uint)sourceCount) previous[id >> 5] |= 1u << (id & 31);
         // ReferenceCamera.Load validates and normalizes the OpenCV rotation columns.
         // Min-heap: the worst retained candidate is the lowest score, then largest ID.
-        bool tiled=sceneMode==SceneSelectionMode.CenterTileCoverageFineWeight2;
+        bool tiled=sceneMode!=SceneSelectionMode.ScreenArea;
         using var tileCandidates=tiled?new LiveTileCandidates(splats.Length):null;
         var heap = new SelectionTopK(tiled?0:Math.Min(count, splats.Length),dedicatedHeap);
         int capacity = Math.Min(count, splats.Length), eligible = 0;
@@ -147,7 +147,7 @@ public static partial class ScreenAreaSelector
         if(eligible==0)reserve?.Clear();
         int reserved=reserve?.Count??0;
         while(heap.Count+reserved>capacity)heap.RemoveWorst();
-        int[]? tiledIds=tileCandidates?.Select(Math.Min(eligible,capacity-reserved),dedicatedHeap,cancellationToken);
+        int[]? tiledIds=tileCandidates?.Select(Math.Min(eligible,capacity-reserved),dedicatedHeap,cancellationToken,sceneMode);
         var ids = new int[(tiledIds?.Length??heap.Count)+reserved];
         // Export is sorted by original record ID, so the heap need not be drained
         // in score order (which would cost another O(K log K)).

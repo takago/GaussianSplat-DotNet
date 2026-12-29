@@ -10,19 +10,21 @@ using StereoKit;
 internal static class SceneLiveSweep
 {
     public static int Run(string[] args) {
-        if(args.Length is not (8 or 10))throw new ArgumentException("--scene-live-sweep MODEL A|B|C|D BUDGET OUTPUT.csv WIDTH HEIGHT SECONDS room|train [CAMERAS INDEX]");
+        if(args.Length is not (8 or 10))throw new ArgumentException("--scene-live-sweep MODEL A|B|C|D|Weight2|Weight4|Weight8|CenterFirst50|CenterFirst75|CenterFirst90 BUDGET OUTPUT.csv WIDTH HEIGHT SECONDS room|train [CAMERAS INDEX]");
         string mode=args[1],kind=args[7];
         int budget=int.Parse(args[2],CultureInfo.InvariantCulture),width=int.Parse(args[4],CultureInfo.InvariantCulture),height=int.Parse(args[5],CultureInfo.InvariantCulture);
         double seconds=double.Parse(args[6],CultureInfo.InvariantCulture);
-        if(mode is not ("A" or "B" or "C" or "D")||kind is not ("room" or "train")|| (kind=="train")!=(args.Length==10)||
+        if(kind is not ("room" or "train")|| (kind=="train"&&args.Length!=10)||
             width<320||width>3840||height<240||height>2160||!double.IsFinite(seconds)||seconds<4||seconds>120)throw new ArgumentException("Invalid live sweep settings.");
-        var q=DynamicQuality.ViewerDefaults(budget,1) with {SceneSelection=mode=="A"?SceneSelectionMode.ScreenArea:SceneSelectionMode.CenterTileCoverageFineWeight2,
-            PrefetchEnabled=mode is "A" or "D",Retention=mode=="B"?0:.15f,Margin=mode=="B"?0:.15f};q.Validate();
+        var selection=mode switch {"A"=>SceneSelectionMode.ScreenArea,"B" or "C" or "D"=>SceneSelectionMode.CenterTileCoverageFineWeight2,_=>SceneSelectionModes.Parse(mode)};
+        var q=DynamicQuality.ViewerDefaults(budget,1) with {SceneSelection=selection,
+            PrefetchEnabled=mode is not ("B" or "C"),Retention=mode=="B"?0:.15f,Margin=mode=="B"?0:.15f};q.Validate();
+        Console.WriteLine($"LiveSweepStart mode={mode} scene_selection={selection} model={args[0]}");Console.Out.Flush();
         string output=Path.GetFullPath(args[3]);if(File.Exists(output))throw new IOException("Output exists: "+output);
         Directory.CreateDirectory(Path.GetDirectoryName(output)!);
         var source=DynamicGaussianSource.Load(args[0],8);
         ReferenceCamera? reference=null;
-        if(kind=="train") {
+        if(args.Length==10) {
             var cameras=ReferenceCamera.Load(args[8]);var c=cameras[int.Parse(args[9],CultureInfo.InvariantCulture)];
             reference=c with {Width=width,Height=height,Fx=c.Fx*width/c.Width,Fy=c.Fy*height/c.Height};
         }

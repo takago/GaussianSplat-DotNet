@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 LIMIT = 2_097_152
 BASELINE_MODES = ['Uniform', 'Importance', 'ImportanceArea', 'SurfaceArea', 'FixedScreenArea', 'Dynamic']
 MODES = BASELINE_MODES + ['SpatialSurfaceArea', 'LocalCoverage', 'LocalCoverageFine', 'LocalCoverageUltraFine', 'LocalCoverageFineScale125', 'LocalCoverageFineScale150', 'LocalCoverageFineScale200', 'LocalCoverageFineAdaptive', 'LocalCoverageFineTangential']
-SCENE_MODES = ['Dynamic', 'CostZero', 'CostHigh', 'CenterWeighted', 'TileCoverage', 'CenterTileCoverage', 'CenterTileCoverageFine', 'CenterWeighted2', 'CenterWeighted3', 'CenterTileCoverageFineFast', 'CenterTileCoverageFine25', 'CenterTileCoverageFine50', 'CenterTileCoverageFineWeight2', 'DynamicAdaptive', 'TileFineAdaptive', 'TileWeight2Adaptive', 'TileWeight2Tangential', 'TileWeight2Structure', 'TileWeight2Soft125', 'TileWeight2Soft150', 'TileWeight2Soft175', 'TileWeight2Relaxed150', 'LiveWeight2']
+SCENE_MODES = ['Dynamic', 'CostZero', 'CostHigh', 'CenterWeighted', 'TileCoverage', 'CenterTileCoverage', 'CenterTileCoverageFine', 'CenterWeighted2', 'CenterWeighted3', 'CenterTileCoverageFineFast', 'CenterTileCoverageFine25', 'CenterTileCoverageFine50', 'CenterTileCoverageFineWeight2', 'DynamicAdaptive', 'TileFineAdaptive', 'TileWeight2Adaptive', 'TileWeight2Tangential', 'TileWeight2Structure', 'TileWeight2Soft125', 'TileWeight2Soft150', 'TileWeight2Soft175', 'TileWeight2Relaxed150', 'LiveWeight2', 'LiveWeight4', 'LiveWeight8', 'LiveCenterFirst50', 'LiveCenterFirst75', 'LiveCenterFirst90']
 MERGE_MODES = [f'Merge{p}{m}' for p in (75,50,25) for m in ('Full','Dynamic','Tile')]
 MERGE_MODES += [f'Merge{p}{policy}{m}' for p,policy in ((75,'Overlap'),(50,'Wide')) for m in ('Full','Dynamic','Tile')]
 MERGE_DIAGNOSTICS=('policy','probes','probe_limited','early_stopped',*('reject_'+k for k in ('used','color','alpha','shape','orientation','depth','distance','covariance','growth','invalid')))
@@ -93,6 +93,8 @@ def metrics(rb,rw,cb,cw):
         tile_gap_gt_20_fraction=frac(sum(x>.20 for x in ratios),len(ratios)),
         tile_gap_p95=float(np.percentile(ratios,95)) if ratios else None,
         silhouette_proxy_iou=frac(int((rs&cs).sum()),int((rs|cs).sum())),
+        center_iou=frac(int((rs&cs&center).sum()),int(((rs|cs)&center).sum())),
+        center_psnr_black_db=psnr(rb[center],cb[center]),center_psnr_white_db=psnr(rw[center],cw[center]),
         false_coverage_fraction=frac(int(((r>=.9)&(c<.5)).sum()),int((r>=.9).sum())),
         sensitivity_mae=float(np.mean(abs(r-c))),psnr_black_db=psnr(rb,cb),psnr_white_db=psnr(rw,cw),
         ref_background_signal_pixels=int((r>.75).sum()),candidate_background_signal_pixels=int((c>.75).sum()),
@@ -287,11 +289,11 @@ def aggregate(rows):
     result=[]
     for key,rs in groups.items():
         o=dict(zip(('model','mode','budget','radius','guard'),key));o['views']=len(rs);o['metric_valid_views']=sum(all(r[k] is not None for k in ('center_gap_fraction','tile_gap_gt_05_fraction','all_gap_fraction')) for r in rs);o['background_unverified_views']=sum(r['ref_background_signal_pixels']==0 or r['candidate_background_signal_pixels']==0 for r in rs)
-        for k in ('all_gap_fraction','center_gap_fraction','interior_gap_fraction','tile_gap_gt_05_fraction','silhouette_proxy_iou','false_coverage_fraction','sensitivity_mae','select_ms','model_ms','peak_rss_kib','scale_expanded','scale_guard_limited','scale_mean_scale','scale_max_scale','scale_area_ratio','scale_analysis_ms','scale_apply_ms','scale_projected_area_ratio','scale_cache_hit','merge_input','merge_output','merge_target','merge_passes','merge_alpha_clamped'):
+        for k in ('all_gap_fraction','center_gap_fraction','edge_gap_fraction','interior_gap_fraction','tile_gap_gt_05_fraction','silhouette_proxy_iou','center_iou','false_coverage_fraction','sensitivity_mae','select_ms','model_ms','peak_rss_kib','scale_expanded','scale_guard_limited','scale_mean_scale','scale_max_scale','scale_area_ratio','scale_analysis_ms','scale_apply_ms','scale_projected_area_ratio','scale_cache_hit','merge_input','merge_output','merge_target','merge_passes','merge_alpha_clamped'):
             values=[r[k] for r in rs if r.get(k) is not None]
             o[k+'_mean']=float(np.mean(values)) if values else None
-            o[k+'_worst']=(min(values) if k=='silhouette_proxy_iou' else max(values)) if values else None
-        for k in ('psnr_black_db','psnr_white_db'):
+            o[k+'_worst']=(min(values) if k in ('silhouette_proxy_iou','center_iou') else max(values)) if values else None
+        for k in ('psnr_black_db','psnr_white_db','center_psnr_black_db','center_psnr_white_db'):
             values=[float(r[k]) for r in rs if r.get(k) not in (None,'inf')]
             o[k+'_finite_mean']=float(np.mean(values)) if values else None
             o[k+'_perfect_views']=sum(r.get(k)=='inf' for r in rs)
@@ -324,7 +326,7 @@ def matched_scene(rows,planned):
             ranked=[]
             for mode in modes:
                 q=dict(zip(('model','budget','radius','guard'),key),mode=mode,subset=label,matched_views=len(selected),planned_views=expected,unverified_views=unverified,unequal_count_views=unequal,exact_budget_views=len(valid),shortfall_views=len(short))
-                for metric in (*metrics,'select_ms','peak_rss_kib','false_coverage_fraction','psnr_black_db','psnr_white_db'):
+                for metric in (*metrics,'edge_gap_fraction','center_iou','center_psnr_black_db','center_psnr_white_db','select_ms','peak_rss_kib','false_coverage_fraction','psnr_black_db','psnr_white_db'):
                     vals=[float(v[mode][metric]) for v in selected if v[mode].get(metric) not in (None,'inf')]
                     q[metric+'_mean']=float(np.mean(vals)) if vals else None
                     if metric=='center_gap_fraction':q[metric+'_worst']=max(vals) if vals else None

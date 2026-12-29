@@ -3,6 +3,33 @@ using GaussianSplat.Core;
 
 internal static class LiveTileSmoke
 {
+    private static void CenterFirstChecks() {
+        static void Check(bool ok,string msg){if(!ok)throw new Exception("FAIL: dev12 "+msg);}
+        // Central candidates deliberately weaker than peripheral candidates.
+        var data=Enumerable.Range(0,240).Select(i=>Gaussian.Create(
+            new Vector3(i<120?0:1.05f,0,2),new Vector3(i<120?.015f:.06f),Quaternion.Identity,Vector4.One)).ToArray();
+        var source=DynamicGaussianSource.FromModel(new GaussianModel(data));
+        var c=new ReferenceCamera("center",640,480,500,500,Vector3.Zero,Vector3.UnitX,Vector3.UnitY,Vector3.UnitZ);
+        var view=new SelectionCamera(c,.2,200,.1f);
+        foreach(var (mode,percent,experiment) in new[]{
+            (SceneSelectionMode.CenterTileCoverageFineWeight2,0,SceneCoverageMode.LiveWeight2),
+            (SceneSelectionMode.Weight4,0,SceneCoverageMode.LiveWeight4),(SceneSelectionMode.Weight8,0,SceneCoverageMode.LiveWeight8),
+            (SceneSelectionMode.CenterFirst50,50,SceneCoverageMode.LiveCenterFirst50),
+            (SceneSelectionMode.CenterFirst75,75,SceneCoverageMode.LiveCenterFirst75),
+            (SceneSelectionMode.CenterFirst90,90,SceneCoverageMode.LiveCenterFirst90)}) {
+            var q=DynamicQuality.ViewerDefaults(100) with {SceneSelection=mode,Margin=0,Retention=0};
+            var r=source.Select(view,q);
+            Check(r.SourceIds.Length==100&&r.SourceIds.SequenceEqual(r.SourceIds.Distinct().Order()),"budget/unique sorted");
+            Check(r.SourceIds.Count(i=>i<120)>=percent,"central quota");
+            Check(r.SourceIds.SequenceEqual(source.SelectSceneExperiment(view,q,experiment).SourceIds),"static/live parity");
+            Check(r.SourceIds.SequenceEqual(source.Select(view,q with {DedicatedSelectionHeap=false}).SourceIds),"heap parity");
+            Check(source.Select(view,q with {Budget=300}).SourceIds.SequenceEqual(Enumerable.Range(0,240)),"full saturation");
+            var few=DynamicGaussianSource.FromModel(new GaussianModel(data.Skip(110).ToArray()));
+            var under=few.Select(view,q);
+            Check(under.SourceIds.Length==100&&under.SourceIds.Count(i=>i<10)>=Math.Min(10,percent),"central shortfall recycled");
+        }
+        Console.WriteLine("PASS: dev12 center quotas, shortfall, full saturation, heap/static parity");
+    }
     public static void Run() {
         static void Check(bool ok,string name){if(!ok)throw new Exception("FAIL: dev11 "+name);}
         var data=Enumerable.Range(0,60).Select(i=>Gaussian.Create(new Vector3(i<20?0:i<40?1.95f:-1.95f,0,2),new Vector3(.02f),Quaternion.Identity,Vector4.One)).ToArray();
@@ -11,8 +38,8 @@ internal static class LiveTileSmoke
         var view=new SelectionCamera(c,.2,200,.1f);
         var right=view with {Camera=c with {Forward=Vector3.Normalize(new Vector3(.5f,0,1))}};
         var future=view with {Camera=c with {Position=new Vector3(1.95f,0,0)}};
-        foreach(bool dedicated in new[]{false,true})foreach(bool jacobian in new[]{false,true}) {
-            var q=DynamicQuality.ViewerDefaults(10) with {SceneSelection=SceneSelectionMode.CenterTileCoverageFineWeight2,DedicatedSelectionHeap=dedicated,JacobianSelection=jacobian};
+        foreach(var mode in Enum.GetValues<SceneSelectionMode>().Where(m=>m!=SceneSelectionMode.ScreenArea))foreach(bool dedicated in new[]{false,true})foreach(bool jacobian in new[]{false,true}) {
+            var q=DynamicQuality.ViewerDefaults(10) with {SceneSelection=mode,DedicatedSelectionHeap=dedicated,JacobianSelection=jacobian};
             var prior=source.Select(view,q).SourceIds;
             var expected=source.Select(view,q,prior);
             var reduced=source.Select(view,q with {Budget=9},prior);
@@ -34,6 +61,7 @@ internal static class LiveTileSmoke
             try{source.Select(view,q,prior,new CancellationToken(true));throw new Exception("Missing cancellation");}catch(OperationCanceledException){}
             Parallel.For(0,8,_=>Check(source.Select(view,q,prior).SourceIds.SequenceEqual(expected.SourceIds),"parallel pooled lease isolation"));
         }
+        CenterFirstChecks();
         var path=Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".json");
         try {
             var q=DynamicQuality.ViewerDefaults() with {SceneSelection=SceneSelectionMode.CenterTileCoverageFineWeight2,AdaptiveObjectSelection=true};

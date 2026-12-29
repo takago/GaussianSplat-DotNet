@@ -31,14 +31,16 @@ public static partial class ScreenAreaSelector
             }
             data[used++]=new(id,tile,score);counts[tile]++;
         }
-        public int[] Select(int target,bool dedicated,CancellationToken token) {
+        public int[] Select(int target,bool dedicated,CancellationToken token,SceneSelectionMode mode) {
             if(target==0)return [];
             if(target==used) {
                 var all=new int[used];
                 for(int i=0;i<used;i++){if((i&4095)==0)token.ThrowIfCancellationRequested();all[i]=data[i].Id;}
                 return all;
             }
-            return SelectQuotaFast(data.AsSpan(0,used),counts,limit,target,32,20,2,75,dedicated,token);
+            double peak=mode switch {SceneSelectionMode.Weight4=>4,SceneSelectionMode.Weight8=>8,_=>2};
+            int centerPercent=mode switch {SceneSelectionMode.CenterFirst50=>50,SceneSelectionMode.CenterFirst75=>75,SceneSelectionMode.CenterFirst90=>90,_=>0};
+            return SelectQuotaFast(data.AsSpan(0,used),counts,limit,target,32,20,peak,75,dedicated,token,centerPercent);
         }
         public void Dispose()=>ArrayPool<TileCandidate>.Shared.Return(data);
     }

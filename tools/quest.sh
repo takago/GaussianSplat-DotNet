@@ -95,6 +95,16 @@ case "${1:-}" in
      --ez live_preview true --ef preview_radius "$radius" --ez preview_panel "$panel" --ez live_grid "$grid" --ez live_stable "$stable" --ez live_update "$update" \
      --ef live_scale "$scale" --ez live_draw "$draw" --ez live_freeze_sort "$freeze" --ez live_tight "$tight" --ez live_fast "$fast" --ef live_period "$period" --ef live_cost "$cost" --ez live_project_fast "$projectfast"
    ;;
+ scene-start)
+   mode=${2:-Weight2}; count=${3:-50000}; radius=${4:-2}; scale=${5:-0.75}
+   [[ $# -le 5 ]] || exit 2
+   case "$mode" in ScreenArea|Weight2|Weight4|Weight8|CenterFirst50|CenterFirst75|CenterFirst90) ;; *) echo 'Invalid Scene mode' >&2; exit 2;; esac
+   [[ "$count" =~ ^[0-9]{1,6}$ && $((10#$count)) -ge 1000 && $((10#$count)) -le 300000 ]] || exit 2
+   case "$radius" in 1|1.0|1.25|1.5|1.75|2|2.0|2.25|2.5|2.75|3|3.0) ;; *) exit 2;; esac
+   case "$scale" in 0.5|0.50|0.6|0.60|0.65|0.7|0.70|0.75|0.8|0.80|0.85|0.9|0.90|0.95|1|1.0|1.00) ;; *) exit 2;; esac
+   "$ADB" shell am force-stop "$pkg"
+   "$ADB" shell am start -W -n "$pkg/.MainActivity" --ez dynamic_viewer true --ez selection_candidate true --es scene_selection "$mode" --ei max_gaussians "$((10#$count))" --ef preview_radius "$radius" --ef live_scale "$scale"
+   ;;
  candidate-start|baseline-start)
    # Session-only A/B override; keep launcher defaults and stored presets.
    flag=false; [[ "$1" != candidate-start ]] || flag=true
@@ -154,5 +164,5 @@ case "${1:-}" in
    ;;
  log) "$ADB" logcat -s GaussianSplat-XR GaussianSplatViewer StereoKit SK AndroidRuntime DEBUG ;;
  stop) "$ADB" shell am force-stop "$pkg" ;;
- *) echo 'quest.sh build|install|start|candidate-start|baseline-start|legacy-start|preview-start COUNT RADIUS PANEL|perf-start PROFILE [PANEL]|live-start COUNT RADIUS PANEL GRID STABLE UPDATE [SCALE DRAW FREEZE_SORT TIGHT FAST PERIOD COST PROJECT_FAST]|dynamic-start [MODEL COUNT RADIUS SCALE]|push MODEL|push-scene MODEL|push-object MODEL|object-experiment MODE [true|false]|object-experiment-clear|log|stop'; exit 2;;
+ *) echo 'quest.sh build|install|start|candidate-start|baseline-start|scene-start MODE [COUNT RADIUS SCALE]|legacy-start|preview-start COUNT RADIUS PANEL|perf-start PROFILE [PANEL]|live-start COUNT RADIUS PANEL GRID STABLE UPDATE [SCALE DRAW FREEZE_SORT TIGHT FAST PERIOD COST PROJECT_FAST]|dynamic-start [MODEL COUNT RADIUS SCALE]|push MODEL|push-scene MODEL|push-object MODEL|object-experiment MODE [true|false]|object-experiment-clear|log|stop'; exit 2;;
 esac

@@ -1,7 +1,7 @@
 namespace GaussianSplat.Core;
 
 /// <summary>Static developer-only Scene comparisons. No effect on live selection or saved settings.</summary>
-public enum SceneCoverageMode { Dynamic, CostZero, CostHigh, CenterWeighted, TileCoverage, CenterTileCoverage, CenterTileCoverageFine, CenterWeighted2, CenterWeighted3, CenterTileCoverageFineFast, CenterTileCoverageFine25, CenterTileCoverageFine50, CenterTileCoverageFineWeight2, DynamicAdaptive, TileFineAdaptive, TileWeight2Adaptive, TileWeight2Tangential, TileWeight2Structure, TileWeight2Soft125, TileWeight2Soft150, TileWeight2Soft175, TileWeight2Relaxed150, CenterTileCoverageFineWeight2Reference, LiveWeight2 }
+public enum SceneCoverageMode { Dynamic, CostZero, CostHigh, CenterWeighted, TileCoverage, CenterTileCoverage, CenterTileCoverageFine, CenterWeighted2, CenterWeighted3, CenterTileCoverageFineFast, CenterTileCoverageFine25, CenterTileCoverageFine50, CenterTileCoverageFineWeight2, DynamicAdaptive, TileFineAdaptive, TileWeight2Adaptive, TileWeight2Tangential, TileWeight2Structure, TileWeight2Soft125, TileWeight2Soft150, TileWeight2Soft175, TileWeight2Relaxed150, CenterTileCoverageFineWeight2Reference, LiveWeight2, LiveWeight4, LiveWeight8, LiveCenterFirst50, LiveCenterFirst75, LiveCenterFirst90 }
 
 public static partial class ScreenAreaSelector
 {
@@ -22,9 +22,15 @@ public static partial class ScreenAreaSelector
             return SelectWithClip(splats,view.Camera,quality.Budget,quality.Radius,.2,token,null,null,0,0,penalty,view.Near,view.Far,
                 fast:quality.FastSelection,dedicatedHeap:quality.DedicatedSelectionHeap,jacobian:quality.JacobianSelection);
         }
-        if(mode==SceneCoverageMode.LiveWeight2)
+        SceneSelectionMode? liveMode=mode switch {
+            SceneCoverageMode.LiveWeight2=>SceneSelectionMode.CenterTileCoverageFineWeight2,
+            SceneCoverageMode.LiveWeight4=>SceneSelectionMode.Weight4,SceneCoverageMode.LiveWeight8=>SceneSelectionMode.Weight8,
+            SceneCoverageMode.LiveCenterFirst50=>SceneSelectionMode.CenterFirst50,SceneCoverageMode.LiveCenterFirst75=>SceneSelectionMode.CenterFirst75,
+            SceneCoverageMode.LiveCenterFirst90=>SceneSelectionMode.CenterFirst90,_=>null
+        };
+        if(liveMode.HasValue)
             return SelectWithClip(splats,view.Camera,quality.Budget,quality.Radius,.2,token,null,null,0,0,quality.CostPenalty,view.Near,view.Far,
-                fast:quality.FastSelection,dedicatedHeap:quality.DedicatedSelectionHeap,jacobian:quality.JacobianSelection,sceneMode:SceneSelectionMode.CenterTileCoverageFineWeight2);
+                fast:quality.FastSelection,dedicatedHeap:quality.DedicatedSelectionHeap,jacobian:quality.JacobianSelection,sceneMode:liveMode.Value);
         var c=view.Camera;
         if(c.Width<1||c.Height<1||!float.IsFinite(c.Fx)||!float.IsFinite(c.Fy)||c.Fx<=0||c.Fy<=0||!double.IsFinite(view.Near)||!double.IsFinite(view.Far)||view.Near<=0||view.Far<=view.Near)
             throw new ArgumentException("Invalid scene experiment camera.");
@@ -108,19 +114,36 @@ public static partial class ScreenAreaSelector
     // priority queue exactly, then keep bounded top-K in each tile. No full sort,
     // no second projection. A second linear scan fills the disjoint global pool.
     private static int[] SelectQuotaFast(ReadOnlySpan<TileCandidate> candidates,int[] counts,int sourceCount,int target,
-        int nx,int ny,double peak,int reservePercent,bool dedicated,CancellationToken token) {
+        int nx,int ny,double peak,int reservePercent,bool dedicated,CancellationToken token,int centerPercent=0) {
         int tiles=counts.Length;var quota=new int[tiles];var weights=new double[tiles];
-        var queue=new PriorityQueue<int,(double NegativePriority,int Tile)>();
-        for(int t=0;t<tiles;t++)if(counts[t]>0) {
+        for(int t=0;t<tiles;t++)if(counts[t]>0)
             weights[t]=Math.Sqrt(counts[t])*CenterWeight((t%nx+.5)/nx,(t/nx+.5)/ny,peak);
-            queue.Enqueue(t,(-weights[t],t));
+        // Central half of each axis (= 25% of image area). Assign center quotas first,
+        // capped by eligible candidates. Unused quota returns to the ordinary pool.
+        // This guarantees candidate CENTER counts, not actual pixel coverage.
+        int Allocate(int limit,bool centerOnly) {
+            var queue=new PriorityQueue<int,(double NegativePriority,int Tile)>();
+            for(int t=0;t<tiles;t++) {
+                if(quota[t]>=counts[t])continue;
+                double u=(t%nx+.5)/nx,v=(t/nx+.5)/ny;
+                if(centerOnly&&(u<.25||u>=.75||v<.25||v>=.75))continue;
+                queue.Enqueue(t,(-weights[t]/(quota[t]+1),t));
+            }
+            int allocated=0;
+            while(allocated<limit&&queue.TryDequeue(out int tile,out _)) {
+                if((allocated&4095)==0)token.ThrowIfCancellationRequested();
+                allocated++;
+                if(++quota[tile]<counts[tile])queue.Enqueue(tile,(-weights[tile]/(quota[tile]+1),tile));
+            }
+            return allocated;
         }
-        int reserved=(int)((long)target*reservePercent/100);
-        for(int i=0;i<reserved;i++) {
-            if((i&4095)==0)token.ThrowIfCancellationRequested();
-            int tile=queue.Dequeue();
-            if(++quota[tile]<counts[tile])queue.Enqueue(tile,(-weights[tile]/(quota[tile]+1),tile));
-        }
+        int centerReserved=centerPercent>0?Allocate((int)((long)target*centerPercent/100),true):0;
+        // Preserve the original Weight2 allocation exactly when centerPercent=0.
+        // For CenterFirst, allocate 75% of the remaining budget across all tiles;
+        // the final global fill uses existing unweighted Screen Area scores.
+        int ordinary=(int)((long)(target-centerReserved)*reservePercent/100);
+        int reserved=centerReserved+Allocate(ordinary,false);
+        if(reserved!=centerReserved+ordinary)throw new InvalidOperationException("Insufficient tile candidates.");
         var heaps=new SelectionTopK?[tiles];
         for(int t=0;t<tiles;t++)if(quota[t]>0)heaps[t]=new SelectionTopK(quota[t],dedicated);
         for(int i=0;i<candidates.Length;i++) {
