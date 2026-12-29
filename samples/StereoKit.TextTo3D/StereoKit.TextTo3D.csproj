@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/GaussianSplat.StereoKit/GaussianSplat.StereoKit.csproj" />
+    <Compile Include="../StereoKit.Shared/SampleHost.cs" Link="SampleHost.cs" />
+    <Compile Include="../StereoKit.Shared/HubSamples.cs" Link="HubSamples.cs" />
+    <Compile Include="../StereoKit.Shared/HubGeneration.cs" Link="HubGeneration.cs" />
+  </ItemGroup>
+</Project>
