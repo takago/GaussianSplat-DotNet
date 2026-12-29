@@ -98,7 +98,7 @@ case "${1:-}" in
  scene-start)
    mode=${2:-Weight2}; count=${3:-50000}; radius=${4:-2}; scale=${5:-0.75}
    [[ $# -le 5 ]] || exit 2
-   case "$mode" in ScreenArea|Weight2|Weight4|Weight8|CenterFirst50|CenterFirst75|CenterFirst90|RoundedRect|ProgressiveRoundedRect) ;; *) echo 'Invalid Scene mode' >&2; exit 2;; esac
+   case "$mode" in ScreenArea|Weight2|Weight4|Weight8|CenterFirst50|CenterFirst75|CenterFirst90|RoundedRect|ProgressiveRoundedRect|AdaptiveRoundedRect) ;; *) echo 'Invalid Scene mode' >&2; exit 2;; esac
    [[ "$count" =~ ^[0-9]{1,6}$ && $((10#$count)) -ge 1000 && $((10#$count)) -le 300000 ]] || exit 2
    case "$radius" in 1|1.0|1.25|1.5|1.75|2|2.0|2.25|2.5|2.75|3|3.0) ;; *) exit 2;; esac
    case "$scale" in 0.5|0.50|0.6|0.60|0.65|0.7|0.70|0.75|0.8|0.80|0.85|0.9|0.90|0.95|1|1.0|1.00) ;; *) exit 2;; esac

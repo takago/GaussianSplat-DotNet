@@ -147,7 +147,7 @@ public static partial class ScreenAreaSelector
         if(eligible==0)reserve?.Clear();
         int reserved=reserve?.Count??0;
         while(heap.Count+reserved>capacity)heap.RemoveWorst();
-        int[]? tiledIds=tileCandidates?.Select(Math.Min(eligible,capacity-reserved),dedicatedHeap,cancellationToken,sceneMode);
+        int[]? tiledIds=tileCandidates?.Select(Math.Min(eligible,capacity-reserved),dedicatedHeap,cancellationToken,sceneMode,splats,camera,radius);
         var ids = new int[(tiledIds?.Length??heap.Count)+reserved];
         // Export is sorted by original record ID, so the heap need not be drained
         // in score order (which would cost another O(K log K)).
@@ -158,7 +158,7 @@ public static partial class ScreenAreaSelector
         if(tiled)cancellationToken.ThrowIfCancellationRequested();
         if(profile!=null)profile.ExportMilliseconds=Stopwatch.GetElapsedTime(exportStart).TotalMilliseconds;
         return new(ids, eligible) {PrefetchCount=reserved,PrefetchCandidates=futureEligible,PrefetchEvaluated=futureEvaluated,
-            DirectionalEvaluated=directionalEvaluated,DirectionalExtraProjected=directionalExtraProjected};
+            DirectionalEvaluated=directionalEvaluated,DirectionalExtraProjected=directionalExtraProjected,AdaptiveCoverage=tileCandidates?.Coverage};
     }
 
     /// <summary>Sum of full projected quad areas, before clipping/alpha tests; not GPU time.

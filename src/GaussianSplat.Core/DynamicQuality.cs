@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace GaussianSplat.Core;
 
-public enum SceneSelectionMode { ScreenArea, CenterTileCoverageFineWeight2, Weight4, Weight8, CenterFirst50, CenterFirst75, CenterFirst90, ProgressiveRoundedRect }
+public enum SceneSelectionMode { ScreenArea, CenterTileCoverageFineWeight2, Weight4, Weight8, CenterFirst50, CenterFirst75, CenterFirst90, ProgressiveRoundedRect, AdaptiveRoundedRect }
 
 /// <summary>Explicit developer comparison modes; existing numeric values remain stable.</summary>
 public static class SceneSelectionModes
@@ -14,6 +14,7 @@ public static class SceneSelectionModes
         "CenterFirst50" => SceneSelectionMode.CenterFirst50, "CenterFirst75" => SceneSelectionMode.CenterFirst75,
         "CenterFirst90" => SceneSelectionMode.CenterFirst90,
         "RoundedRect" or "ProgressiveRoundedRect" => SceneSelectionMode.ProgressiveRoundedRect,
+        "AdaptiveRoundedRect" => SceneSelectionMode.AdaptiveRoundedRect,
         _ => throw new ArgumentException("Unknown Scene selection mode: "+name)
     };
 }

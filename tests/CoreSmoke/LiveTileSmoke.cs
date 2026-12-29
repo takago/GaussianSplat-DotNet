@@ -17,7 +17,8 @@ internal static class LiveTileSmoke
             (SceneSelectionMode.CenterFirst50,50,SceneCoverageMode.LiveCenterFirst50),
             (SceneSelectionMode.CenterFirst75,75,SceneCoverageMode.LiveCenterFirst75),
             (SceneSelectionMode.CenterFirst90,90,SceneCoverageMode.LiveCenterFirst90),
-            (SceneSelectionMode.ProgressiveRoundedRect,0,SceneCoverageMode.LiveRoundedRect)}) {
+            (SceneSelectionMode.ProgressiveRoundedRect,0,SceneCoverageMode.LiveRoundedRect),
+            (SceneSelectionMode.AdaptiveRoundedRect,0,SceneCoverageMode.LiveAdaptiveRoundedRect)}) {
             var q=DynamicQuality.ViewerDefaults(100) with {SceneSelection=mode,Margin=0,Retention=0};
             var r=source.Select(view,q);
             Check(r.SourceIds.Length==100&&r.SourceIds.SequenceEqual(r.SourceIds.Distinct().Order()),"budget/unique sorted");
@@ -31,6 +32,31 @@ internal static class LiveTileSmoke
             Check(under.SourceIds.Length==100&&under.SourceIds.Count(i=>i<10)>=Math.Min(10,percent),"central shortfall recycled");
         }
         Console.WriteLine("PASS: dev12/dev13 center quotas, rounded-rect selection, shortfall, full saturation, heap/static parity");
+    }
+    private static void AdaptiveCoverageChecks() {
+        static void Check(bool ok,string message){if(!ok)throw new Exception("FAIL: dev14 "+message);}
+        var camera=new ReferenceCamera("adaptive",640,480,500,500,Vector3.Zero,Vector3.UnitX,Vector3.UnitY,Vector3.UnitZ);
+        var view=new SelectionCamera(camera,.2,200,.1f);
+        // Many overlapping, opaque splats over the whole screen. Weight2 already
+        // covers the center, so there must be no contraction or extra ranking.
+        var data=(from y in Enumerable.Range(0,6) from x in Enumerable.Range(0,8)
+            from repeat in Enumerable.Range(0,12)
+            select Gaussian.Create(new Vector3((x-3.5f)*.32f,(y-2.5f)*.32f,2),new Vector3(.20f),Quaternion.Identity,Vector4.One)).ToArray();
+        var source=DynamicGaussianSource.FromModel(new GaussianModel(data));
+        var q=DynamicQuality.ViewerDefaults(480) with {SceneSelection=SceneSelectionMode.AdaptiveRoundedRect,Margin=0,Retention=0};
+        var r=source.Select(view,q);var baseline=source.Select(view,q with {SceneSelection=SceneSelectionMode.CenterTileCoverageFineWeight2});
+        Check(r.AdaptiveCoverage is {Decision:"Weight2",Evaluations:1},"adequate central coverage returns Weight2 immediately");
+        Check(r.SourceIds.SequenceEqual(baseline.SourceIds),"adequate coverage preserves exact IDs");
+        // Low-opacity tiny splats occupy only a tiny region. No policy can fill
+        // the missing center, and contraction must not be mistaken for improvement.
+        var sparse=DynamicGaussianSource.FromModel(new GaussianModel(data.Select(g=>Gaussian.Create(g.Center,new Vector3(.0001f),Quaternion.Identity,new Vector4(1,1,1,.02f))).ToArray()));
+        r=sparse.Select(view,q);baseline=sparse.Select(view,q with {SceneSelection=SceneSelectionMode.CenterTileCoverageFineWeight2});
+        Check(r.AdaptiveCoverage is {Decision:"Weight2",Evaluations:>=2},"no meaningful gain retains Weight2");
+        Check(r.SourceIds.SequenceEqual(baseline.SourceIds),"no-gain exact IDs");
+        Check(sparse.SelectSceneExperiment(view,q,SceneCoverageMode.LiveAdaptiveRoundedRect).SourceIds.SequenceEqual(r.SourceIds),"static/live adaptive parity");
+        Check(sparse.Select(view,q with {DedicatedSelectionHeap=false}).SourceIds.SequenceEqual(r.SourceIds),"adaptive heap parity");
+        Check(source.Select(view,q with {Budget=1000}).SourceIds.Length==data.Length,"adaptive full saturation bypass");
+        Console.WriteLine("PASS: dev14 adaptive coverage adequate/no-gain fallbacks, IDs and heap/static parity");
     }
     public static void Run() {
         static void Check(bool ok,string name){if(!ok)throw new Exception("FAIL: dev11 "+name);}
@@ -64,6 +90,7 @@ internal static class LiveTileSmoke
             Parallel.For(0,8,_=>Check(source.Select(view,q,prior).SourceIds.SequenceEqual(expected.SourceIds),"parallel pooled lease isolation"));
         }
         CenterFirstChecks();
+        AdaptiveCoverageChecks();
         var path=Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".json");
         try {
             var q=DynamicQuality.ViewerDefaults() with {SceneSelection=SceneSelectionMode.CenterTileCoverageFineWeight2,AdaptiveObjectSelection=true};

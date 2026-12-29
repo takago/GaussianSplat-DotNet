@@ -11,7 +11,7 @@ namespace GaussianSplat.StereoKit;
 public sealed partial class DynamicGaussianRenderer : IDisposable
 {
     private sealed record Request(SelectionCamera Camera,DynamicQuality Quality,int Version,long Started,PredictionTrial? Trial,SelectionCamera? Future);
-    private sealed record Result(Request Request,int[] Ids,int Eligible,GaussianModel? Model,GaussianRenderer.PreparedFrame? Frame,double SelectMs,double PrepareMs,double Keep,SelectionProfile? Profile,double CompareMs,double ModelMs,int PrefetchCount,int PrefetchCandidates,int PrefetchEvaluated,int DirectionalEvaluated,int DirectionalExtraProjected);
+    private sealed record Result(Request Request,int[] Ids,int Eligible,GaussianModel? Model,GaussianRenderer.PreparedFrame? Frame,double SelectMs,double PrepareMs,double Keep,SelectionProfile? Profile,double CompareMs,double ModelMs,int PrefetchCount,int PrefetchCandidates,int PrefetchEvaluated,int DirectionalEvaluated,int DirectionalExtraProjected,AdaptiveCoverageReport? AdaptiveCoverage);
     private readonly DynamicGaussianSource source;
     private readonly Shader shader;
     private readonly ReferenceCamera? selectionReference;

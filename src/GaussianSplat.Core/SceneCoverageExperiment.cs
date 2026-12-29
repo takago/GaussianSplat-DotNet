@@ -1,7 +1,7 @@
 namespace GaussianSplat.Core;
 
 /// <summary>Static developer-only Scene comparisons. No effect on live selection or saved settings.</summary>
-public enum SceneCoverageMode { Dynamic, CostZero, CostHigh, CenterWeighted, TileCoverage, CenterTileCoverage, CenterTileCoverageFine, CenterWeighted2, CenterWeighted3, CenterTileCoverageFineFast, CenterTileCoverageFine25, CenterTileCoverageFine50, CenterTileCoverageFineWeight2, DynamicAdaptive, TileFineAdaptive, TileWeight2Adaptive, TileWeight2Tangential, TileWeight2Structure, TileWeight2Soft125, TileWeight2Soft150, TileWeight2Soft175, TileWeight2Relaxed150, CenterTileCoverageFineWeight2Reference, LiveWeight2, LiveWeight4, LiveWeight8, LiveCenterFirst50, LiveCenterFirst75, LiveCenterFirst90, LiveRoundedRect }
+public enum SceneCoverageMode { Dynamic, CostZero, CostHigh, CenterWeighted, TileCoverage, CenterTileCoverage, CenterTileCoverageFine, CenterWeighted2, CenterWeighted3, CenterTileCoverageFineFast, CenterTileCoverageFine25, CenterTileCoverageFine50, CenterTileCoverageFineWeight2, DynamicAdaptive, TileFineAdaptive, TileWeight2Adaptive, TileWeight2Tangential, TileWeight2Structure, TileWeight2Soft125, TileWeight2Soft150, TileWeight2Soft175, TileWeight2Relaxed150, CenterTileCoverageFineWeight2Reference, LiveWeight2, LiveWeight4, LiveWeight8, LiveCenterFirst50, LiveCenterFirst75, LiveCenterFirst90, LiveRoundedRect, LiveAdaptiveRoundedRect }
 
 public static partial class ScreenAreaSelector
 {
@@ -26,7 +26,8 @@ public static partial class ScreenAreaSelector
             SceneCoverageMode.LiveWeight2=>SceneSelectionMode.CenterTileCoverageFineWeight2,
             SceneCoverageMode.LiveWeight4=>SceneSelectionMode.Weight4,SceneCoverageMode.LiveWeight8=>SceneSelectionMode.Weight8,
             SceneCoverageMode.LiveCenterFirst50=>SceneSelectionMode.CenterFirst50,SceneCoverageMode.LiveCenterFirst75=>SceneSelectionMode.CenterFirst75,
-            SceneCoverageMode.LiveCenterFirst90=>SceneSelectionMode.CenterFirst90,SceneCoverageMode.LiveRoundedRect=>SceneSelectionMode.ProgressiveRoundedRect,_=>null
+            SceneCoverageMode.LiveCenterFirst90=>SceneSelectionMode.CenterFirst90,SceneCoverageMode.LiveRoundedRect=>SceneSelectionMode.ProgressiveRoundedRect,
+            SceneCoverageMode.LiveAdaptiveRoundedRect=>SceneSelectionMode.AdaptiveRoundedRect,_=>null
         };
         if(liveMode.HasValue)
             return SelectWithClip(splats,view.Camera,quality.Budget,quality.Radius,.2,token,null,null,0,0,quality.CostPenalty,view.Near,view.Far,
@@ -132,12 +133,13 @@ public static partial class ScreenAreaSelector
         return levels;
     }
 
-    private static int[] AllocateRoundedRect(ReadOnlySpan<TileCandidate> candidates,int[] counts,int sourceCount,int target,int nx,int ny,double peak,bool dedicated,CancellationToken token) {
+    private static int[] AllocateRoundedRect(ReadOnlySpan<TileCandidate> candidates,int[] counts,int sourceCount,int target,int nx,int ny,double peak,bool dedicated,CancellationToken token,int extraShells=0) {
         int tiles=counts.Length;var quota=new int[tiles];var weights=new double[tiles];
         for(int t=0;t<tiles;t++)if(counts[t]>0)weights[t]=Math.Sqrt(counts[t])*CenterWeight((t%nx+.5)/nx,(t/ nx+.5)/ny,peak);
         const int shellCount=12;var levels=RoundedRectLevels(nx,ny,shellCount);
         var levelCounts=new int[shellCount];for(int t=0;t<tiles;t++)if(counts[t]>0)levelCounts[levels[t]]+=counts[t];
         int cumulative=0,maxShell=shellCount-1;for(int shell=0;shell<shellCount;shell++){cumulative+=levelCounts[shell];if(cumulative>=target){maxShell=shell;break;}}
+        maxShell=Math.Min(shellCount-1,maxShell+extraShells);
         var queue=new PriorityQueue<int,(double NegativePriority,int Tile)>();
         for(int t=0;t<tiles;t++)if(levels[t]<=maxShell&&counts[t]>0)queue.Enqueue(t,(-weights[t],t));
         int allocated=0;

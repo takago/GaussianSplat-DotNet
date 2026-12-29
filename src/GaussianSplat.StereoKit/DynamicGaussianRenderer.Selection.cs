@@ -24,7 +24,7 @@ public sealed partial class DynamicGaussianRenderer
         double compareMs=Stopwatch.GetElapsedTime(compareStart,modelStart).TotalMilliseconds;
         double ms=timer.Elapsed.TotalMilliseconds;timer.Restart();GaussianRenderer.PreparedFrame? frame=null;
         if(model!=null){frame=GaussianRenderer.PrepareFrame(model,capacity,linearize,staging,cancel.Token);staging=frame.Pixels;}
-        return new(r,next,result.EligibleCount,model,frame,ms,frame==null?0:timer.Elapsed.TotalMilliseconds,prior.Length==0?1:(double)common/prior.Length,profile,compareMs,modelMs,result.PrefetchCount,result.PrefetchCandidates,result.PrefetchEvaluated,result.DirectionalEvaluated,result.DirectionalExtraProjected);
+        return new(r,next,result.EligibleCount,model,frame,ms,frame==null?0:timer.Elapsed.TotalMilliseconds,prior.Length==0?1:(double)common/prior.Length,profile,compareMs,modelMs,result.PrefetchCount,result.PrefetchCandidates,result.PrefetchEvaluated,result.DirectionalEvaluated,result.DirectionalExtraProjected,result.AdaptiveCoverage);
     }
     public void Update(Matrix modelToWorld,SelectionView view) {
         ObjectDisposedException.ThrowIf(disposed,this);if(view.Width<=0||view.Height<=0)return;
@@ -43,6 +43,8 @@ public sealed partial class DynamicGaussianRenderer
                     PredictionLog($"PrefetchSelection request={pre.Id} current_version={r.Request.Version==version} enabled={r.Request.Quality.PrefetchEnabled} active={r.Request.Future.HasValue} method={(r.Request.Quality.DirectionalPrefetch?"directional":"dual")} kernel={r.Request.Quality.SelectionKernelName} heap={(r.Request.Quality.DedicatedSelectionHeap?"fixed":"standard")} gain={r.Request.Quality.PredictionGain:F2} reserve_fraction={r.Request.Quality.PrefetchFraction:F2} selected={r.Ids.Length} baseline_eligible={r.Eligible} prefetched={r.PrefetchCount} future_candidates={r.PrefetchCandidates} future_evaluated={r.PrefetchEvaluated} directional_evaluated={r.DirectionalEvaluated} directional_extra_projected={r.DirectionalExtraProjected} select_ms={r.SelectMs:F3} prepare_ms={r.PrepareMs:F3}");
                 if(r.Profile is {} p&&r.Request.Trial is {} trial)
                     PredictionLog($"SelectionProfile request={trial.Id} kernel={r.Request.Quality.SelectionKernelName} heap={(r.Request.Quality.DedicatedSelectionHeap?"fixed":"standard")} current_version={r.Request.Version==version} visited={p.Visited} eligible={p.Eligible} heap_inserted={p.HeapInserted} heap_replaced={p.HeapReplaced} setup_ms={p.SetupMilliseconds:F3} scan_ms={p.ScanMilliseconds:F3} export_ms={p.ExportMilliseconds:F3} score_samples={p.ScoreSamples} score_sample_ns={p.ScoreSampleNanoseconds:F1} heap_samples={p.HeapSamples} heap_sample_ns={p.HeapSampleNanoseconds:F1} compare_ms={r.CompareMs:F3} model_ms={r.ModelMs:F3} select_ms={r.SelectMs:F3} prepare_ms={r.PrepareMs:F3}");
+                if(r.AdaptiveCoverage is {} coverage)
+                    PredictionLog($"AdaptiveCoverage current_version={r.Request.Version==version} decision={coverage.Decision} baseline_deficit={coverage.BaselineDeficit:F4} selected_deficit={coverage.SelectedDeficit:F4} evaluations={coverage.Evaluations} select_ms={r.SelectMs:F3}");
                 if(r.Request.Version!=version){discarded++;EndPrediction(r.Request,"discarded");}
                 else {
                     selectMs=r.SelectMs;prepareMs=r.PrepareMs;keep=r.Keep;eligible=r.Eligible;age=Stopwatch.GetElapsedTime(r.Request.Started).TotalMilliseconds;

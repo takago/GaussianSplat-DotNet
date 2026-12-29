@@ -31,7 +31,9 @@ public static partial class ScreenAreaSelector
             }
             data[used++]=new(id,tile,score);counts[tile]++;
         }
-        public int[] Select(int target,bool dedicated,CancellationToken token,SceneSelectionMode mode) {
+        public AdaptiveCoverageReport? Coverage {get;private set;}
+        public int[] Select(int target,bool dedicated,CancellationToken token,SceneSelectionMode mode,
+            ReadOnlySpan<Gaussian> splats,ReferenceCamera camera,double radius) {
             if(target==0)return [];
             if(target==used) {
                 var all=new int[used];
@@ -39,6 +41,10 @@ public static partial class ScreenAreaSelector
                 return all;
             }
             double peak=mode switch {SceneSelectionMode.Weight4=>4,SceneSelectionMode.Weight8=>8,_=>2};
+            if(mode==SceneSelectionMode.AdaptiveRoundedRect) {
+                var result=SelectAdaptiveRoundedRect(data.AsSpan(0,used),counts,limit,target,dedicated,token,splats,camera,radius,out var report);
+                Coverage=report;return result;
+            }
             if(mode==SceneSelectionMode.ProgressiveRoundedRect)return AllocateRoundedRect(data.AsSpan(0,used),counts,limit,target,32,20,peak,dedicated,token);
             int centerPercent=mode switch {SceneSelectionMode.CenterFirst50=>50,SceneSelectionMode.CenterFirst75=>75,SceneSelectionMode.CenterFirst90=>90,_=>0};
             return SelectQuotaFast(data.AsSpan(0,used),counts,limit,target,32,20,peak,75,dedicated,token,centerPercent);
