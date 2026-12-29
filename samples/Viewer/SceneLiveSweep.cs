@@ -10,7 +10,7 @@ using StereoKit;
 internal static class SceneLiveSweep
 {
     public static int Run(string[] args) {
-        if(args.Length is not (8 or 10))throw new ArgumentException("--scene-live-sweep MODEL A|B|C|D|Weight2|Weight4|Weight8|CenterFirst50|CenterFirst75|CenterFirst90 BUDGET OUTPUT.csv WIDTH HEIGHT SECONDS room|train [CAMERAS INDEX]");
+        if(args.Length is not (8 or 10))throw new ArgumentException("--scene-live-sweep MODEL A|B|C|D|Weight2|Weight4|Weight8|CenterFirst50|CenterFirst75|CenterFirst90|RoundedRect BUDGET OUTPUT.csv WIDTH HEIGHT SECONDS room|train [CAMERAS INDEX]");
         string mode=args[1],kind=args[7];
         int budget=int.Parse(args[2],CultureInfo.InvariantCulture),width=int.Parse(args[4],CultureInfo.InvariantCulture),height=int.Parse(args[5],CultureInfo.InvariantCulture);
         double seconds=double.Parse(args[6],CultureInfo.InvariantCulture);

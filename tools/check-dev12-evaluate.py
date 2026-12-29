@@ -23,12 +23,12 @@ assert metrics['center_gap_fraction']==1 and metrics['edge_gap_fraction']==0 and
 with tempfile.TemporaryDirectory() as td:
     root=Path(td);cp=root/'camera.json';cp.write_text(json.dumps([cam]));models=[root/(n+'.splat') for n in ('test','real','train')]
     for p in models:p.write_bytes(b'0'*32)
-    cmd=[sys.executable,str(Path(__file__).with_name('dev12-evaluate.py')),'--test-room',str(models[0]),'--real-room',str(models[1]),'--train',str(models[2]),'--test-room-cameras',str(cp),'--train-cameras',str(cp),'--out',str(root/'out'),'--plan','--live-modes','Weight2','CenterFirst75']
+    cmd=[sys.executable,str(Path(__file__).with_name('dev12-evaluate.py')),'--test-room',str(models[0]),'--real-room',str(models[1]),'--train',str(models[2]),'--test-room-cameras',str(cp),'--train-cameras',str(cp),'--out',str(root/'out'),'--plan','--live-modes','Weight2','RoundedRect']
     plan=subprocess.check_output(cmd,text=True);plan=json.loads(plan[plan.index('{'):]);assert len(plan['static'])==3 and len(plan['live'])==4 and plan['real_room_guessed'] and not (root/'out').exists()
     assert '--scene-cameras' in plan['static'][0] and '--views' in plan['static'][1]
     plan=json.loads(subprocess.check_output(cmd+['--real-room-cameras',str(cp)],text=True));assert len(plan['live'])==6 and not plan['real_room_guessed']
     out=root/'result';d=out/'test-room';d.mkdir(parents=True)
-    rows=[dict(subset='exact_budget',budget='50000',mode=mode,center_gap_fraction_mean=v,edge_gap_fraction_mean=v,center_iou_mean=1-v) for mode,v in [('LiveWeight2',.4),('LiveCenterFirst75',.2)]]
+    rows=[dict(subset='exact_budget',budget='50000',mode=mode,center_gap_fraction_mean=v,edge_gap_fraction_mean=v,center_iou_mean=1-v) for mode,v in [('LiveWeight2',.4),('LiveRoundedRect',.2)]]
     with (d/'matched-scene-comparison.csv').open('w') as f:
         w=csv.DictWriter(f,fieldnames=rows[0]);w.writeheader();w.writerows(rows)
     res=D['collect'](out);assert len(res)==2 and abs(res[1]['delta_center_vs_weight2']+.2)<1e-9

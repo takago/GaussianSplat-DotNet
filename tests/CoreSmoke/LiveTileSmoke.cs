@@ -16,11 +16,13 @@ internal static class LiveTileSmoke
             (SceneSelectionMode.Weight4,0,SceneCoverageMode.LiveWeight4),(SceneSelectionMode.Weight8,0,SceneCoverageMode.LiveWeight8),
             (SceneSelectionMode.CenterFirst50,50,SceneCoverageMode.LiveCenterFirst50),
             (SceneSelectionMode.CenterFirst75,75,SceneCoverageMode.LiveCenterFirst75),
-            (SceneSelectionMode.CenterFirst90,90,SceneCoverageMode.LiveCenterFirst90)}) {
+            (SceneSelectionMode.CenterFirst90,90,SceneCoverageMode.LiveCenterFirst90),
+            (SceneSelectionMode.ProgressiveRoundedRect,0,SceneCoverageMode.LiveRoundedRect)}) {
             var q=DynamicQuality.ViewerDefaults(100) with {SceneSelection=mode,Margin=0,Retention=0};
             var r=source.Select(view,q);
             Check(r.SourceIds.Length==100&&r.SourceIds.SequenceEqual(r.SourceIds.Distinct().Order()),"budget/unique sorted");
-            Check(r.SourceIds.Count(i=>i<120)>=percent,"central quota");
+            if(percent>0)Check(r.SourceIds.Count(i=>i<120)>=percent,"central quota");
+            else if(mode==SceneSelectionMode.ProgressiveRoundedRect)Check(r.SourceIds.Count(i=>i<120)>=100,"rounded rect central preference");
             Check(r.SourceIds.SequenceEqual(source.SelectSceneExperiment(view,q,experiment).SourceIds),"static/live parity");
             Check(r.SourceIds.SequenceEqual(source.Select(view,q with {DedicatedSelectionHeap=false}).SourceIds),"heap parity");
             Check(source.Select(view,q with {Budget=300}).SourceIds.SequenceEqual(Enumerable.Range(0,240)),"full saturation");
@@ -28,7 +30,7 @@ internal static class LiveTileSmoke
             var under=few.Select(view,q);
             Check(under.SourceIds.Length==100&&under.SourceIds.Count(i=>i<10)>=Math.Min(10,percent),"central shortfall recycled");
         }
-        Console.WriteLine("PASS: dev12 center quotas, shortfall, full saturation, heap/static parity");
+        Console.WriteLine("PASS: dev12/dev13 center quotas, rounded-rect selection, shortfall, full saturation, heap/static parity");
     }
     public static void Run() {
         static void Check(bool ok,string name){if(!ok)throw new Exception("FAIL: dev11 "+name);}

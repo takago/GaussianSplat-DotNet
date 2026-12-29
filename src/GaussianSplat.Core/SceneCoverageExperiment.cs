@@ -1,7 +1,7 @@
 namespace GaussianSplat.Core;
 
 /// <summary>Static developer-only Scene comparisons. No effect on live selection or saved settings.</summary>
-public enum SceneCoverageMode { Dynamic, CostZero, CostHigh, CenterWeighted, TileCoverage, CenterTileCoverage, CenterTileCoverageFine, CenterWeighted2, CenterWeighted3, CenterTileCoverageFineFast, CenterTileCoverageFine25, CenterTileCoverageFine50, CenterTileCoverageFineWeight2, DynamicAdaptive, TileFineAdaptive, TileWeight2Adaptive, TileWeight2Tangential, TileWeight2Structure, TileWeight2Soft125, TileWeight2Soft150, TileWeight2Soft175, TileWeight2Relaxed150, CenterTileCoverageFineWeight2Reference, LiveWeight2, LiveWeight4, LiveWeight8, LiveCenterFirst50, LiveCenterFirst75, LiveCenterFirst90 }
+public enum SceneCoverageMode { Dynamic, CostZero, CostHigh, CenterWeighted, TileCoverage, CenterTileCoverage, CenterTileCoverageFine, CenterWeighted2, CenterWeighted3, CenterTileCoverageFineFast, CenterTileCoverageFine25, CenterTileCoverageFine50, CenterTileCoverageFineWeight2, DynamicAdaptive, TileFineAdaptive, TileWeight2Adaptive, TileWeight2Tangential, TileWeight2Structure, TileWeight2Soft125, TileWeight2Soft150, TileWeight2Soft175, TileWeight2Relaxed150, CenterTileCoverageFineWeight2Reference, LiveWeight2, LiveWeight4, LiveWeight8, LiveCenterFirst50, LiveCenterFirst75, LiveCenterFirst90, LiveRoundedRect }
 
 public static partial class ScreenAreaSelector
 {
@@ -26,7 +26,7 @@ public static partial class ScreenAreaSelector
             SceneCoverageMode.LiveWeight2=>SceneSelectionMode.CenterTileCoverageFineWeight2,
             SceneCoverageMode.LiveWeight4=>SceneSelectionMode.Weight4,SceneCoverageMode.LiveWeight8=>SceneSelectionMode.Weight8,
             SceneCoverageMode.LiveCenterFirst50=>SceneSelectionMode.CenterFirst50,SceneCoverageMode.LiveCenterFirst75=>SceneSelectionMode.CenterFirst75,
-            SceneCoverageMode.LiveCenterFirst90=>SceneSelectionMode.CenterFirst90,_=>null
+            SceneCoverageMode.LiveCenterFirst90=>SceneSelectionMode.CenterFirst90,SceneCoverageMode.LiveRoundedRect=>SceneSelectionMode.ProgressiveRoundedRect,_=>null
         };
         if(liveMode.HasValue)
             return SelectWithClip(splats,view.Camera,quality.Budget,quality.Radius,.2,token,null,null,0,0,quality.CostPenalty,view.Near,view.Far,
@@ -108,6 +108,51 @@ public static partial class ScreenAreaSelector
             Array.Sort(ids);token.ThrowIfCancellationRequested();return new(ids,eligible);
         }
         var result=new int[heap!.Count];heap.CopyIds(result,0);Array.Sort(result);token.ThrowIfCancellationRequested();return new(result,eligible);
+    }
+
+    private static bool InRoundedRect(double u,double v,double hx,double hy,double radius) {
+        double x=Math.Abs(2*u-1),y=Math.Abs(2*v-1);
+        hx=Math.Clamp(hx,0,1);hy=Math.Clamp(hy,0,1);radius=Math.Clamp(radius,0,Math.Min(hx,hy));
+        if(x>hx||y>hy)return false;
+        double ix=Math.Max(0,x-(hx-radius)),iy=Math.Max(0,y-(hy-radius));
+        return ix*ix+iy*iy<=radius*radius+1e-12;
+    }
+
+    private static int[] RoundedRectLevels(int nx,int ny,int shellCount) {
+        var levels=new int[nx*ny];
+        for(int ty=0;ty<ny;ty++)for(int tx=0;tx<nx;tx++) {
+            double u=(tx+.5)/nx,v=(ty+.5)/ny;int level=shellCount-1;
+            for(int shell=0;shell<shellCount;shell++) {
+                double t=(shell+1)/(double)shellCount;
+                double hx=.18+.82*t,hy=.18+.82*t,r=.08+.18*t;
+                if(InRoundedRect(u,v,hx,hy,Math.Min(r,Math.Min(hx,hy)))) { level=shell; break; }
+            }
+            levels[ty*nx+tx]=level;
+        }
+        return levels;
+    }
+
+    private static int AllocateRoundedRect(ReadOnlySpan<TileCandidate> candidates,int[] counts,int sourceCount,int target,int nx,int ny,double peak,bool dedicated,CancellationToken token) {
+        int tiles=counts.Length;var quota=new int[tiles];var weights=new double[tiles];
+        for(int t=0;t<tiles;t++)if(counts[t]>0)weights[t]=Math.Sqrt(counts[t])*CenterWeight((t%nx+.5)/nx,(t/ nx+.5)/ny,peak);
+        const int shellCount=12;var levels=RoundedRectLevels(nx,ny,shellCount);
+        var levelCounts=new int[shellCount];for(int t=0;t<tiles;t++)if(counts[t]>0)levelCounts[levels[t]]+=counts[t];
+        int cumulative=0,maxShell=shellCount-1;for(int shell=0;shell<shellCount;shell++){cumulative+=levelCounts[shell];if(cumulative>=target){maxShell=shell;break;}}
+        var queue=new PriorityQueue<int,(double NegativePriority,int Tile)>();
+        for(int t=0;t<tiles;t++)if(levels[t]<=maxShell&&counts[t]>0)queue.Enqueue(t,(-weights[t],t));
+        int allocated=0;
+        while(allocated<target&&queue.TryDequeue(out int tile,out _)) {
+            if((allocated&4095)==0)token.ThrowIfCancellationRequested();
+            allocated++;
+            if(++quota[tile]<counts[tile])queue.Enqueue(tile,(-weights[tile]/(quota[tile]+1),tile));
+        }
+        if(allocated!=target)throw new InvalidOperationException("Insufficient rounded-rect candidates.");
+        var heaps=new SelectionTopK?[tiles];
+        for(int t=0;t<tiles;t++)if(quota[t]>0)heaps[t]=new SelectionTopK(quota[t],dedicated);
+        for(int i=0;i<candidates.Length;i++) { if((i&4095)==0)token.ThrowIfCancellationRequested(); var a=candidates[i];heaps[a.Tile]?.Offer(a.Id,a.Score); }
+        var ids=new int[target];int at=0;foreach(var heap in heaps)if(heap!=null)at=heap.CopyIds(ids,at);
+        if(at!=target)throw new InvalidOperationException("Rounded-rect export count mismatch.");
+        Array.Sort(ids);token.ThrowIfCancellationRequested();return ids;
     }
 
     // Quota depends ONLY on candidate counts, not scores. Reproduce the dev5

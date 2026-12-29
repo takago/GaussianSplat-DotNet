@@ -13,8 +13,8 @@ import sys
 
 D=runpy.run_path(str(Path(__file__).with_name('dev11-evaluate.py')))
 M=D['M'];ROOT=D['ROOT'];run=D['run'];write=D['write'];archive=D['ARCHIVE']
-MODES=['Dynamic','LiveWeight2','LiveWeight4','LiveWeight8','LiveCenterFirst50','LiveCenterFirst75','LiveCenterFirst90']
-LIVE=['ScreenArea','Weight2','Weight4','Weight8','CenterFirst50','CenterFirst75','CenterFirst90']
+MODES=['Dynamic','LiveWeight2','LiveWeight4','LiveWeight8','LiveCenterFirst50','LiveCenterFirst75','LiveCenterFirst90','LiveRoundedRect']
+LIVE=['ScreenArea','Weight2','Weight4','Weight8','CenterFirst50','CenterFirst75','CenterFirst90','RoundedRect']
 
 def read_cameras(path):
     path=path.resolve(strict=True)
