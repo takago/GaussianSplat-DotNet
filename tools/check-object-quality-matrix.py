@@ -57,7 +57,13 @@ print(f'Reference view: {w}x{h} N={n} submitted={n} cull=0.00 ms sort=6.00 ms up
     # Tamper with a cached image: resume must rerender that capture.
     first.with_suffix('.ppm').write_bytes(b'bad');sys.argv=args+['--resume'];assert m.main()==0
     assert first.stat().st_mtime_ns!=stamp
+    # Verify all dev2 candidate names flow through the actual matrix CLI/runner.
+    dev2=root/'dev2';sys.argv=[str(path),str(model),'--out',str(dev2),'--no-build','--views','0,0,1','--counts','50','--modes','SurfaceArea','SpatialSurfaceArea','LocalCoverage','LocalCoverageFine','--width','320','--height','240']
+    assert m.main()==0
+    summary=json.loads((dev2/'summary.json').read_text());assert summary['completed']==4 and not summary['errors']
+    assert {g['mode'] for g in summary['groups']}=={'SurfaceArea','SpatialSurfaceArea','LocalCoverage','LocalCoverageFine'}
     # Refuse resume if source content changes.
+    sys.argv=args+['--resume']
     model.write_bytes(b'1'*3200)
     try:m.main()
     except ValueError as e:assert 'hash differ' in str(e)

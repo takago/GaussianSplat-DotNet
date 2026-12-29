@@ -485,3 +485,67 @@ JacobianSmoke.Run();
         Check(scene.Mode==ViewerRenderMode.Dynamic&&scene.Source!=null&&scene.ObjectSelection==null,"dev3 Scene still Dynamic");
     } finally { File.Delete(path); }
 }
+
+// v0.2.3-dev2: coverage experiments are fixed selections, not production defaults.
+{
+    var modes=new[]{ObjectSelectionMode.SpatialSurfaceArea,ObjectSelectionMode.LocalCoverage,ObjectSelectionMode.LocalCoverageFine};
+    var q=DynamicQuality.ViewerDefaults(4);
+    Gaussian Make(float x,float size,float alpha=1)=>Gaussian.Create(new(x,0,0),new(size),Quaternion.Identity,new(1,1,1,alpha));
+    // Many identical large Gaussians at one position; smaller Gaussians elsewhere.
+    var clustered=Enumerable.Repeat(Make(0,1),10).Concat(new[]{Make(1,.9f),Make(2,.8f),Make(3,.7f)}).ToArray();
+    var src=DynamicGaussianSource.FromModel(new GaussianModel(clustered));
+    Check(ObjectExperiment.Select(src,ObjectSelectionMode.SurfaceArea,q).Ids.SequenceEqual(new[]{0,1,2,3}),"v023 SurfaceArea baseline concentrates");
+    Check(ObjectExperiment.Select(src,ObjectSelectionMode.SpatialSurfaceArea,q).Ids.SequenceEqual(new[]{0,1,2,10}),"v023 spatial representative then global fill");
+    foreach(var mode in modes.Skip(1))
+        Check(ObjectExperiment.Select(src,mode,q).Ids.SequenceEqual(new[]{0,1,10,11}),$"v023 {mode} local rank penalty");
+    var same=DynamicGaussianSource.FromModel(new GaussianModel(Enumerable.Repeat(Make(0,1),11).ToArray()));
+    var zero=DynamicGaussianSource.FromModel(new GaussianModel(Enumerable.Repeat(Make(0,1,0),11).ToArray()));
+    var rng=new Random(1234);
+    var spatialRandom=Enumerable.Range(0,2048).Select(i=>Gaussian.Create(new(rng.Next(16)/16f,rng.Next(4)/4f,rng.Next(9)/9f),
+        new(.001f+(float)rng.NextDouble()*.1f,.001f+(float)rng.NextDouble()*.1f,.001f+(float)rng.NextDouble()*.1f),Quaternion.Identity,new(1,1,1,1))).ToArray();
+    var randomSource=DynamicGaussianSource.FromModel(new GaussianModel(spatialRandom));
+    // Independent LINQ full-sort oracle (not the bounded heap or compact sorted array).
+    int[] Oracle(ObjectSelectionMode mode,int budget) {
+        int grid=mode==ObjectSelectionMode.LocalCoverageFine?128:64;
+        var lo=spatialRandom.Select(g=>g.Center).Aggregate(Vector3.Min);var hi=spatialRandom.Select(g=>g.Center).Aggregate(Vector3.Max);
+        double span=Math.Max((double)hi.X-lo.X,Math.Max((double)hi.Y-lo.Y,(double)hi.Z-lo.Z));
+        int Axis(float x,float min)=>Math.Clamp((int)(((double)x-min)*(grid/span)),0,grid-1);
+        int Cell(int i){var c=spatialRandom[i].Center;return (Axis(c.X,lo.X)*grid+Axis(c.Y,lo.Y))*grid+Axis(c.Z,lo.Z);}
+        // With identity rotation, axes are orthogonal and principal-plane areas are products.
+        double Score(int i){var g=spatialRandom[i];double x=g.AxisX.X,y=g.AxisY.Y,z=g.AxisZ.Z;return g.Rgba.W*(x*y+y*z+z*x);}
+        var groups=Enumerable.Range(0,spatialRandom.Length).GroupBy(Cell).Select(g=>g.OrderByDescending(Score).ThenBy(i=>i).ToArray()).ToArray();
+        var local=groups.SelectMany(g=>g.Select((id,rank)=>(Id:id,Score:Score(id)/(rank+1)))).OrderByDescending(x=>x.Score).ThenBy(x=>x.Id).Select(x=>x.Id).ToArray();
+        if(mode!=ObjectSelectionMode.SpatialSurfaceArea)return local.Take(budget).Order().ToArray();
+        int reserve=(budget+1)/2;
+        var chosen=groups.Select(g=>g[0]).OrderByDescending(Score).ThenBy(i=>i).Take(reserve).ToHashSet();
+        chosen.UnionWith(local.Where(i=>!chosen.Contains(i)).Take(reserve-chosen.Count).ToArray());
+        chosen.UnionWith(Enumerable.Range(0,spatialRandom.Length).OrderByDescending(Score).ThenBy(i=>i).Where(i=>!chosen.Contains(i)).Take(budget-chosen.Count).ToArray());
+        return chosen.Order().ToArray();
+    }
+    foreach(var mode in modes) {
+        foreach(int budget in new[]{1,57,1000,2047,2048}) {
+            var quality=q with {Budget=budget};
+            var ids=ObjectExperiment.Select(randomSource,mode,quality).Ids;
+            Check(ids.Length==budget&&ids.Distinct().Count()==budget&&ids.SequenceEqual(ids.Order())&&ids.All(i=>i>=0&&i<spatialRandom.Length),$"v023 {mode} exact sorted unique IDs {budget}");
+            Check(ids.SequenceEqual(Oracle(mode,budget)),$"v023 {mode} full-sort oracle {budget}");
+            Check(ids.SequenceEqual(ObjectExperiment.Select(randomSource,mode,quality with {DedicatedSelectionHeap=false},180).Ids),$"v023 {mode} heap parity and yaw independence {budget}");
+        }
+        Check(ObjectExperiment.Select(same,mode,q).Ids.SequenceEqual(new[]{0,1,2,3}),$"v023 {mode} degenerate bounds and ties");
+        Check(ObjectExperiment.Select(zero,mode,q).Ids.SequenceEqual(new[]{0,1,2,3}),$"v023 {mode} zero scores");
+        bool cancelled=false;try{ObjectExperiment.Select(src,mode,q,token:new CancellationToken(true));}catch(OperationCanceledException){cancelled=true;}
+        Check(cancelled,$"v023 {mode} cancellation");
+    }
+    string spatialDir=Path.Combine(Path.GetTempPath(),"gs-v023-dev2-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(spatialDir);
+    try {
+        string path=Path.Combine(spatialDir,"test.ply");File.WriteAllText(path,ascii);
+        foreach(var mode in modes) {
+            File.WriteAllText(Path.Combine(spatialDir,ObjectExperiment.FileName),"{\"Mode\":\""+mode+"\",\"MatchDynamicGuard\":false}");
+            var exp=ObjectExperiment.LoadOptional(spatialDir)!;
+            var loaded=ViewerModelData.LoadExperimental(path,q with {Budget=1},exp);
+            Check(exp.Mode==mode&&loaded.Mode==ViewerRenderMode.Fixed&&loaded.Source==null&&loaded.Count==1&&loaded.ObjectSelection==mode,$"v023 {mode} fixed load and full-source release");
+            Check(loaded.Normalization==ViewerModelData.LoadObject(path,q with {Budget=1}).Normalization,$"v023 {mode} normalization unchanged");
+        }
+        Check(ViewerModelData.LoadObject(path,q with {Budget=1}).ObjectSelection==ObjectSelectionMode.SurfaceArea,"v023 default Object unchanged");
+        Check(ViewerModelData.Load(path,ViewerRenderMode.Dynamic,1).Mode==ViewerRenderMode.Dynamic,"v023 Scene unchanged");
+    } finally {Directory.Delete(spatialDir,true);}
+}

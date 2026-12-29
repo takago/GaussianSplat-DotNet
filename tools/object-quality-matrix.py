@@ -21,7 +21,8 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 LIMIT = 2_097_152
-MODES = ['Uniform', 'Importance', 'ImportanceArea', 'SurfaceArea', 'FixedScreenArea', 'Dynamic']
+BASELINE_MODES = ['Uniform', 'Importance', 'ImportanceArea', 'SurfaceArea', 'FixedScreenArea', 'Dynamic']
+MODES = BASELINE_MODES + ['SpatialSurfaceArea', 'LocalCoverage', 'LocalCoverageFine']
 read_ppm = runpy.run_path(str(ROOT/'tools/reference-matrix.py'))['read_ppm']
 sha256 = runpy.run_path(str(ROOT/'tools/reference-matrix.py'))['sha256']
 
@@ -243,7 +244,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('models',nargs='+');p.add_argument('--out',type=Path,required=True);p.add_argument('--resume',action='store_true');p.add_argument('--no-build',action='store_true');p.add_argument('--plan',action='store_true')
     p.add_argument('--profile',choices=['quick','standard','extended'],default='standard');p.add_argument('--views',nargs='+',help='override with yaw,pitch,distance-factor triples')
-    p.add_argument('--counts',nargs='+',type=int,default=[50000]);p.add_argument('--modes',nargs='+',choices=MODES,default=MODES)
+    p.add_argument('--counts',nargs='+',type=int,default=[50000]);p.add_argument('--modes',nargs='+',choices=MODES,default=BASELINE_MODES)
     p.add_argument('--radii',nargs='+',type=float,default=[2.0]);p.add_argument('--guards',nargs='+',choices=['none','reject20'],default=['none'])
     p.add_argument('--width',type=int,default=1280);p.add_argument('--height',type=int,default=800);p.add_argument('--timeout',type=int,default=240)
     a=p.parse_args();a.counts=list(dict.fromkeys(a.counts));a.radii=list(dict.fromkeys(a.radii));a.guards=list(dict.fromkeys(a.guards));a.modes=list(dict.fromkeys(a.modes))

@@ -127,7 +127,7 @@ case "${1:-}" in
    ;;
  object-experiment)
    mode=${2:-}; guard=${3:-false}
-   case "$mode" in Uniform|Importance|ImportanceArea|SurfaceArea|FixedScreenArea|Dynamic|Full) ;; *) echo 'Mode: Uniform|Importance|ImportanceArea|SurfaceArea|FixedScreenArea|Dynamic|Full' >&2; exit 2;; esac
+   case "$mode" in Uniform|Importance|ImportanceArea|SurfaceArea|FixedScreenArea|Dynamic|Full|SpatialSurfaceArea|LocalCoverage|LocalCoverageFine) ;; *) echo 'Mode: Uniform|Importance|ImportanceArea|SurfaceArea|FixedScreenArea|Dynamic|Full|SpatialSurfaceArea|LocalCoverage|LocalCoverageFine' >&2; exit 2;; esac
    case "$guard" in true|false) ;; *) echo 'MatchDynamicGuard: true|false' >&2; exit 2;; esac
    [[ $# -le 3 ]] || exit 2
    tmp=$(mktemp); trap 'rm -f "$tmp"' EXIT

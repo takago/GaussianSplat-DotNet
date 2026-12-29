@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace GaussianSplat.Core;
 
-public enum ObjectSelectionMode { Uniform, Importance, FixedScreenArea, Dynamic, Full, ImportanceArea, SurfaceArea }
+public enum ObjectSelectionMode { Uniform, Importance, FixedScreenArea, Dynamic, Full, ImportanceArea, SurfaceArea, SpatialSurfaceArea, LocalCoverage, LocalCoverageFine }
 
 /// <summary>Opt-in development settings; separate from persisted quality presets.</summary>
 public sealed record ObjectExperiment(ObjectSelectionMode Mode=ObjectSelectionMode.Uniform, bool MatchDynamicGuard=false)
