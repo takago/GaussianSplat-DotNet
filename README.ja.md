@@ -1,8 +1,13 @@
-# GaussianSplat-DotNet v0.2.3
+# GaussianSplat-DotNet v0.2.4
 
 Linux・Meta Quest向けの3D Gaussian Splatting描画ライブラリ／ビューワです．Pure C#によるモデル処理とCPUソート，HLSLによる描画，StereoKitを利用します．
 
-[English](README.md) | [Quest APKダウンロード](https://github.com/takago/GaussianSplat-DotNet/releases/download/v0.2.3/GaussianSplat-Viewer-v0.2.3-arm64.apk) | [リリース情報](https://github.com/takago/GaussianSplat-DotNet/releases/tag/v0.2.3) | [ライブラリ利用方法](docs/LIBRARY.md)
+[English](README.md) | [Quest APKダウンロード](https://github.com/takago/GaussianSplat-DotNet/releases/download/v0.2.4/GaussianSplat-Viewer-v0.2.4-arm64.apk) | [リリース情報](https://github.com/takago/GaussianSplat-DotNet/releases/tag/v0.2.4) | [ライブラリ利用方法](docs/LIBRARY.md)
+
+
+## 開発者向けC#サンプル
+
+Viewerはライブラリの総合応用例です．[サンプル集](samples/README.md)ではCore.Basic，StereoKit.Object，StereoKit.Scene，StereoKit.Animation，StereoKit.Hub，StereoKit.TextTo3D（Hub経由のAI生成）を紹介します．`make samples-build` でビルドできます．Unity対応は今回の範囲外です．
 
 ## 特徴
 
@@ -14,17 +19,17 @@ Linux・Meta Quest向けの3D Gaussian Splatting描画ライブラリ／ビュ�
 
 ## Questで使う
 
-Questの開発者モードを有効にし，PCにADBを用意します．USBで接続し，[公開済みAPK](https://github.com/takago/GaussianSplat-DotNet/releases/download/v0.2.3/GaussianSplat-Viewer-v0.2.3-arm64.apk)をダウンロードしてインストールします．
+Questの開発者モードを有効にし，PCにADBを用意します．USBで接続し，[公開済みAPK](https://github.com/takago/GaussianSplat-DotNet/releases/download/v0.2.4/GaussianSplat-Viewer-v0.2.4-arm64.apk)をダウンロードしてインストールします．
 
 ```sh
 adb devices
-adb install -r GaussianSplat-Viewer-v0.2.3-arm64.apk
+adb install -r GaussianSplat-Viewer-v0.2.4-arm64.apk
 ```
 
 既存アプリの更新には同じ署名鍵が必要です．ソースからAPKを作る場合は.NET 10 SDKのAndroid workload，Android SDK／JDKを用意します．ビルド・モデル転送スクリプトを使うため，リポジトリを取得します．
 
 ```sh
-git clone --branch v0.2.3 https://github.com/takago/GaussianSplat-DotNet.git
+git clone --branch v0.2.4 https://github.com/takago/GaussianSplat-DotNet.git
 cd GaussianSplat-DotNet
 ```
 
@@ -50,7 +55,7 @@ Questのアプリアイコンからも同じ統合Viewerが起動します．`Se
 .NET 10 SDK，make，bash，Python 3，NumPy，グラフィックスドライバを用意します．
 
 ```sh
-git clone --branch v0.2.3 https://github.com/takago/GaussianSplat-DotNet.git
+git clone --branch v0.2.4 https://github.com/takago/GaussianSplat-DotNet.git
 cd GaussianSplat-DotNet
 make build
 ./run.sh /path/to/model.spz --dynamic --max 100000 --radius 2

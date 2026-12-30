@@ -151,3 +151,9 @@ dev15-evaluation-test:
 	python3 tools/check-dev13-evaluate.py
 	python3 tools/check-dev15-launch.py
 release-check: dev15-evaluation-test
+
+.PHONY: samples-build
+samples-build:
+	bash samples/build-examples.sh
+
+release-check: samples-build
