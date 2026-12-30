@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Install a local source sample into an existing Unity 6 URP project. No project settings overwritten.
+set -euo pipefail
+root=$(cd "$(dirname "$0")/../.." && pwd -P)
+[[ $# == 1 ]] || { echo "Usage: $0 /path/to/UnityProject" >&2; exit 2; }
+project=$(cd "$1" && pwd -P)
+[[ -d "$project/Assets" && -f "$project/Packages/manifest.json" && -f "$project/ProjectSettings/ProjectVersion.txt" ]] || { echo 'Not a Unity project.' >&2; exit 2; }
+asset="$project/Assets/GaussianSplatDotNet"
+stream="$project/Assets/StreamingAssets/GaussianSplatDotNet"
+[[ ! -e "$asset" && ! -e "$stream" && ! -e "$asset.meta" && ! -e "$stream.meta" ]] || { echo 'Sample already exists. Back up and remove only the two GaussianSplatDotNet folders and their .meta files before reinstalling.' >&2; exit 2; }
+python3 - "$project/Packages/manifest.json" <<'PY'
+import json,sys
+from pathlib import Path
+p=Path(sys.argv[1]); deps=json.loads(p.read_text())['dependencies']
+if 'com.unity.render-pipelines.universal' not in deps:
+    raise SystemExit('Use a Universal 3D (URP) project or install URP first.')
+if 'com.unity.nuget.newtonsoft-json' not in deps:
+    raise SystemExit('Install com.unity.nuget.newtonsoft-json (3.2.2 recommended) using Unity Package Manager, then retry. Manifest unchanged.')
+PY
+DOTNET=${DOTNET:-dotnet}
+if ! command -v "$DOTNET" >/dev/null; then DOTNET="$HOME/.dotnet/dotnet"; fi
+cd "$root"
+"$DOTNET" build -c Release src/GaussianSplat.Unity.Core/GaussianSplat.Unity.Core.csproj
+# Only our DLL. Unity's own Newtonsoft.Json package supplies its runtime DLL.
+dll="$root/src/GaussianSplat.Unity.Core/bin/Release/netstandard2.1/GaussianSplat.Unity.Core.dll"
+[[ -s "$dll" ]] || { echo 'Missing compatibility assembly.' >&2; exit 1; }
+# Stage first, outside Assets. Do not overwrite user files.
+stage=$(mktemp -d "$project/.gaussiansplat-install.XXXXXX")
+trap 'rm -rf -- "$stage"' EXIT
+mkdir -p "$stage/code/Plugins" "$stage/code/Runtime" "$stage/code/Shaders" "$stage/code/Editor" "$stage/models"
+cp "$dll" "$stage/code/Plugins/"
+cp src/GaussianSplat.Unity/Runtime/*.cs samples/Unity.Animation/Runtime/*.cs "$stage/code/Runtime/"
+cp src/GaussianSplat.Unity/Shaders/*.shader "$stage/code/Shaders/"
+cp samples/Unity.Animation/Editor/*.cs "$stage/code/Editor/"
+cp LICENSE "$stage/code/LICENSE.txt"
+cp docs/THIRD-PARTY-NOTICES.md "$stage/code/THIRD-PARTY-NOTICES.txt"
+for model in robot-animated torus-animated torus-static magic-circle magic-circle-namuamidabutsu; do
+    cp "samples/GLB/$model.glb" "$stage/models/"
+done
+mkdir -p "$project/Assets/StreamingAssets"
+# Fail if the destination appeared while building (close Unity before installation).
+[[ ! -e "$asset" && ! -e "$stream" ]] || { echo 'Destination appeared during install.' >&2; exit 1; }
+mv -T -- "$stage/code" "$asset"
+if ! mv -T -- "$stage/models" "$stream"; then
+    echo "Code installed but model copy failed: $asset. Remove the installed sample before retry." >&2; exit 1
+fi
+printf 'Installed:\n  %s\n  %s\nOpen Unity, choose GaussianSplat > Samples > Robot animation, then Play.\n' "$asset" "$stream"

@@ -1,6 +1,10 @@
 using System.Buffers.Binary;
 using System.Numerics;
+#if GAUSSIANSPLAT_UNITY_GLB
+using GaussianSplat.Unity.Compatibility;
+#else
 using System.Text.Json;
+#endif
 namespace GaussianSplat.Core;
 
 /// <summary>Uncompressed KHR_gaussian_splatting ellipse loader. No network access or third-party dependencies.</summary>
@@ -87,7 +91,7 @@ public static class GltfLoader {
         var result=new GltfScene(new GaussianModel(splats.ToArray(),(int)total),ids.ToArray(),nodes,clips.ToArray(),colorSpace!,maxDegree);_ = result.CreatePlayer();return result;
     }
     readonly record struct Access(byte[] Data,int Offset,int Stride,int Count,int Components,int Type,bool Normalized){
-        float ReadOne(int off){var s=Data.AsSpan(off);return Type switch{5126=>BinaryPrimitives.ReadSingleLittleEndian(s),5120=>Normalized?Math.Max(-1,(sbyte)s[0]/127f):(sbyte)s[0],5121=>Normalized?s[0]/255f:s[0],5122=>Normalized?Math.Max(-1,BinaryPrimitives.ReadInt16LittleEndian(s)/32767f):BinaryPrimitives.ReadInt16LittleEndian(s),5123=>Normalized?BinaryPrimitives.ReadUInt16LittleEndian(s)/65535f:BinaryPrimitives.ReadUInt16LittleEndian(s),5125=>BinaryPrimitives.ReadUInt32LittleEndian(s),_=>throw new NotSupportedException()};}
+        float ReadOne(int off){var s=Data.AsSpan(off);return Type switch{5126=>BitConverter.Int32BitsToSingle(BinaryPrimitives.ReadInt32LittleEndian(s)),5120=>Normalized?Math.Max(-1,(sbyte)s[0]/127f):(sbyte)s[0],5121=>Normalized?s[0]/255f:s[0],5122=>Normalized?Math.Max(-1,BinaryPrimitives.ReadInt16LittleEndian(s)/32767f):BinaryPrimitives.ReadInt16LittleEndian(s),5123=>Normalized?BinaryPrimitives.ReadUInt16LittleEndian(s)/65535f:BinaryPrimitives.ReadUInt16LittleEndian(s),5125=>BinaryPrimitives.ReadUInt32LittleEndian(s),_=>throw new NotSupportedException()};}
         public Vector4 Get(int i){int n=Type is 5120 or 5121?1:Type is 5122 or 5123?2:4;int off=checked(Offset+i*Stride);var v=new Vector4(ReadOne(off),Components>=2?ReadOne(off+n):0,Components>=3?ReadOne(off+2*n):0,Components>=4?ReadOne(off+3*n):0);Require(float.IsFinite(v.X)&&float.IsFinite(v.Y)&&float.IsFinite(v.Z)&&float.IsFinite(v.W),"Nonfinite accessor value.");return v;}
     }
 }

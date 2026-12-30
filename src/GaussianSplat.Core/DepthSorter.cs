@@ -27,7 +27,7 @@ public sealed class DepthSorter
     private static uint Key(float f) {
         if(float.IsNaN(f)) f=float.PositiveInfinity;
         if(f==0) f=0f; // equal +/- zero
-        uint u=BitConverter.SingleToUInt32Bits(f);
+        uint u=unchecked((uint)BitConverter.SingleToInt32Bits(f));
         return (u&0x80000000u)!=0 ? ~u : u^0x80000000u;
     }
     public ReadOnlySpan<int> Sort(Vector3 direction) {
@@ -67,7 +67,7 @@ public sealed class DepthSorter
         int i;
         int[] src=order,dst=scratch;
         for(int shift=0;shift<32;shift+=8) {
-            Array.Clear(buckets);
+            Array.Clear(buckets,0,buckets.Length);
             for(i=0;i<length;i++) buckets[(int)((keys[src[i]]>>shift)&255)]++;
             int sum=0;
             for(i=0;i<256;i++) { int n=buckets[i]; buckets[i]=sum; sum+=n; }

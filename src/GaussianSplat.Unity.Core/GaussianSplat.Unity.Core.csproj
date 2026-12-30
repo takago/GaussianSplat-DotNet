@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- GLB-only compatibility assembly. Do not import alongside the net10 Core DLL. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <DefineConstants>$(DefineConstants);GAUSSIANSPLAT_UNITY_GLB</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../GaussianSplat.Core/GaussianModel.cs" Link="Shared/GaussianModel.cs" />
+    <Compile Include="../GaussianSplat.Core/ModelNormalization.cs" Link="Shared/ModelNormalization.cs" />
+    <Compile Include="../GaussianSplat.Core/GltfLoader.cs" Link="Shared/GltfLoader.cs" />
+    <Compile Include="../GaussianSplat.Core/GltfScene.cs" Link="Shared/GltfScene.cs" />
+    <Compile Include="../GaussianSplat.Core/DepthSorter.cs" Link="Shared/DepthSorter.cs" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.2" />
+  </ItemGroup>
+</Project>
