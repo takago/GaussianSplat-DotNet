@@ -1,7 +1,9 @@
 using System.Security.Cryptography;
 using System.Text;
+#if !GAUSSIANSPLAT_UNITY_GLB
 using System.Text.Json;
 using System.Text.Json.Serialization;
+#endif
 
 namespace GaussianSplat.Core.Remote;
 
@@ -18,15 +20,24 @@ public sealed record ServerProfile
     public string PublicKeyPem { get; init; } = "";
     public Uri BaseUri()
     {
-        if(string.IsNullOrWhiteSpace(Name)||Name.Length>80||!Enum.IsDefined(Signature)||ApiKey==null||PublicKeyPem==null||ApiKey.Length>4096||ApiKey.Any(c=>c<33||c>126)||PublicKeyPem.Length>4096)
+        if(string.IsNullOrWhiteSpace(Name)||Name.Length>80||!Enum.IsDefined(typeof(SignaturePolicy),Signature)||ApiKey==null||PublicKeyPem==null||ApiKey.Length>4096||ApiKey.Any(c=>c<33||c>126)||PublicKeyPem.Length>4096)
             throw new InvalidDataException("Invalid server profile.");
         if(!Uri.TryCreate(Url,UriKind.Absolute,out var u)||u.Scheme is not ("https" or "http")||string.IsNullOrEmpty(u.Host)||u.UserInfo.Length!=0||u.Query.Length!=0||u.Fragment.Length!=0)
             throw new InvalidDataException("Use an absolute HTTP(S) server URL without credentials, query or fragment.");
         if(u.Scheme=="http"&&!AllowInsecureHttp)throw new InvalidDataException("HTTP requires explicit AllowInsecureHttp (development only).");
+        #if GAUSSIANSPLAT_UNITY_GLB
+        if(Signature!=SignaturePolicy.Required || !VerifyTls)throw new InvalidDataException("Unity Hub requires signatures and TLS validation.");
+        _ = Fingerprint();
+#else
         if(Signature!=SignaturePolicy.Disabled&&!string.IsNullOrWhiteSpace(PublicKeyPem))using(ImportKey()){}
+#endif
         if(Signature==SignaturePolicy.Required&&string.IsNullOrWhiteSpace(PublicKeyPem))throw new InvalidDataException("Required signatures need a trusted public key.");
         return new Uri(u.AbsoluteUri.TrimEnd('/')+"/");
     }
+#if GAUSSIANSPLAT_UNITY_GLB
+    public string Fingerprint()=>UnityRemoteCrypto.Fingerprint(PublicKeyPem);
+    internal bool VerifySignature(byte[] data,byte[] signature)=>UnityRemoteCrypto.Verify(PublicKeyPem,data,signature);
+#else
     internal ECDsa ImportKey()
     {
         // Import only a public key; never accept private signing credentials in a Viewer profile.
@@ -37,9 +48,12 @@ public sealed record ServerProfile
         catch {key.Dispose();throw;}
     }
     public string Fingerprint() {using var key=ImportKey();return Convert.ToHexStringLower(SHA256.HashData(key.ExportSubjectPublicKeyInfo()));}
-    public string Identity()=>Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(BaseUri().AbsoluteUri)));
+    internal bool VerifySignature(byte[] data,byte[] signature) {using var key=ImportKey();return key.VerifyData(data,signature,HashAlgorithmName.SHA256,DSASignatureFormat.IeeeP1363FixedFieldConcatenation);}
+#endif
+    public string Identity()=>RemoteHash.Hex(RemoteHash.Bytes(Encoding.UTF8.GetBytes(BaseUri().AbsoluteUri)));
 }
 
+#if !GAUSSIANSPLAT_UNITY_GLB
 public static class ServerProfiles
 {
     public static readonly JsonSerializerOptions JsonOptions=new(){PropertyNameCaseInsensitive=true,PropertyNamingPolicy=JsonNamingPolicy.CamelCase,WriteIndented=true,Converters={new JsonStringEnumConverter(JsonNamingPolicy.CamelCase,false)}};
@@ -61,3 +75,5 @@ public static class ServerProfiles
         finally {File.Delete(temp);}
     }
 }
+
+#endif

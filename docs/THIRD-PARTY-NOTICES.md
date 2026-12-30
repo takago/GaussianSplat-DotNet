@@ -89,3 +89,7 @@ copies the locally restored managed DLLs into a development project, not into Gi
 See the [Unsafe package license and source](https://www.nuget.org/packages/System.Runtime.CompilerServices.Unsafe/6.1.0).
 Before distributing a Unity package/binary, include all applicable upstream license
 and third-party notices from the restored packages, including Zstandard.
+
+## Unity Hub ES256 verification
+
+Unity's managed compatibility build uses [BouncyCastle.Cryptography 2.7.0](https://www.nuget.org/packages/BouncyCastle.Cryptography/2.7.0) under the Bouncy Castle license (MIT-style, with upstream third-party notices). See [upstream license](https://github.com/bcgit/bc-csharp/blob/master/LICENSE.md). The local installer copies a restored DLL, not a committed binary. Include the exact package's license and third-party notices before redistributing binaries or UPM packages. The .NET 10 backend continues to use framework ECDsa.

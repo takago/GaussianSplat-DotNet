@@ -8,7 +8,8 @@ try
     {
         using var cancel = new CancellationTokenSource();
         Console.CancelKeyPress += (_, e) => { e.Cancel = true; cancel.Cancel(); };
-        using var client = new HubGeneration(HubSamples.Profile(generation: true));
+        using var connection = new RemoteClient(HubSamples.Profile(generation: true), HubSamples.Cache());
+        var client = new HubGeneration(connection);
         foreach (var g in client.Choices(cancel.Token).GetAwaiter().GetResult())
             Console.WriteLine($"{g.Id} | {g.Model} | {g.Kind} | {g.Format} | available={g.Available} | mock={g.Mock}");
         return 0;
@@ -29,7 +30,7 @@ try
         var profile = HubSamples.Profile(generation: true);
         using var remote = new RemoteClient(profile, HubSamples.Cache());
         report(await remote.TestConnectionAsync(ct));
-        using var jobs = new HubGeneration(profile);
+        var jobs = new HubGeneration(remote);
         HubGeneration.Choice? choice = null;
         Guid jobId = id;
         if (generate)

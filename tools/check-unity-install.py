@@ -6,7 +6,7 @@ with tempfile.TemporaryDirectory(prefix='gaussian-install-test-') as tmp:
     t = pathlib.Path(tmp)
     # Copy only installer inputs so the mock SDK never touches a real build.
     repo = t/'repo'; repo.mkdir()
-    for name in ('samples/Unity.Animation', 'samples/Unity.Simple', 'samples/Unity.Object', 'samples/GLB',
+    for name in ('samples/Unity.Animation', 'samples/Unity.Simple', 'samples/Unity.Object', 'samples/Unity.Hub', 'samples/GLB',
                  'src/GaussianSplat.Unity', 'src/GaussianSplat.Unity.Core'):
         shutil.copytree(root/name, repo/name, ignore=shutil.ignore_patterns('bin','obj'))
     shutil.copy2(root/'LICENSE', repo/'LICENSE'); (repo/'docs').mkdir()
@@ -19,6 +19,7 @@ mkdir -p "$out"
 printf fake-dll > "$out/GaussianSplat.Unity.Core.dll"
 printf fake-zstd > "$out/ZstdSharp.dll"
 printf fake-unsafe > "$out/System.Runtime.CompilerServices.Unsafe.dll"
+printf fake-bc > "$out/BouncyCastle.Cryptography.dll"
 ''')
     sdk.chmod(0o755)
     project = t/'Unity Project'; (project/'Assets').mkdir(parents=True)
@@ -49,6 +50,8 @@ printf fake-unsafe > "$out/System.Runtime.CompilerServices.Unsafe.dll"
     assert (asset/'Runtime/GaussianObjectExample.cs').is_file()
     assert (asset/'Plugins/ZstdSharp.dll').read_bytes() == b'fake-zstd'
     assert (asset/'Plugins/System.Runtime.CompilerServices.Unsafe.dll').read_bytes() == b'fake-unsafe'
+    assert (asset/'Plugins/BouncyCastle.Cryptography.dll').read_bytes() == b'fake-bc'
+    assert (asset/'Runtime/GaussianHubExample.cs').is_file()
     duplicate = project/'Assets/System.Runtime.CompilerServices.Unsafe.dll'
     duplicate.write_bytes(b'other dependency'); run('--update',ok=False)
     assert duplicate.read_bytes() == b'other dependency'; duplicate.unlink()

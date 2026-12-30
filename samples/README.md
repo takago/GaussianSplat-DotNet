@@ -27,7 +27,7 @@ minimal embedding example. `GLB` and `ViewCheck` are data/verification assets, n
 CPU preparation on a worker, frame-thread renderer construction, Object interaction,
 Scene placement and GLB playback. Read it alongside each entry point. It is sample
 infrastructure, not a new public library API. [StereoKit.Shared/HubSamples.cs](StereoKit.Shared/HubSamples.cs)
-uses the existing `RemoteClient`; [StereoKit.Shared/HubGeneration.cs](StereoKit.Shared/HubGeneration.cs)
+uses the existing `RemoteClient`; [../src/GaussianSplat.Core/Remote/HubGeneration.cs](../src/GaussianSplat.Core/Remote/HubGeneration.cs)
 shows the additional REST generation calls, not a replacement download client.
 
 ## Build / ビルド

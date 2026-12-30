@@ -1,6 +1,10 @@
 using System.Security.Cryptography;
 using System.Text;
+#if GAUSSIANSPLAT_UNITY_GLB
+using GaussianSplat.Unity.Compatibility;
+#else
 using System.Text.Json;
+#endif
 
 namespace GaussianSplat.Core.Remote;
 
@@ -10,7 +14,12 @@ public sealed record RemoteManifest(Guid Id,string Kind,int Revision,string Name
 {
     public string Collection=>Kind=="scene"?"scenes":"objects";
     public RemoteAsset Content=>Assets.Single(a=>a.Role=="content");
-    public static RemoteManifest Parse(JsonElement envelope,ServerProfile profile,string kind,Guid? expectedId=null)
+#if GAUSSIANSPLAT_UNITY_GLB
+    internal
+#else
+    public
+#endif
+    static RemoteManifest Parse(JsonElement envelope,ServerProfile profile,string kind,Guid? expectedId=null)
     {
         Unique(envelope);
         var m=envelope.GetProperty("manifest");
@@ -24,8 +33,8 @@ public sealed record RemoteManifest(Guid Id,string Kind,int Revision,string Name
             string[] p=sig.Split('.');if(p.Length!=3)throw new InvalidDataException("Malformed JWS.");
             using var header=JsonDocument.Parse(Base64Url(p[0]));Unique(header.RootElement);var h=header.RootElement;
             if(h.GetProperty("alg").GetString()!="ES256"||h.GetProperty("typ").GetString()!="JWS"||h.GetProperty("kid").GetString()!=profile.Fingerprint()||h.EnumerateObject().Count()!=3)throw new InvalidDataException("Unexpected signature algorithm or key.");
-            byte[] signature=Base64Url(p[2]);using var key=profile.ImportKey();
-            if(signature.Length!=64||!key.VerifyData(Encoding.ASCII.GetBytes(p[0]+"."+p[1]),signature,HashAlgorithmName.SHA256,DSASignatureFormat.IeeeP1363FixedFieldConcatenation))throw new InvalidDataException("Invalid manifest signature.");
+            byte[] signature=Base64Url(p[2]);
+            if(signature.Length!=64||!profile.VerifySignature(Encoding.ASCII.GetBytes(p[0]+"."+p[1]),signature))throw new InvalidDataException("Invalid manifest signature.");
             raw=Base64Url(p[1]);using var payload=JsonDocument.Parse(raw);Unique(payload.RootElement);
             if(!JsonElement.DeepEquals(m,payload.RootElement))throw new InvalidDataException("Envelope differs from signed manifest.");
             m=payload.RootElement.Clone();trust="Verified";
@@ -44,7 +53,7 @@ public sealed record RemoteManifest(Guid Id,string Kind,int Revision,string Name
             assets.Add(new(role,filename,bytes,hash));
         }
         if(!assets.Any(a=>a.Role=="content"))throw new InvalidDataException("Missing content asset.");
-        return new(id,kind,revision,name,format,animated,count,assets.ToArray(),trust,Convert.ToHexStringLower(SHA256.HashData(raw)));
+        return new(id,kind,revision,name,format,animated,count,assets.ToArray(),trust,RemoteHash.Hex(RemoteHash.Bytes(raw)));
     }
     internal static void Unique(JsonElement value)
     {

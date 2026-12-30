@@ -63,6 +63,17 @@ namespace GaussianSplat.Unity.Samples
             Selection.activeGameObject = obj;
             EditorSceneManager.MarkSceneDirty(obj.scene);
         }
+        [MenuItem("GaussianSplat/Samples/Hub Objects")]
+        private static void HubObjects()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+            var shader = Shader.Find("GaussianSplat/Unity/AnisotropicURP");
+            if (shader == null || !shader.isSupported || !CreateScene()) return;
+            var obj = new GameObject("Hub Objects");
+            obj.AddComponent<GaussianHubExample>().gaussianShader = shader;
+            Selection.activeGameObject = obj;
+            EditorSceneManager.MarkSceneDirty(obj.scene);
+        }
         private static bool CreateScene()
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return false;

@@ -1,7 +1,12 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
+#if GAUSSIANSPLAT_UNITY_GLB
+using GaussianSplat.Unity.Compatibility;
+using JsonException=Newtonsoft.Json.JsonException;
+#else
 using System.Text.Json;
+#endif
 
 namespace GaussianSplat.Core.Remote;
 
@@ -18,18 +23,22 @@ public sealed class RemoteClient : IDisposable
     public RemoteClient(ServerProfile profile,string cacheRoot,HttpMessageHandler? testHandler=null)
     {
         this.profile=profile;var uri=profile.BaseUri();root=Path.Combine(Path.GetFullPath(cacheRoot),profile.Identity());
-        var handler=testHandler??new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false,AutomaticDecompression=DecompressionMethods.None,
-            ServerCertificateCustomValidationCallback=profile.VerifyTls?null:HttpClientHandler.DangerousAcceptAnyServerCertificateValidator};
+        var handler=testHandler??new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false,AutomaticDecompression=DecompressionMethods.None
+#if !GAUSSIANSPLAT_UNITY_GLB
+            ,ServerCertificateCustomValidationCallback=profile.VerifyTls?null:HttpClientHandler.DangerousAcceptAnyServerCertificateValidator
+#endif
+        };
         http=new HttpClient(handler){BaseAddress=uri,Timeout=Timeout.InfiniteTimeSpan};
         if(profile.ApiKey.Length>0)http.DefaultRequestHeaders.Authorization=new AuthenticationHeaderValue("Bearer",profile.ApiKey);
     }
     public void Dispose()=>http.Dispose();
     private static string Collection(string kind)=>kind switch{"scene"=>"scenes","object"=>"objects",_=>throw new ArgumentException("Invalid collection.")};
     private static string Route(string kind,Guid id)=>"v1/"+Collection(kind)+"/"+id.ToString("D");
-    private async Task<HttpResponseMessage> Get(string route,CancellationToken ct)
+    private async Task<HttpResponseMessage> Get(string route,CancellationToken ct,HttpContent? body=null)
     {
-        var response=await http.GetAsync(route,HttpCompletionOption.ResponseHeadersRead,ct).ConfigureAwait(false);
-        if(response.StatusCode!=HttpStatusCode.OK){int code=(int)response.StatusCode;response.Dispose();throw new HttpRequestException($"Server HTTP {code}.");}
+        using var request=new HttpRequestMessage(body==null?HttpMethod.Get:HttpMethod.Post,route){Content=body};
+        var response=await http.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,ct).ConfigureAwait(false);
+        if(response.StatusCode!=(body==null?HttpStatusCode.OK:HttpStatusCode.Accepted)){int code=(int)response.StatusCode;response.Dispose();throw new HttpRequestException($"Server HTTP {code}.");}
         if(response.Content.Headers.ContentEncoding.Count!=0){response.Dispose();throw new InvalidDataException("Encoded HTTP response is not supported.");}
         return response;
     }
@@ -39,11 +48,11 @@ public sealed class RemoteClient : IDisposable
         while(true){int n=await src.ReadAsync(buffer.AsMemory(),ct).ConfigureAwait(false);if(n==0)break;size+=n;if(size>cap)throw new InvalidDataException("Response exceeds size limit.");hash?.AppendData(buffer,0,n);await dst.WriteAsync(buffer.AsMemory(0,n),ct).ConfigureAwait(false);progress?.Invoke(n);}
         if(exact.HasValue&&size!=exact)throw new InvalidDataException("Response length mismatch.");
     }
-    private async Task<JsonDocument> Json(string route,CancellationToken ct)
+    internal async Task<JsonDocument> Json(string route,CancellationToken ct,HttpContent? body=null)
     {
         using var timeout=CancellationTokenSource.CreateLinkedTokenSource(ct);timeout.CancelAfter(TimeSpan.FromSeconds(30));var token=timeout.Token;
-        using var r=await Get(route,token).ConfigureAwait(false);const int cap=1024*1024;if(r.Content.Headers.ContentLength>cap)throw new InvalidDataException("JSON response too large.");
-        using var stream=await r.Content.ReadAsStreamAsync(token).ConfigureAwait(false);using var output=new MemoryStream();await CopyBounded(stream,output,cap,null,null,token).ConfigureAwait(false);return JsonDocument.Parse(output.ToArray());
+        using var r=await Get(route,token,body).ConfigureAwait(false);const int cap=1024*1024;if(r.Content.Headers.ContentLength>cap)throw new InvalidDataException("JSON response too large.");
+        using var abort=token.Register(()=>r.Dispose());using var stream=await OpenStream(r,token).ConfigureAwait(false);using var output=new MemoryStream();await CopyBounded(stream,output,cap,null,null,token).ConfigureAwait(false);return JsonDocument.Parse(output.ToArray());
     }
     public async Task<string> TestConnectionAsync(CancellationToken ct=default)
     {
@@ -67,16 +76,16 @@ public sealed class RemoteClient : IDisposable
     private static async Task<bool> CheckFile(string path,RemoteAsset asset,CancellationToken ct)
     {
         if(!File.Exists(path)||new FileInfo(path).Length!=asset.Bytes)return false;
-        using var f=File.OpenRead(path);return Convert.ToHexStringLower(await SHA256.HashDataAsync(f,ct).ConfigureAwait(false))==asset.Sha256;
+        using var f=File.OpenRead(path);return RemoteHash.Hex(await RemoteHash.FileBytes(f,ct).ConfigureAwait(false))==asset.Sha256;
     }
     private async Task Asset(string route,RemoteAsset asset,string path,Action<int>? progress,CancellationToken ct)
     {
         using var timeout=CancellationTokenSource.CreateLinkedTokenSource(ct);timeout.CancelAfter(TimeSpan.FromMinutes(10));var token=timeout.Token;
         using var r=await Get(route+"/"+asset.Role,token).ConfigureAwait(false);
         if(r.Content.Headers.ContentLength is long n&&n!=asset.Bytes)throw new InvalidDataException("Content-Length differs from manifest.");
-        using var input=await r.Content.ReadAsStreamAsync(token).ConfigureAwait(false);using var output=new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.None,65536,true);using var hash=IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        using var abort=token.Register(()=>r.Dispose());using var input=await OpenStream(r,token).ConfigureAwait(false);using var output=new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.None,65536,true);using var hash=IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         await CopyBounded(input,output,asset.Bytes,asset.Bytes,progress,token,hash).ConfigureAwait(false);
-        if(Convert.ToHexStringLower(hash.GetHashAndReset())!=asset.Sha256)throw new InvalidDataException("Asset SHA-256 mismatch.");
+        if(RemoteHash.Hex(hash.GetHashAndReset())!=asset.Sha256)throw new InvalidDataException("Asset SHA-256 mismatch.");
         await output.FlushAsync(token).ConfigureAwait(false);
     }
     private string CacheDirectory(RemoteManifest m)=>Path.Combine(root,m.Kind,m.Id.ToString("D"),m.Revision.ToString(System.Globalization.CultureInfo.InvariantCulture)+"-"+m.Digest);
@@ -109,14 +118,28 @@ public sealed class RemoteClient : IDisposable
         string dir=Path.Combine(root,"thumbnails");Directory.CreateDirectory(dir);string path=Path.Combine(dir,a.Sha256+".png");
         if(!await CheckFile(path,a,ct).ConfigureAwait(false)){
             string stage=path+"."+Guid.NewGuid().ToString("N")+".tmp";
-            try{await Asset(Route(m.Kind,m.Id),a,stage,null,ct).ConfigureAwait(false);ValidatePng(stage);File.Move(stage,path,true);}finally{File.Delete(stage);}
+            try{await Asset(Route(m.Kind,m.Id),a,stage,null,ct).ConfigureAwait(false);ValidatePng(stage);ReplaceFile(stage,path);}finally{File.Delete(stage);}
         }
         ValidatePng(path);return path;
+    }
+    private static Task<Stream> OpenStream(HttpResponseMessage response,CancellationToken ct) {
+#if GAUSSIANSPLAT_UNITY_GLB
+        ct.ThrowIfCancellationRequested();return response.Content.ReadAsStreamAsync();
+#else
+        return response.Content.ReadAsStreamAsync(ct);
+#endif
+    }
+    private static void ReplaceFile(string source,string target) {
+#if GAUSSIANSPLAT_UNITY_GLB
+        if(File.Exists(target))File.Replace(source,target,null);else File.Move(source,target);
+#else
+        File.Move(source,target,true);
+#endif
     }
     private static void ValidatePng(string path)
     {
         // Server produces thumbnails <=512x512. Refuse huge image dimensions before native texture loading.
         Span<byte> h=stackalloc byte[24];using var f=File.OpenRead(path);f.ReadExactly(h);
-        if(!h[..8].SequenceEqual(new byte[]{137,80,78,71,13,10,26,10})||!h[12..16].SequenceEqual("IHDR"u8)||System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(h[8..12])!=13||System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(h[16..20]) is <1 or >512||System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(h[20..24]) is <1 or >512)throw new InvalidDataException("Invalid thumbnail dimensions.");
+        if(!h[..8].SequenceEqual(new byte[]{137,80,78,71,13,10,26,10})||!h[12..16].SequenceEqual(new byte[]{73,72,68,82})||System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(h[8..12])!=13||System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(h[16..20]) is <1 or >512||System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(h[20..24]) is <1 or >512)throw new InvalidDataException("Invalid thumbnail dimensions.");
     }
 }

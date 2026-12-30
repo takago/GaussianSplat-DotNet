@@ -36,7 +36,7 @@ stage=$(mktemp -d "$project/.gaussiansplat-install.XXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
 mkdir -p "$stage/code/Plugins" "$stage/code/Runtime" "$stage/code/Shaders" "$stage/code/Editor" "$stage/models"
 cp "$dll" "$stage/code/Plugins/"
-for dep in ZstdSharp.dll System.Runtime.CompilerServices.Unsafe.dll; do
+for dep in ZstdSharp.dll System.Runtime.CompilerServices.Unsafe.dll BouncyCastle.Cryptography.dll; do
     source="$(dirname "$dll")/$dep"
     [[ -s "$source" ]] || { echo "Missing restored dependency: $dep" >&2; exit 1; }
     cp "$source" "$stage/code/Plugins/"
@@ -48,7 +48,7 @@ python3 - "$project" "$asset" <<'PYDEPS'
 from pathlib import Path
 import sys
 project, managed = map(Path, sys.argv[1:])
-for name in ('ZstdSharp.dll', 'System.Runtime.CompilerServices.Unsafe.dll'):
+for name in ('ZstdSharp.dll', 'System.Runtime.CompilerServices.Unsafe.dll', 'BouncyCastle.Cryptography.dll'):
     for root in (project/'Assets', project/'Packages', project/'Library'/'PackageCache'):
         if not root.is_dir(): continue
         for path in root.rglob(name):
@@ -58,7 +58,7 @@ for name in ('ZstdSharp.dll', 'System.Runtime.CompilerServices.Unsafe.dll'):
             else:
                 raise SystemExit(f'Existing dependency outside managed assets: {path}. Resolve duplicate assembly ownership before installing.')
 PYDEPS
-cp src/GaussianSplat.Unity/Runtime/*.cs samples/Unity.Animation/Runtime/*.cs samples/Unity.Simple/Runtime/*.cs samples/Unity.Object/Runtime/*.cs "$stage/code/Runtime/"
+cp src/GaussianSplat.Unity/Runtime/*.cs samples/Unity.Animation/Runtime/*.cs samples/Unity.Simple/Runtime/*.cs samples/Unity.Object/Runtime/*.cs samples/Unity.Hub/Runtime/*.cs "$stage/code/Runtime/"
 cp src/GaussianSplat.Unity/Shaders/*.shader "$stage/code/Shaders/"
 cp src/GaussianSplat.Unity/Editor/*.cs samples/Unity.Animation/Editor/*.cs "$stage/code/Editor/"
 cp LICENSE "$stage/code/LICENSE.txt"

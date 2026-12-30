@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/GaussianSplat.Unity.Core/GaussianSplat.Unity.Core.csproj" />
+    <None Include="../RemoteSmoke/server-fixture.json" Link="server-fixture.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

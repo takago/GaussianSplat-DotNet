@@ -143,7 +143,7 @@ namespace GaussianSplat.Unity
 
         /// <summary>Decode off the main thread, then upload on the Unity thread. Latest request wins.
         /// Cancellation prevents installation; static decoding and selection have checkpoints. GLB parsing and individual decompression/sort calls are not interruptible.</summary>
-        public async Task LoadAsync(string path, CancellationToken cancellationToken = default)
+        public async Task LoadAsync(string path, CancellationToken cancellationToken = default, int? expectedSourceCount = null)
         {
             RequireRuntime(); CancelLoad(); LastError = null;
             var request = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -167,6 +167,8 @@ namespace GaussianSplat.Unity
                 token.ThrowIfCancellationRequested();
                 if (!ReferenceEquals(pending, request)) throw new OperationCanceledException(token);
                 RequireRuntime(); ValidateSettings();
+                if (expectedSourceCount.HasValue && prepared.Scene.Model.SourceCount != expectedSourceCount.Value)
+                    throw new InvalidDataException("Decoded model count differs from signed manifest.");
                 Install(fullPath, prepared, shader, false);
             }
             catch (Exception e) when (token.IsCancellationRequested)
@@ -189,7 +191,7 @@ namespace GaussianSplat.Unity
         /// The caller owns the GameObject. Pass a serialized shader reference for player builds.</summary>
         public static async Task<GaussianSplatPlayer> CreateAsync(string path, Shader shader = null,
             Transform parent = null, CancellationToken cancellationToken = default,
-            GaussianObjectQuality quality = GaussianObjectQuality.Custom, int maxGaussians = 50000)
+            GaussianObjectQuality quality = GaussianObjectQuality.Custom, int maxGaussians = 50000, int? expectedSourceCount = null)
         {
             if (!Application.isPlaying || (parent != null && !Application.IsPlaying(parent.gameObject)))
                 throw new InvalidOperationException("CreateAsync requires Play mode.");
@@ -203,7 +205,7 @@ namespace GaussianSplat.Unity
                 component.modelPath = path; component.gaussianShader = shader; component.loadOnEnable = false;
                 component.quality = quality; component.maxGaussians = maxGaussians;
                 obj.SetActive(true);
-                await component.LoadAsync(path, cancellationToken);
+                await component.LoadAsync(path, cancellationToken, expectedSourceCount);
                 component.loadOnEnable = true; // reload the initial file if re-enabled later
                 return component;
             }
