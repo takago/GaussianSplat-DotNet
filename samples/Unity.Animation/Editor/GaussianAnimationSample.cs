@@ -25,6 +25,12 @@ namespace GaussianSplat.Unity.Samples
             string path = EditorUtility.OpenFilePanel("Open trusted local Gaussian GLB", "", "glb");
             if (!string.IsNullOrEmpty(path)) Create(path);
         }
+        [MenuItem("GaussianSplat/Samples/Open local Gaussian Object")]
+        private static void LocalObject()
+        {
+            string path = EditorUtility.OpenFilePanelWithFilters("Open trusted local Gaussian Object", "", new[] { "Static Gaussian models", "spz,ply,splat" });
+            if (!string.IsNullOrEmpty(path)) Create(path);
+        }
         private static void Create(string file)
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) { Debug.LogWarning("Exit Play mode first."); return; }
@@ -33,7 +39,7 @@ namespace GaussianSplat.Unity.Samples
             { Debug.LogError("Create/open a Unity Universal 3D (URP) project first."); return; }
             string relative = Path.IsPathRooted(file) ? file : "GaussianSplatDotNet/" + file;
             string path = Path.IsPathRooted(relative) ? relative : Path.Combine(Application.streamingAssetsPath, relative);
-            if (!File.Exists(path)) { Debug.LogError("Missing GLB: " + path); return; }
+            if (!File.Exists(path)) { Debug.LogError("Missing model: " + path); return; }
             var shader = Shader.Find("GaussianSplat/Unity/AnisotropicURP");
             if (shader == null || !shader.isSupported) { Debug.LogError("Gaussian shader unavailable. Inspect Unity shader errors."); return; }
             if (!CreateScene()) return;

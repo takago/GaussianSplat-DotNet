@@ -30,3 +30,5 @@ cleans up a failed creation. `LoadAsync` retains the previous model on failure o
 `Unload()` cancels and releases it. CPU GLB decoding is asynchronous; GPU upload is still a
 single main-thread operation and can hitch on large files. No remote URL/Hub/SPZ support yet.
 Each component sorts its own splats per camera; overlapping transparent models are not globally sorted.
+
+With dev3 the same `CreateAsync` and `LoadAsync` calls also accept `.spz`, `.ply` and `.splat`. For quality presets and source conventions see [Unity.Object](../Unity.Object/README.md).

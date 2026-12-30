@@ -174,3 +174,9 @@ See the repository LICENSE and third-party notices for asset redistribution term
 - [Unity.Animation](Unity.Animation/README.md): Unity 6 URP authoring preview and GLB animation.
 - [Unity.Simple](Unity.Simple/README.md): add, replace and remove animated GLBs at runtime using C#.
 - [Unity dev2 setup and validation](../docs/UNITY-DEV2.md).
+
+## Unity static Objects (v0.2.5-dev3)
+
+See [Unity.Object](Unity.Object/README.md) for local SPZ/PLY/SPLAT, quality presets,
+Editor preview and asynchronous C# loading. `Unity.Animation` and `Unity.Simple`
+use the same component. This development path retains the StereoKit projects.

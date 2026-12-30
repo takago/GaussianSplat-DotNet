@@ -57,27 +57,32 @@ namespace GaussianSplat.Unity
             serializedObject.Update();
             var path = serializedObject.FindProperty("modelPath");
             EditorGUILayout.LabelField("Model", EditorStyles.boldLabel);
-            EditorGUILayout.PropertyField(path, new GUIContent("GLB file"));
+            EditorGUILayout.PropertyField(path, new GUIContent("Model file"));
             using (new EditorGUI.DisabledScope(Application.isPlaying))
             {
-                if (GUILayout.Button("Browse GLB..."))
+                if (GUILayout.Button("Browse model..."))
                 {
-                    string file = EditorUtility.OpenFilePanel("Choose trusted local Gaussian GLB", Application.streamingAssetsPath, "glb");
+                    string file = EditorUtility.OpenFilePanelWithFilters("Choose trusted local Gaussian model", Application.streamingAssetsPath, new[] { "Gaussian models", "glb,spz,ply,splat" });
                     if (!string.IsNullOrEmpty(file)) path.stringValue = PortablePath(file);
                 }
                 // Accept GLB files from Project view, if imported as Unity objects. Retain a standard file path.
-                var asset = EditorGUILayout.ObjectField("Choose project GLB", null, typeof(UnityEngine.Object), false);
+                var asset = EditorGUILayout.ObjectField("Choose project model", null, typeof(UnityEngine.Object), false);
                 if (asset != null)
                 {
                     string file = AssetDatabase.GetAssetPath(asset);
-                    if (file.EndsWith(".glb", StringComparison.OrdinalIgnoreCase)) path.stringValue = PortablePath(Path.GetFullPath(file));
-                    else Debug.LogWarning("Choose a Gaussian .glb file.", p);
+                    if (GaussianSplatPlayer.SupportsPath(file)) path.stringValue = PortablePath(Path.GetFullPath(file));
+                    else Debug.LogWarning("Choose GLB, SPZ, PLY or SPLAT.", p);
                 }
                 EditorGUILayout.PropertyField(serializedObject.FindProperty("previewInEditor"));
             }
             EditorGUILayout.PropertyField(serializedObject.FindProperty("loadOnEnable"));
             EditorGUILayout.PropertyField(serializedObject.FindProperty("gaussianShader"));
-            EditorGUILayout.PropertyField(serializedObject.FindProperty("maxGaussians"));
+            var quality = serializedObject.FindProperty("quality");
+            EditorGUILayout.PropertyField(quality);
+            if (quality.enumValueIndex == (int)GaussianObjectQuality.Custom)
+                EditorGUILayout.PropertyField(serializedObject.FindProperty("maxGaussians"));
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("staticSourceRdf"));
+            EditorGUILayout.HelpBox("Static models: adaptive selection when over budget; Full keeps all valid records (up to 1,048,576). GLB uses uniform sampling. Auto is provisional, not measured XR tuning.", MessageType.Info);
             EditorGUILayout.PropertyField(serializedObject.FindProperty("modelSize"));
             EditorGUILayout.PropertyField(serializedObject.FindProperty("radius"));
             EditorGUILayout.Space(); EditorGUILayout.LabelField("Animation", EditorStyles.boldLabel);
@@ -85,7 +90,7 @@ namespace GaussianSplat.Unity
             EditorGUILayout.PropertyField(serializedObject.FindProperty("loop"));
             EditorGUILayout.PropertyField(serializedObject.FindProperty("speed"));
             serializedObject.ApplyModifiedProperties();
-            if (p.IsLoading) EditorGUILayout.HelpBox("Loading GLB (CPU preparation)...", MessageType.Info);
+            if (p.IsLoading) EditorGUILayout.HelpBox("Loading model (CPU preparation)...", MessageType.Info);
             else if (p.IsLoaded) EditorGUILayout.LabelField($"{p.Count:N0}/{p.SourceCount:N0} Gaussians | {p.ClipCount} clip(s)");
             if (!string.IsNullOrEmpty(p.LastError)) EditorGUILayout.HelpBox(p.LastError, MessageType.Warning);
             if (!Application.isPlaying && GUILayout.Button("Refresh preview"))
@@ -95,7 +100,7 @@ namespace GaussianSplat.Unity
             }
             if (Application.isPlaying && p.IsLoading && GUILayout.Button("Cancel load")) p.CancelLoad();
             if (Application.isPlaying && p.IsLoaded && GUILayout.Button("Unload")) p.Unload();
-            if (!Application.isPlaying) EditorGUILayout.HelpBox("Scene preview shows the initial pose. Keep portable GLBs under StreamingAssets; absolute paths are local to this machine.", MessageType.Info);
+            if (!Application.isPlaying) EditorGUILayout.HelpBox("Scene preview shows the initial pose. Keep portable models under StreamingAssets; absolute paths are local to this machine.", MessageType.Info);
         }
         private static string PortablePath(string path)
         {

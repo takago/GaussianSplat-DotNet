@@ -30,7 +30,7 @@ namespace GaussianSplat.Unity
             this.scene = scene; this.preview = preview;
             var splats = scene.Model.Splats;
             int count = splats.Length;
-            if (count <= 0 || count > 300000) throw new ArgumentOutOfRangeException(nameof(scene));
+            if (count <= 0 || count > FixedObjectLoader.MaxRenderRecords) throw new ArgumentOutOfRangeException(nameof(scene));
             if (!SystemInfo.SupportsTextureFormat(TextureFormat.RGBAFloat) || !SystemInfo.supports32bitsIndexBuffer)
                 throw new NotSupportedException("RGBAFloat textures and 32-bit mesh indices are required.");
             int width = 1024, height = (count + 255) / 256;

@@ -82,3 +82,10 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+The Unity .NET Standard 2.1 compatibility build uses ZstdSharp.Port 0.9.1 and its
+NuGet dependency System.Runtime.CompilerServices.Unsafe (>= 6.1.0). The installer
+copies the locally restored managed DLLs into a development project, not into Git.
+See the [Unsafe package license and source](https://www.nuget.org/packages/System.Runtime.CompilerServices.Unsafe/6.1.0).
+Before distributing a Unity package/binary, include all applicable upstream license
+and third-party notices from the restored packages, including Zstandard.

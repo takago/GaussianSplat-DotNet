@@ -7,7 +7,7 @@ namespace GaussianSplat.Unity
     public sealed partial class GaussianSplatPlayer
     {
         // Called by the Editor driver on its update loop, never from OnValidate or a render callback.
-        private (string Path, int Budget, float Size, Shader Shader, ColorSpace Color)? previewKey;
+        private (string Path, int Budget, GaussianObjectQuality Quality, bool Rdf, float Size, Shader Shader, ColorSpace Color)? previewKey;
         private float previewRadius = -1;
 
         public bool EditorRefreshPreview()
@@ -19,7 +19,7 @@ namespace GaussianSplat.Unity
                 if (changed) EditorReleasePreview();
                 return changed;
             }
-            var key = (modelPath, maxGaussians, modelSize, gaussianShader, QualitySettings.activeColorSpace);
+            var key = (modelPath, maxGaussians, quality, staticSourceRdf, modelSize, gaussianShader, QualitySettings.activeColorSpace);
             if (previewKey.HasValue && previewKey.Value.Equals(key) && (backend != null || previewRadius.Equals(radius)))
             {
                 if (backend == null || previewRadius.Equals(radius)) return false;
@@ -33,7 +33,7 @@ namespace GaussianSplat.Unity
             {
                 string fullPath = ResolvePath(modelPath); ValidateSettings();
                 var shader = GetShader();
-                Install(fullPath, Prepare(fullPath, maxGaussians, modelSize), shader, true);
+                Install(fullPath, Prepare(fullPath, EffectiveBudget(), modelSize, quality == GaussianObjectQuality.Full, staticSourceRdf), shader, true);
             }
             catch (Exception e) { LastError = e.Message; Debug.LogWarning("GaussianSplat preview: " + e.Message, this); }
             return true;

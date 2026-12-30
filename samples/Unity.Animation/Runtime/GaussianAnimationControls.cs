@@ -12,7 +12,7 @@ namespace GaussianSplat.Unity.Samples
         private void OnGUI()
         {
             GUILayout.BeginArea(new Rect(12,12,350,220),GUI.skin.box);
-            if (!player.IsLoaded) { GUILayout.Label("GLB not loaded; inspect Unity Console."); GUILayout.EndArea(); return; }
+            if (!player.IsLoaded) { GUILayout.Label("Model not loaded; inspect Unity Console."); GUILayout.EndArea(); return; }
             GUILayout.Label($"Gaussians: {player.Count:N0}/{player.SourceCount:N0}");
             GUILayout.Label($"Clip: {player.ClipName}  ({player.Duration:F2}s)");
             if (player.ClipCount > 0)

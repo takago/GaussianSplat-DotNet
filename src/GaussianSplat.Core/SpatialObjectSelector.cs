@@ -18,7 +18,7 @@ internal static class SpatialObjectSelector
         };
         if(budget<1||splats.Length==0)throw new ArgumentOutOfRangeException(nameof(budget));
         token.ThrowIfCancellationRequested();
-        if(splats.Length<=budget)return ViewerRenderPolicy.FixedIds(splats.Length,budget);
+        if(splats.Length<=budget)return Enumerable.Range(0,splats.Length).ToArray();
         Vector3 lo=splats[0].Center,hi=lo;
         for(int i=0;i<splats.Length;i++) {
             if((i&4095)==0)token.ThrowIfCancellationRequested();

@@ -26,7 +26,6 @@ public sealed class GaussianModel
         if (splats.Length == 0) throw new InvalidDataException("No valid Gaussians.");
         Splats = splats; SourceCount = sourceCount < 0 ? splats.Length : sourceCount;
     }
-#if !GAUSSIANSPLAT_UNITY_GLB
     public static GaussianModel Load(string path, int maxSplats = 100_000, GaussianSampling sampling=GaussianSampling.Uniform)
     {
         if (Path.GetExtension(path).ToLowerInvariant() is ".glb" or ".gltf") return GltfScene.Load(path,maxSplats).CreatePlayer().Snapshot();
@@ -37,7 +36,6 @@ public sealed class GaussianModel
             ".spz" => GaussianLoader.ReadSpz(stream, maxSplats,sampling),
             _ => throw new NotSupportedException("Supported: original 3DGS .ply, 32-byte .splat, .spz (v4), .glb, .gltf.") };
     }
-#endif
     // Uniform model-space normalization; preserve Gaussian shape and orientation.
     public GaussianModel Fit(float size, bool flipY = false,float trim=0)
         => ModelNormalization.Compute(this,size,flipY,trim).Apply(this);

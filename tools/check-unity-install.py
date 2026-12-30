@@ -6,7 +6,7 @@ with tempfile.TemporaryDirectory(prefix='gaussian-install-test-') as tmp:
     t = pathlib.Path(tmp)
     # Copy only installer inputs so the mock SDK never touches a real build.
     repo = t/'repo'; repo.mkdir()
-    for name in ('samples/Unity.Animation', 'samples/Unity.Simple', 'samples/GLB',
+    for name in ('samples/Unity.Animation', 'samples/Unity.Simple', 'samples/Unity.Object', 'samples/GLB',
                  'src/GaussianSplat.Unity', 'src/GaussianSplat.Unity.Core'):
         shutil.copytree(root/name, repo/name, ignore=shutil.ignore_patterns('bin','obj'))
     shutil.copy2(root/'LICENSE', repo/'LICENSE'); (repo/'docs').mkdir()
@@ -17,6 +17,8 @@ set -eu
 out=src/GaussianSplat.Unity.Core/bin/Release/netstandard2.1
 mkdir -p "$out"
 printf fake-dll > "$out/GaussianSplat.Unity.Core.dll"
+printf fake-zstd > "$out/ZstdSharp.dll"
+printf fake-unsafe > "$out/System.Runtime.CompilerServices.Unsafe.dll"
 ''')
     sdk.chmod(0o755)
     project = t/'Unity Project'; (project/'Assets').mkdir(parents=True)
@@ -44,6 +46,12 @@ printf fake-dll > "$out/GaussianSplat.Unity.Core.dll"
     assert custom.read_bytes() == b'custom existing model'
     assert (models/'torus-static.glb').is_file() and (asset/'Editor/GaussianSplatPlayerEditor.cs').is_file()
     assert (asset/'Runtime/GaussianSimpleExample.cs').is_file()
+    assert (asset/'Runtime/GaussianObjectExample.cs').is_file()
+    assert (asset/'Plugins/ZstdSharp.dll').read_bytes() == b'fake-zstd'
+    assert (asset/'Plugins/System.Runtime.CompilerServices.Unsafe.dll').read_bytes() == b'fake-unsafe'
+    duplicate = project/'Assets/System.Runtime.CompilerServices.Unsafe.dll'
+    duplicate.write_bytes(b'other dependency'); run('--update',ok=False)
+    assert duplicate.read_bytes() == b'other dependency'; duplicate.unlink()
     assert manifest.read_bytes() == original
     backups = list(project.glob('.gaussiansplat-backup.*')); assert len(backups) == 1
     assert (backups[0]/'code/Runtime/GaussianSplatPlayer.cs').read_text() == '// local old code\n'

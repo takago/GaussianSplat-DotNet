@@ -42,8 +42,8 @@ public static class SpzLoader
     {
         RequireStream(stream);
         if (maxSplats <= 0) throw new ArgumentOutOfRangeException(nameof(maxSplats));
-        if (!Enum.IsDefined(sampling)) throw new ArgumentOutOfRangeException(nameof(sampling));
-        if (!Enum.IsDefined(coordinates)) throw new ArgumentOutOfRangeException(nameof(coordinates));
+        if (!Enum.IsDefined(typeof(GaussianSampling), sampling)) throw new ArgumentOutOfRangeException(nameof(sampling));
+        if (!Enum.IsDefined(typeof(SpzCoordinates), coordinates)) throw new ArgumentOutOfRangeException(nameof(coordinates));
         cancellationToken.ThrowIfCancellationRequested();
         var (info, entries) = ReadLayout(stream);
         int count = info.SourceCount;
@@ -59,7 +59,8 @@ public static class SpzLoader
         byte[] color = Expand(stream, entries[2], decoder, cancellationToken);
         byte[] scale = Expand(stream, entries[3], decoder, cancellationToken);
         byte[] rotation = Expand(stream, entries[4], decoder, cancellationToken);
-        float factor = MathF.ScaleB(1f, -info.FractionalBits);
+        // FractionalBits is 0..30; an exact power of two in binary32.
+        float factor = 1f / (1u << info.FractionalBits);
         bool rdf = coordinates == SpzCoordinates.Rdf;
         // Full source reads do not need a selection list followed by a second full-size copy.
         Gaussian[]? full = null;
@@ -108,7 +109,7 @@ public static class SpzLoader
 
     private static void RequireStream(Stream stream)
     {
-        ArgumentNullException.ThrowIfNull(stream);
+        if (stream == null) throw new ArgumentNullException(nameof(stream));
         if (!stream.CanRead || !stream.CanSeek) throw new NotSupportedException("SPZ needs a readable, seekable stream.");
     }
 

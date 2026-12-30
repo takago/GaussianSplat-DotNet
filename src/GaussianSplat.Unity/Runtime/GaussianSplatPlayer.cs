@@ -8,14 +8,17 @@ using UnityEngine.Rendering;
 
 namespace GaussianSplat.Unity
 {
-    /// <summary>Local Gaussian GLB component. Call the public API on the Unity main thread.</summary>
+    /// <summary>Local Gaussian model component. Call the public API on the Unity main thread.</summary>
     [ExecuteAlways, DisallowMultipleComponent, AddComponentMenu("Gaussian Splat/Gaussian Splat Player")]
     public sealed partial class GaussianSplatPlayer : MonoBehaviour
     {
-        [Tooltip("Local GLB file, absolute or relative to StreamingAssets (desktop only).")]
+        [Tooltip("Local GLB, SPZ v4, PLY or SPLAT; absolute or relative to StreamingAssets (desktop).")]
         public string modelPath = "GaussianSplatDotNet/robot-animated.glb";
         public Shader gaussianShader;
-        [Range(1, 300000)] public int maxGaussians = 50000;
+        public GaussianObjectQuality quality = GaussianObjectQuality.Custom;
+        [Range(1, 1048576)] public int maxGaussians = 50000;
+        [Tooltip("Static SPZ/PLY/SPLAT source convention. Disable for already right-up-back data. SPZ is decoded to RDF first.")]
+        public bool staticSourceRdf = true;
         [Min(0.001f)] public float modelSize = 1f;
         [Range(1, 3)] public float radius = 3f;
         public bool loadOnEnable = true;
@@ -70,14 +73,24 @@ namespace GaussianSplat.Unity
         }
         private static string ResolvePath(string path)
         {
-            if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("Choose a GLB file.", nameof(path));
-            if (!string.Equals(Path.GetExtension(path), ".glb", StringComparison.OrdinalIgnoreCase))
-                throw new NotSupportedException("Unity dev2 accepts Gaussian GLB only.");
+            if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("Choose a Gaussian model file.", nameof(path));
+            if (!SupportsPath(path))
+                throw new NotSupportedException("Expected .glb, .spz, .ply or .splat.");
             return Path.GetFullPath(Path.IsPathRooted(path) ? path : Path.Combine(Application.streamingAssetsPath, path));
         }
+        public static bool SupportsPath(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path)) return false;
+            switch (Path.GetExtension(path).ToLowerInvariant()) {
+                case ".glb": case ".spz": case ".ply": case ".splat": return true;
+                default: return false;
+            }
+        }
+        private int EffectiveBudget() => GaussianObjectQualities.Budget(quality, maxGaussians, Application.platform == RuntimePlatform.Android);
         private void ValidateSettings()
         {
-            if (maxGaussians < 1 || maxGaussians > 300000 || !Finite(modelSize) || modelSize <= 0)
+            _ = EffectiveBudget();
+            if (!Finite(modelSize) || modelSize <= 0)
                 throw new ArgumentOutOfRangeException("Invalid budget or model size.");
             if (!Finite(radius) || radius < 1 || radius > 3) throw new ArgumentOutOfRangeException(nameof(radius));
         }
@@ -87,11 +100,17 @@ namespace GaussianSplat.Unity
             if (shader == null || !shader.isSupported) throw new InvalidOperationException("Gaussian URP shader unavailable or unsupported.");
             return shader;
         }
-        private static (GltfScene Scene, GltfPlayer Player) Prepare(string path, int budget, float size)
+        private static (GltfScene Scene, GltfPlayer Player) Prepare(string path, int budget, float size, bool full, bool rdf, CancellationToken token = default)
         {
             // Pure C# only, safe to run on a worker. No Unity API here.
-            var model = GltfScene.Load(path, budget);
-            var pose = model.CreatePlayer(size);
+            token.ThrowIfCancellationRequested();
+            bool glb = Path.GetExtension(path).Equals(".glb", StringComparison.OrdinalIgnoreCase);
+            var model = glb ? GltfScene.Load(path, budget) :
+                FixedObjectLoader.ToScene(FixedObjectLoader.Load(path, budget, size, full, token), rdf);
+            if (glb && full && model.Model.SourceCount > model.Model.Splats.Length)
+                throw new InvalidOperationException("GLB exceeds Full limit; choose a smaller budget.");
+            token.ThrowIfCancellationRequested();
+            var pose = model.CreatePlayer(glb ? size : 0);
             pose.Evaluate(model.Clips.Length == 0 ? -1 : 0, 0);
             return (model, pose);
         }
@@ -110,20 +129,20 @@ namespace GaussianSplat.Unity
             if (!preview) Debug.Log($"GaussianSplat: loaded {Count:N0}/{SourceCount:N0}, {ClipCount} clip(s), {ClipName}, duration={Duration:F2}s", this);
         }
 
-        /// <summary>Synchronous desktop GLB load; useful for small files. Does not change modelPath.</summary>
+        /// <summary>Synchronous desktop model load; useful for small files. Does not change modelPath.</summary>
         public void Load(string path)
         {
             RequireRuntime(); CancelLoad(); LastError = null;
             try
             {
                 string fullPath = ResolvePath(path); ValidateSettings(); var shader = GetShader();
-                Install(fullPath, Prepare(fullPath, maxGaussians, modelSize), shader, false);
+                Install(fullPath, Prepare(fullPath, EffectiveBudget(), modelSize, quality == GaussianObjectQuality.Full, staticSourceRdf), shader, false);
             }
             catch (Exception e) { LastError = e.Message; throw; }
         }
 
         /// <summary>Decode off the main thread, then upload on the Unity thread. Latest request wins.
-        /// Cancellation prevents installation, but does not interrupt the GLB parser mid-file.</summary>
+        /// Cancellation prevents installation; static decoding and selection have checkpoints. GLB parsing and individual decompression/sort calls are not interruptible.</summary>
         public async Task LoadAsync(string path, CancellationToken cancellationToken = default)
         {
             RequireRuntime(); CancelLoad(); LastError = null;
@@ -134,13 +153,14 @@ namespace GaussianSplat.Unity
             {
                 token.ThrowIfCancellationRequested();
                 string fullPath = ResolvePath(path); ValidateSettings(); var shader = GetShader();
-                int budget = maxGaussians; float size = modelSize;
+                int budget = EffectiveBudget(); float size = modelSize;
+                bool full = quality == GaussianObjectQuality.Full, rdf = staticSourceRdf;
                 // Capture only managed inputs. Do not touch Unity objects on this worker.
                 var gate = decodeGate;
                 var prepared = await Task.Run(async () =>
                 {
                     await gate.WaitAsync(token).ConfigureAwait(false);
-                    try { token.ThrowIfCancellationRequested(); return Prepare(fullPath, budget, size); }
+                    try { token.ThrowIfCancellationRequested(); return Prepare(fullPath, budget, size, full, rdf, token); }
                     finally { gate.Release(); }
                 }, token);
                 // Unity SynchronizationContext resumes here on the main thread.
@@ -151,7 +171,7 @@ namespace GaussianSplat.Unity
             }
             catch (Exception e) when (token.IsCancellationRequested)
             {
-                throw new OperationCanceledException("Gaussian GLB load cancelled.", e, token);
+                throw new OperationCanceledException("Gaussian model load cancelled.", e, token);
             }
             catch (Exception e) when (!(e is OperationCanceledException))
             {
@@ -168,7 +188,8 @@ namespace GaussianSplat.Unity
         /// <summary>Create a normal GameObject, load a model, and return its component.
         /// The caller owns the GameObject. Pass a serialized shader reference for player builds.</summary>
         public static async Task<GaussianSplatPlayer> CreateAsync(string path, Shader shader = null,
-            Transform parent = null, CancellationToken cancellationToken = default)
+            Transform parent = null, CancellationToken cancellationToken = default,
+            GaussianObjectQuality quality = GaussianObjectQuality.Custom, int maxGaussians = 50000)
         {
             if (!Application.isPlaying || (parent != null && !Application.IsPlaying(parent.gameObject)))
                 throw new InvalidOperationException("CreateAsync requires Play mode.");
@@ -180,6 +201,7 @@ namespace GaussianSplat.Unity
                 if (parent != null) { obj.transform.SetParent(parent, false); obj.layer = parent.gameObject.layer; }
                 var component = obj.AddComponent<GaussianSplatPlayer>();
                 component.modelPath = path; component.gaussianShader = shader; component.loadOnEnable = false;
+                component.quality = quality; component.maxGaussians = maxGaussians;
                 obj.SetActive(true);
                 await component.LoadAsync(path, cancellationToken);
                 component.loadOnEnable = true; // reload the initial file if re-enabled later

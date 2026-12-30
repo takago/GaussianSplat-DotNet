@@ -28,7 +28,7 @@ DOTNET=${DOTNET:-dotnet}
 if ! command -v "$DOTNET" >/dev/null; then DOTNET="$HOME/.dotnet/dotnet"; fi
 cd "$root"
 "$DOTNET" build -c Release src/GaussianSplat.Unity.Core/GaussianSplat.Unity.Core.csproj
-# Only our DLL. Unity's own Newtonsoft.Json package supplies its runtime DLL.
+# Copy only the required managed assemblies. Unity supplies Newtonsoft.Json and the BCL.
 dll="$root/src/GaussianSplat.Unity.Core/bin/Release/netstandard2.1/GaussianSplat.Unity.Core.dll"
 [[ -s "$dll" ]] || { echo 'Missing compatibility assembly.' >&2; exit 1; }
 # Stage first, outside Assets. Do not overwrite user files.
@@ -36,7 +36,29 @@ stage=$(mktemp -d "$project/.gaussiansplat-install.XXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
 mkdir -p "$stage/code/Plugins" "$stage/code/Runtime" "$stage/code/Shaders" "$stage/code/Editor" "$stage/models"
 cp "$dll" "$stage/code/Plugins/"
-cp src/GaussianSplat.Unity/Runtime/*.cs samples/Unity.Animation/Runtime/*.cs samples/Unity.Simple/Runtime/*.cs "$stage/code/Runtime/"
+for dep in ZstdSharp.dll System.Runtime.CompilerServices.Unsafe.dll; do
+    source="$(dirname "$dll")/$dep"
+    [[ -s "$source" ]] || { echo "Missing restored dependency: $dep" >&2; exit 1; }
+    cp "$source" "$stage/code/Plugins/"
+done
+# Do not create a second copy of an assembly already imported by a different package.
+# Test-only assemblies in PackageCache may be inactive; report them but leave the
+# decision to the developer rather than editing another package or Unity's cache.
+python3 - "$project" "$asset" <<'PYDEPS'
+from pathlib import Path
+import sys
+project, managed = map(Path, sys.argv[1:])
+for name in ('ZstdSharp.dll', 'System.Runtime.CompilerServices.Unsafe.dll'):
+    for root in (project/'Assets', project/'Packages', project/'Library'/'PackageCache'):
+        if not root.is_dir(): continue
+        for path in root.rglob(name):
+            if managed in path.parents: continue
+            if root.name == 'PackageCache':
+                print(f'NOTICE: inspect possible package assembly conflict (may be test-only): {path}', file=sys.stderr)
+            else:
+                raise SystemExit(f'Existing dependency outside managed assets: {path}. Resolve duplicate assembly ownership before installing.')
+PYDEPS
+cp src/GaussianSplat.Unity/Runtime/*.cs samples/Unity.Animation/Runtime/*.cs samples/Unity.Simple/Runtime/*.cs samples/Unity.Object/Runtime/*.cs "$stage/code/Runtime/"
 cp src/GaussianSplat.Unity/Shaders/*.shader "$stage/code/Shaders/"
 cp src/GaussianSplat.Unity/Editor/*.cs samples/Unity.Animation/Editor/*.cs "$stage/code/Editor/"
 cp LICENSE "$stage/code/LICENSE.txt"

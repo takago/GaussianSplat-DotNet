@@ -1,8 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- GLB-only compatibility assembly. Do not import alongside the net10 Core DLL. -->
+  <!-- GLB and static Object compatibility assembly. Do not import alongside the net10 Core DLL. -->
   <PropertyGroup>
     <TargetFramework>netstandard2.1</TargetFramework>
     <LangVersion>latest</LangVersion>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     <DefineConstants>$(DefineConstants);GAUSSIANSPLAT_UNITY_GLB</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
@@ -11,6 +12,15 @@
     <Compile Include="../GaussianSplat.Core/GltfLoader.cs" Link="Shared/GltfLoader.cs" />
     <Compile Include="../GaussianSplat.Core/GltfScene.cs" Link="Shared/GltfScene.cs" />
     <Compile Include="../GaussianSplat.Core/DepthSorter.cs" Link="Shared/DepthSorter.cs" />
+    <Compile Include="../GaussianSplat.Core/GaussianLoader.cs" Link="Shared/GaussianLoader.cs" />
+    <Compile Include="../GaussianSplat.Core/SpzLoader.cs" Link="Shared/SpzLoader.cs" />
+    <Compile Include="../GaussianSplat.Core/GaussianSelection.cs" Link="Shared/GaussianSelection.cs" />
+    <Compile Include="../GaussianSplat.Core/ObjectSelectionMode.cs" Link="Shared/ObjectSelectionMode.cs" />
+    <Compile Include="../GaussianSplat.Core/SpatialObjectSelector.cs" Link="Shared/SpatialObjectSelector.cs" />
+    <Compile Include="../GaussianSplat.Core/SelectionTopK.cs" Link="Shared/SelectionTopK.cs" />
+    <Compile Include="../GaussianSplat.Core/ObjectSizeCorrection.cs" Link="Shared/ObjectSizeCorrection.cs" />
+    <Compile Include="../GaussianSplat.Core/FixedObjectLoader.cs" Link="Shared/FixedObjectLoader.cs" />
+    <PackageReference Include="ZstdSharp.Port" Version="0.9.1" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.2" />
   </ItemGroup>
 </Project>
