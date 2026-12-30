@@ -1,0 +1,57 @@
+# v0.2.5 release checklist
+
+Base: published v0.2.4, Hub v0.7.1. Scope: Unity desktop Object and generation,
+existing StereoKit/Quest regression. No Unity Scene/XR/multi-view performance claims.
+
+## Automated preparation
+
+- [ ] Clean committed dev7 tree, correct origin, .NET 10 SDK, Android workload,
+  Android SDK/JDK and pinned SPZ reference venv.
+- [ ] `bash publish.sh prepare`: all release tests including UnityCoreParity,
+  UnityHubSmoke, RemoteSmoke, sample builds, installer/UPM layout mocks,
+  official SPZ oracle, desktop build, APK build and actual local UPM archive.
+- [ ] Record HEAD, APK hash and UPM hash printed by prepare. No push yet.
+
+## Manual Unity test (actual archive, not mock)
+
+- [ ] Update existing source-installed project with `install.sh --update`;
+  existing scene references, .meta GUIDs and models remain.
+- [ ] New separate Universal 3D project: install the prepared tgz in Package
+  Manager, import Examples, no compiler/plugin/shader errors, create Robot
+  animation, preview and Play; verify bundled models and Runtime load menu.
+- [ ] SPZ/PLY/SPLAT Object, GLB playback, replacement and deletion; quality
+  presets and cancellation. Full may be slow; no performance guarantee.
+- [ ] Hub Object list, verified download and wrong-key refusal. TextTo3D and
+  ImageTo3D (both JPEG/PNG file picker and camera capture), repeated names,
+  stale registration recovery and informative error/status. Resume an accepted
+  job without submitting a second one. Use authorized test Hub resources.
+- [ ] Check editor and player build separately if claiming the latter. Do not
+  include Unity XR, Quest/IL2CPP or multi-view claims without dedicated tests.
+
+## Existing StereoKit/Quest
+
+- [ ] Linux Object/Scene/Animation/Simple/Hub and generation smoke; existing
+  Viewer and LibraryHost work. Use matching reference camera for Scene.
+- [ ] Install the prepared APK (`make quest-install`), verify launch/relaunch,
+  SPZ/PLY/SPLAT/GLB, Scene camera, Object grab, passthrough and existing Hub
+  access on available Quest hardware. See V023-RELEASE-CHECK.md.
+
+## Publication
+
+- [ ] Review all upstream dependency and asset licenses. UPM includes restored
+  NuGet notices and nuspecs from the exact versions, but these are not a legal
+  completeness check: review Zstandard bundled notices, Unsafe, Bouncy Castle,
+  StereoKit and all APK/UPM dependencies. Supply any missing required notices
+  before redistributing. Review bundled GLB provenance and repository LICENSE.
+- [ ] No keys, private datasets, external models or generated DLLs tracked.
+- [ ] Record actual results/platforms; if changing any tracked file, commit
+  and run prepare again; test the exact final artifacts before publish.
+- [ ] `bash publish.sh publish --with-apk --with-upm --device-verified --unity-verified --licenses-reviewed`
+  only after all applicable checks. Source-only publication omits the asset
+  flags; no unverified binary upload. Nothing is pushed automatically.
+
+## Results
+
+Development user reports: Unity desktop local/Hub Objects and Camera/ImageTo3D
+worked through dev6. Final dev7 import, compile, APK and UPM checks pending.
+Record actual device, Unity version, test commands and limitations here.

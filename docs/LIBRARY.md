@@ -1,5 +1,7 @@
 # Use GaussianSplat-DotNet as a StereoKit library
 
+For the Unity 6 URP backend, use the separate [Unity integration guide](UNITY.md).
+
 The viewer is optional. Reference `src/GaussianSplat.StereoKit/GaussianSplat.StereoKit.csproj` from a .NET 10 or compatible .NET 10 Android host. It references `GaussianSplat.Core` and StereoKit 0.3.11. The host needs its own working StereoKit setup, XR lifecycle and assets directory. No APK or DynamicViewer instance is required. The API is still pre-1.0.
 
 ```xml

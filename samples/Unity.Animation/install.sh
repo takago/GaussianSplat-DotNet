@@ -19,6 +19,8 @@ python3 - "$project/Packages/manifest.json" <<'PY'
 import json,sys
 from pathlib import Path
 p=Path(sys.argv[1]); deps=json.loads(p.read_text())['dependencies']
+if 'jp.takago.gaussiansplat' in deps or (p.parent/'jp.takago.gaussiansplat').exists():
+    raise SystemExit('UPM package already installed. Do not combine UPM and Assets/GaussianSplatDotNet installations.')
 if 'com.unity.render-pipelines.universal' not in deps:
     raise SystemExit('Use a Universal 3D (URP) project or install URP first.')
 if 'com.unity.nuget.newtonsoft-json' not in deps:

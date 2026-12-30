@@ -1,4 +1,6 @@
+using System;
 using System.IO;
+using System.Linq;
 using GaussianSplat.Unity;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -31,12 +33,49 @@ namespace GaussianSplat.Unity.Samples
             string path = EditorUtility.OpenFilePanelWithFilters("Open trusted local Gaussian Object", "", new[] { "Static Gaussian models", "spz,ply,splat" });
             if (!string.IsNullOrEmpty(path)) Create(path);
         }
+        // UPM imports samples under Assets/Samples, not StreamingAssets. Copy only
+        // missing bundled files into the same portable location as the legacy installer.
+        private static readonly string[] BundledModels = {
+            "robot-animated.glb", "torus-animated.glb", "torus-static.glb",
+            "magic-circle.glb", "magic-circle-namuamidabutsu.glb"
+        };
+        [MenuItem("GaussianSplat/Samples/Install bundled models")]
+        private static void InstallModelsMenu() => EnsureBundledModels();
+        private static bool EnsureBundledModels()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode) return false;
+            string target = Path.Combine(Application.streamingAssetsPath, "GaussianSplatDotNet");
+            if (BundledModels.All(name => File.Exists(Path.Combine(target, name)))) return true;
+            string imported = Path.Combine(Application.dataPath, "Samples", "GaussianSplat-DotNet");
+            try
+            {
+                string[] sources = Directory.Exists(imported) ? Directory.GetDirectories(imported)
+                    .Select(version => Path.Combine(version, "Examples", "Models"))
+                    .Where(dir => BundledModels.All(name => File.Exists(Path.Combine(dir, name)))).ToArray()
+                    : Array.Empty<string>();
+                if (sources.Length != 1)
+                {
+                    Debug.LogError("Import the Examples sample from GaussianSplat-DotNet in Package Manager. Keep only one imported version; or use the source installer.");
+                    return false;
+                }
+                Directory.CreateDirectory(target);
+                foreach (string name in BundledModels)
+                {
+                    string destination = Path.Combine(target, name);
+                    if (!File.Exists(destination)) File.Copy(Path.Combine(sources[0], name), destination, false);
+                }
+                AssetDatabase.Refresh();
+                return true;
+            }
+            catch (Exception e) { Debug.LogError("Bundled model setup failed: " + e.Message); return false; }
+        }
         private static void Create(string file)
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) { Debug.LogWarning("Exit Play mode first."); return; }
             if (GraphicsSettings.currentRenderPipeline == null ||
                 !GraphicsSettings.currentRenderPipeline.GetType().FullName.Contains("Universal"))
             { Debug.LogError("Create/open a Unity Universal 3D (URP) project first."); return; }
+            if (!Path.IsPathRooted(file) && !EnsureBundledModels()) return;
             string relative = Path.IsPathRooted(file) ? file : "GaussianSplatDotNet/" + file;
             string path = Path.IsPathRooted(relative) ? relative : Path.Combine(Application.streamingAssetsPath, relative);
             if (!File.Exists(path)) { Debug.LogError("Missing model: " + path); return; }
@@ -57,7 +96,7 @@ namespace GaussianSplat.Unity.Samples
             if (EditorApplication.isPlayingOrWillChangePlaymode) return;
             var shader = Shader.Find("GaussianSplat/Unity/AnisotropicURP");
             if (shader == null || !shader.isSupported) { Debug.LogError("Gaussian URP shader unavailable."); return; }
-            if (!CreateScene()) return;
+            if (!EnsureBundledModels() || !CreateScene()) return;
             var obj = new GameObject("Runtime load example");
             obj.AddComponent<GaussianSimpleExample>().gaussianShader = shader;
             Selection.activeGameObject = obj;

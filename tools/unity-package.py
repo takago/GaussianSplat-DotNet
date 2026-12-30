@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+"""Build a local Unity Package Manager tarball from source and restored DLLs.
+No Git or registry writes. Review exact upstream notices before redistribution.
+"""
+import argparse
+import gzip
+import json
+import os
+from pathlib import Path, PurePosixPath
+import re
+import shutil
+import subprocess
+import tarfile
+import tempfile
+import uuid
+import xml.etree.ElementTree as ET
+
+ROOT = Path(__file__).resolve().parents[1]
+UNITY = ROOT / 'src/GaussianSplat.Unity'
+CORE = ROOT / 'src/GaussianSplat.Unity.Core'
+MODELS = ('robot-animated', 'torus-animated', 'torus-static', 'magic-circle', 'magic-circle-namuamidabutsu')
+SAMPLES = ('Animation', 'Simple', 'Object', 'Hub', 'TextTo3D', 'ImageTo3D')
+DEPENDENCIES = {'ZstdSharp.Port': 'ZstdSharp.dll', 'System.Runtime.CompilerServices.Unsafe': 'System.Runtime.CompilerServices.Unsafe.dll', 'BouncyCastle.Cryptography': 'BouncyCastle.Cryptography.dll'}
+# Stable package asset identifiers, independent of checkout path and release version.
+NAMESPACE = uuid.UUID('19c22272-781a-42de-bb7a-041089c94441')
+
+
+def copy(src, dst):
+    if not src.is_file() or not src.stat().st_size:
+        raise SystemExit(f'Missing or empty package input: {src}')
+    if dst.exists():
+        raise SystemExit(f'Duplicate package path: {dst}')
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(src, dst)
+
+
+def copy_glob(source, pattern, destination):
+    for src in sorted(source.glob(pattern)):
+        copy(src, destination / src.name)
+
+
+def collect_notices(package):
+    # The build's lock file determines exact versions and package roots. Do not
+    # guess the transitive Unsafe version or fetch newer notices from the web.
+    assets = json.loads((CORE / 'obj/project.assets.json').read_text())
+    for name in DEPENDENCIES:
+        matches = [(key, value) for key, value in assets['libraries'].items()
+                   if key.split('/')[0].lower() == name.lower() and value['type'] == 'package']
+        if len(matches) != 1:
+            raise SystemExit(f'Expected exactly one restored package for {name}')
+        key, lib = matches[0]
+        directory = next((Path(folder) / lib['path'] for folder in assets['packageFolders']
+                          if (Path(folder) / lib['path']).is_dir()), None)
+        if directory is None:
+            raise SystemExit(f'NuGet package directory missing: {key}')
+        dest = package / 'Third Party Notices' / key.replace('/', '-')
+        files = []
+        for rel in lib['files']:
+            p = PurePosixPath(rel)
+            if p.is_absolute() or '..' in p.parts:
+                raise SystemExit('Unsafe package metadata path')
+            base = p.name.lower()
+            if (base.endswith('.nuspec') or re.search(r'license|licence|notice|copyright|third.party|copying|readme', base)
+                    and not base.endswith(('.dll', '.pdb'))):
+                copy(directory / rel, dest / rel)
+                files.append(rel)
+        if not any(s.lower().endswith('.nuspec') for s in files):
+            raise SystemExit(f'Package license metadata missing: {key}')
+        print(f'Notices: {key}: {len(files)} file(s); review upstream obligations before redistribution.')
+
+
+def metadata(package):
+    # Samples~ are ignored by UPM until imported. Let Unity assign fresh sample
+    # GUIDs on import, avoiding collisions with previous imported sample versions.
+    for p in sorted(package.rglob('*')):
+        rel = p.relative_to(package)
+        if rel.parts[0].endswith('~') or p.name.endswith('.meta'):
+            continue
+        guid = uuid.uuid5(NAMESPACE, rel.as_posix()).hex
+        body = f'fileFormatVersion: 2\nguid: {guid}\n'
+        common = '  userData: \n  assetBundleName: \n  assetBundleVariant: \n'
+        if p.is_dir():
+            body += 'folderAsset: yes\nDefaultImporter:\n  externalObjects: {}\n' + common
+        elif p.suffix == '.cs':
+            body += ('MonoImporter:\n  externalObjects: {}\n  serializedVersion: 2\n'
+                     '  defaultReferences: []\n  executionOrder: 0\n  icon: {instanceID: 0}\n') + common
+        elif p.suffix == '.asmdef':
+            body += 'AssemblyDefinitionImporter:\n  externalObjects: {}\n' + common
+        elif p.suffix == '.shader':
+            body += ('ShaderImporter:\n  externalObjects: {}\n  defaultTextures: []\n'
+                     '  nonModifiableTextures: []\n  preprocessorOverride: 0\n') + common
+        elif p.suffix == '.dll':
+            body += ('PluginImporter:\n  externalObjects: {}\n  serializedVersion: 2\n'
+                     '  iconMap: {}\n  executionOrder: {}\n  defineConstraints: []\n'
+                     '  isPreloaded: 0\n  isOverridable: 0\n  isExplicitlyReferenced: 0\n'
+                     '  validateReferences: 1\n  platformData:\n  - first:\n      Any: \n'
+                     '    second:\n      enabled: 1\n      settings: {}\n'
+                     '  - first:\n      Editor: Editor\n    second:\n      enabled: 1\n'
+                     '      settings:\n        DefaultValueInitialized: true\n') + common
+        else:
+            body += 'DefaultImporter:\n  externalObjects: {}\n' + common
+        p.with_name(p.name + '.meta').write_text(body, encoding='utf-8')
+
+
+def stage(package):
+    manifest = json.loads((UNITY / 'UPM/package.json').read_text())
+    version = ET.parse(ROOT / 'Directory.Build.props').findtext('.//Version')
+    if manifest['version'] != version:
+        raise SystemExit('Unity manifest version differs from .NET version')
+    copy(UNITY / 'UPM/package.json', package / 'package.json')
+    for folder in ('Runtime', 'Editor', 'Shaders'):
+        copy_glob(UNITY / folder, '*.shader' if folder == 'Shaders' else '*.cs', package / folder)
+    copy(UNITY / 'UPM/GaussianSplat.Unity.asmdef', package / 'Runtime/GaussianSplat.Unity.asmdef')
+    copy(UNITY / 'UPM/GaussianSplat.Unity.Editor.asmdef', package / 'Editor/GaussianSplat.Unity.Editor.asmdef')
+    dlls = CORE / 'bin/Release/netstandard2.1'
+    for dll in ('GaussianSplat.Unity.Core.dll', *DEPENDENCIES.values()):
+        copy(dlls / dll, package / 'Runtime/Plugins' / dll)
+    copy(ROOT / 'LICENSE', package / 'LICENSE.md')
+    copy(ROOT / 'docs/THIRD-PARTY-NOTICES.md', package / 'Third Party Notices/PROJECT.md')
+    copy(ROOT / 'docs/UNITY.md', package / 'README.md')
+    copy(ROOT / 'RELEASE_NOTES.md', package / 'CHANGELOG.md')
+    collect_notices(package)
+    # Maintainers can include additional reviewed upstream license text (not
+    # binaries) here if NuGet packages omit required third-party notices.
+    supplemental = ROOT / 'docs/UPM-NOTICES'
+    if supplemental.is_dir():
+        for src in sorted(supplemental.rglob('*')):
+            if src.is_file():
+                if src.is_symlink() or src.suffix.lower() not in ('.txt', '.md'):
+                    raise SystemExit(f'Unexpected supplemental notice: {src}')
+                copy(src, package / 'Third Party Notices/Supplemental' / src.relative_to(supplemental))
+    examples = package / 'Samples~/Examples'
+    for sample in SAMPLES:
+        for folder in ('Runtime', 'Editor'):
+            copy_glob(ROOT / f'samples/Unity.{sample}' / folder, '*.cs', examples / folder)
+        copy(ROOT / f'samples/Unity.{sample}/README.md', examples / 'Guides' / f'{sample}.md')
+    for model in MODELS:
+        copy(ROOT / f'samples/GLB/{model}.glb', examples / 'Models' / f'{model}.glb')
+    metadata(package)
+    return manifest
+
+
+def archive(package, output):
+    # Standard npm/UPM tarball root; normalize archive metadata, never package
+    # the working tree, caches, .env, keys, or external user models.
+    with output.open('wb') as raw, gzip.GzipFile(filename='', fileobj=raw, mode='wb', mtime=0) as gz, tarfile.open(fileobj=gz, mode='w') as tar:
+        for path in sorted(package.rglob('*')):
+            if not path.is_file():
+                continue
+            info = tar.gettarinfo(str(path), 'package/' + path.relative_to(package).as_posix())
+            info.uid = info.gid = info.mtime = 0
+            info.uname = info.gname = ''
+            info.mode = 0o644
+            with path.open('rb') as f:
+                tar.addfile(info, f)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--no-build', action='store_true', help='Use an already-built compatibility assembly (developer test only).')
+    args = parser.parse_args()
+    if not args.no_build:
+        dotnet = os.environ.get('DOTNET', 'dotnet')
+        if not shutil.which(dotnet):
+            dotnet = str(Path.home() / '.dotnet/dotnet')
+        subprocess.run([dotnet, 'build', '-c', 'Release', str(CORE / 'GaussianSplat.Unity.Core.csproj')], cwd=ROOT, check=True)
+    dist = ROOT / 'dist'; dist.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='unity-package-', dir=dist) as tmp:
+        package = Path(tmp) / 'package'; package.mkdir()
+        manifest = stage(package)
+        output = dist / f"{manifest['name']}-{manifest['version']}.tgz"
+        temp = Path(tmp) / 'output.tgz'
+        archive(package, temp)
+        os.replace(temp, output)
+    print(f'Local UPM package: {output}\nRequires Unity Editor import and license review before publication.')
+
+
+if __name__ == '__main__':
+    main()

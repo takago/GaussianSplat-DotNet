@@ -33,7 +33,12 @@ printf fake-bc > "$out/BouncyCastle.Cryptography.dll"
         result = subprocess.run(['bash',str(installer),*args,str(project)], env=dict(os.environ,DOTNET=str(sdk)),capture_output=True,text=True)
         assert (result.returncode == 0) == ok, result.stdout+result.stderr
         return result.stdout
-    run('--update',ok=False); run(); run(ok=False)
+    run('--update',ok=False)
+    deps = json.loads(original)
+    deps['dependencies']['jp.takago.gaussiansplat']='file:/tmp/test.tgz'
+    manifest.write_text(json.dumps(deps)); run(ok=False)
+    assert not (project/'Assets/GaussianSplatDotNet').exists()
+    manifest.write_bytes(original); run(); run(ok=False)
     asset = project/'Assets/GaussianSplatDotNet'; models = project/'Assets/StreamingAssets/GaussianSplatDotNet'
     player = asset/'Runtime/GaussianSplatPlayer.cs'; meta = player.with_suffix('.cs.meta')
     meta.write_text('guid: 0123456789abcdef0123456789abcdef\n')

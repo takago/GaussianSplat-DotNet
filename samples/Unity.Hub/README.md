@@ -1,4 +1,4 @@
-# Unity.Hub (development sample)
+# Unity.Hub
 
 From a trusted HTTPS Hub v0.7.1, search Objects, verify ES256 and SHA-256,
 cache verified bytes, and load SPZ/GLB without stopping Unity. Scene rendering is not included.
@@ -27,8 +27,7 @@ For application code use a caller-provided `ServerProfile` and private cache pat
 not serialized credentials. `RemoteClient` / `HubObjects` / `HubGeneration` are
 shared with .NET 10/StereoKit. Unity compiles them into its compatibility assembly.
 Unity requires a signed manifest and TLS validation; uses BouncyCastle 2.7.0 for
-managed ES256 instead of platform-specific ECDsa. Actual Unity networking, trust
-store, IL2CPP, and rendering need on-device verification. The compatibility smoke
+managed ES256 instead of platform-specific ECDsa. Desktop live networking and rendering have been exercised during development; verify your own trust store. IL2CPP and Unity Quest are not verified. The compatibility smoke
 test uses fake HTTP and the actual Python-signed fixture on .NET:
 
 ```bash

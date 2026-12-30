@@ -26,7 +26,7 @@ ffmpeg -f v4l2 -i /dev/video0 -frames:v 1 /tmp/gs-photo.jpg
 Only one snapshot is sent (max 32 MiB); no continuous upload. Use a neutral background,
 place the object well inside the frame. Idol estimates occluded geometry, so this is
 not metric reconstruction. Android/Quest camera permissions and SDK integration are
-not implemented by this desktop sample. Desktop camera and Hub submission worked in dev5 user testing; dev6 UI needs retesting.
+not implemented by this desktop sample. Desktop Camera/ImageTo3D worked in development user testing through dev6; final package import requires its own regression test.
 
 Unity C# (main thread; a started WebCamTexture and available Idol `choice`):
 

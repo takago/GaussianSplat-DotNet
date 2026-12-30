@@ -1,13 +1,8 @@
 # Developer samples / 開発者向けサンプル集
 
-GaussianSplat-DotNet is a library for Gaussian data processing and StereoKit rendering.
-`StereoKit.Viewer` and `StereoKit.Viewer.Android` are full reference applications, not library prerequisites.
-These six small C# entry points show how to use the existing v0.2.3 APIs. This first
-v0.2.4 development patch changes samples only; it does not change rendering algorithms,
-existing Viewer behavior, library defaults, or the Hub server. It uses .NET 10 and StereoKit 0.3.11.
+GaussianSplat-DotNet v0.2.5 provides shared Gaussian data processing, StereoKit rendering and Unity 6 URP Object rendering. Viewer applications are optional reference hosts. Use .NET 10 and StereoKit 0.3.11 for the .NET samples; see [Unity integration](../docs/UNITY.md) for the separate UPM/source install.
 
-GaussianSplat-DotNetは3DGSデータ処理・描画ライブラリです．Viewerは総合応用サンプルです．
-本開発版では短いC#の利用例を追加します．既存ライブラリの描画・通信・署名検証を再利用します．
+Viewerは総合応用例です．C#の最小コードからHub経由の生成までのサンプルを用意しています．
 
 | Sample | Purpose / 目的 |
 |---|---|
@@ -17,6 +12,14 @@ GaussianSplat-DotNetは3DGSデータ処理・描画ライブラリです．Viewe
 | [StereoKit.Animation](StereoKit.Animation/Program.cs) | GLB clip 0, looped / GLBアニメーション |
 | [StereoKit.Hub](StereoKit.Hub/Program.cs) | Search, select UUID, verify and display / 検索・取得・描画 |
 | [StereoKit.TextTo3D](StereoKit.TextTo3D/Program.cs) | Prompt to Hub, poll, verify, load and display / 自然言語から生成・自動描画 |
+| [StereoKit.ImageTo3D](StereoKit.ImageTo3D/README.md) | JPEG/PNG to Hub Idol / 画像から生成 |
+| [StereoKit.Simple](StereoKit.Simple/README.md) | Direct renderer C# example / 最小描画例 |
+| [Unity.Simple](Unity.Simple/README.md) | Runtime add/replace/remove / 最小C#例 |
+| [Unity.Object](Unity.Object/README.md) | Local SPZ/PLY/SPLAT / Object描画 |
+| [Unity.Animation](Unity.Animation/README.md) | Gaussian GLB animation and preview / GLBアニメーション |
+| [Unity.Hub](Unity.Hub/README.md) | Verified Object catalogue / Hub取得 |
+| [Unity.TextTo3D](Unity.TextTo3D/README.md) | Prompt to Object / 自然言語から生成 |
+| [Unity.ImageTo3D](Unity.ImageTo3D/README.md) | File/camera snapshot to Object / 画像から生成 |
 
 The existing [StereoKit.Viewer](StereoKit.Viewer/),
 [StereoKit.Viewer.Android](StereoKit.Viewer.Android/) and
@@ -32,15 +35,13 @@ shows the additional REST generation calls, not a replacement download client.
 
 ## Build / ビルド
 
-From the repository root on Linux, with .NET 10 installed. Complete the legacy sample
-folder migration (`python3 tools/rename-sample-projects.py`) after applying the dev1
-patch and before building; see [the dev1 note](DEV024-DEV1.md).
+From the repository root on Linux, with .NET 10 installed. The release already uses the final sample project names.
 
 ```bash
 bash samples/build-examples.sh
 ```
 
-This builds all six projects and runs the Basic synthetic demo. It does not start a GPU,
+This builds eight .NET projects and runs the Basic synthetic demo. It does not start a GPU,
 connect to a Hub or submit a job. For the existing shader asset, run:
 
 ```bash
@@ -114,7 +115,7 @@ RemoteClient verifies manifest identity, ES256 and all asset hashes, including c
 ## TextTo3D / 自然言語から生成して描画
 
 Configure the generators and external AI services on Hub, not in this application.
-The app lists available choices. Refresh service capabilities on the Hub UI if necessary.
+The app discovers models and refreshes stale service registrations automatically.
 Supported in this first example: `idol` (Object), `unisharp` (Scene), `gaussianart-static`
 and `gaussianart-animated` (Art). Circle-specific inscription models are not included in
 this free-prompt example. Mock choices are explicitly labeled.
@@ -168,22 +169,22 @@ and [security](https://github.com/takago/GaussianSplat-Hub/blob/v0.7.1/docs/SECU
 Development source: Takago Laboratory, Kanazawa Institute of Technology.
 See the repository LICENSE and third-party notices for asset redistribution terms.
 
-## Direct C# examples (Unity development)
+## Direct C# examples (Unity)
 
 - [StereoKit.Simple](StereoKit.Simple/README.md): direct Core + StereoKit use without SampleHost or Viewer.
 - [Unity.Animation](Unity.Animation/README.md): Unity 6 URP authoring preview and GLB animation.
 - [Unity.Simple](Unity.Simple/README.md): add, replace and remove animated GLBs at runtime using C#.
 - [Unity dev2 setup and validation](../docs/UNITY-DEV2.md).
 
-## Unity static Objects (v0.2.5-dev3)
+## Unity static Objects
 
 See [Unity.Object](Unity.Object/README.md) for local SPZ/PLY/SPLAT, quality presets,
 Editor preview and asynchronous C# loading. `Unity.Animation` and `Unity.Simple`
 use the same component. This development path retains the StereoKit projects.
 
-## Unity Hub development samples (v0.2.5 dev4–dev5)
+## Unity Hub samples
 
-The existing Unity installer now includes [Unity.Hub](Unity.Hub/README.md),
+The UPM Examples sample and existing source installer include [Unity.Hub](Unity.Hub/README.md),
 [Unity.TextTo3D](Unity.TextTo3D/README.md), and [Unity.ImageTo3D](Unity.ImageTo3D/README.md).
 Use a trusted, pinned Hub v0.7.1 connection. Object-only for now; existing StereoKit
 Scene support is unchanged. A [StereoKit.ImageTo3D](StereoKit.ImageTo3D/README.md)
@@ -199,7 +200,7 @@ python3 tools/check-unity-install.py
 These tests do not require a live Hub or GPU. Live Unity/Hub TLS, camera and
 rendering checks are separate. See [dev4–dev5 notes](../docs/V025-DEV5-HUB.md).
 
-### Generation discovery and naming (v0.2.5-dev6)
+### Generation discovery and naming
 
 TextTo3D and ImageTo3D use `HubGeneration.DiscoverAsync` to automatically
 check stale Hub service registrations and `ResolveAsync` to refresh the selected

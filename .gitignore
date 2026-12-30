@@ -40,3 +40,4 @@
 # Server credentials and cache
 servers.json
 server-cache/
+*.tgz

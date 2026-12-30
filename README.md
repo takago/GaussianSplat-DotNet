@@ -1,9 +1,9 @@
 # GaussianSplat-DotNet
 
-**v0.2.4 — a C# / HLSL Gaussian splatting library for Linux and Meta Quest.**
-Pure C# model processing and CPU sorting, HLSL rendering, StereoKit 0.3.11. No dependency on Unity, MotionAI or VoiceEngine.
+**v0.2.5 — a C# / HLSL Gaussian splatting library for StereoKit (Linux / Meta Quest) and Unity 6 URP (desktop).**
+Shared C# data processing, CPU sorting, adaptive Object selection, GLB animation and verified Hub communication. StereoKit and Unity are separate backends; neither requires MotionAI or VoiceEngine.
 
-[日本語](README.ja.md) | [Download Quest APK](https://github.com/takago/GaussianSplat-DotNet/releases/download/v0.2.4/GaussianSplat-Viewer-v0.2.4-arm64.apk) | [Release](https://github.com/takago/GaussianSplat-DotNet/releases/tag/v0.2.4) | [Library guide](docs/LIBRARY.md)
+[日本語](README.ja.md) | [Download Quest APK](https://github.com/takago/GaussianSplat-DotNet/releases/download/v0.2.5/GaussianSplat-Viewer-v0.2.5-arm64.apk) | [Release](https://github.com/takago/GaussianSplat-DotNet/releases/tag/v0.2.5) | [Library guide](docs/LIBRARY.md)
 
 - PLY/SPLAT/SPZ v4 (extension-free): adaptive Scene and Object selection in the unified Viewer; self-contained Gaussian GLB: static geometry and node TRS animation.
 - Predictive Screen Area selection for dynamic scenes: Directional prefetch, shared Jacobian projection and fixed-capacity top-K heap; Fast/Legacy, Dual camera and OFF remain available to developers through settings and the library API.
@@ -14,14 +14,44 @@ Pure C# model processing and CPU sorting, HLSL rendering, StereoKit 0.3.11. No d
 
 ## Developer samples
 
-The Viewer is a reference application. See [C# examples](samples/README.md) for Core.Basic, StereoKit.Object, StereoKit.Scene, StereoKit.Animation, StereoKit.Hub and StereoKit.TextTo3D (Hub-based AI generation). Build them with `make samples-build`. Unity support is not included.
+The Viewer is a reference application, not a library dependency. See [C# examples](samples/README.md) for local models, animation, Hub access, TextTo3D and ImageTo3D. Build the .NET samples with `make samples-build`. Unity uses a separate .NET Standard 2.1 compatibility assembly and URP shader.
+
+| Feature | StereoKit | Unity 6 URP |
+|---|---|---|
+| Static PLY / SPLAT / SPZ v4 Objects | Yes | Yes |
+| Gaussian GLB node animation | Yes | Yes |
+| Adaptive fixed Object selection | Yes | Yes |
+| Dynamic Scene selection and prediction | Yes | Deferred |
+| Hub verified retrieval / generation | Desktop samples; Viewer retrieval | Desktop Object samples |
+| Quest | Existing StereoKit Viewer APK | Not verified |
+
+## Unity quick start
+
+Create a **Unity 6 Universal 3D (URP)** project. Use the local UPM tarball (`jp.takago.gaussiansplat-0.2.5.tgz`, available as a release asset if published), or build from source:
+
+```sh
+git clone --branch v0.2.5 https://github.com/takago/GaussianSplat-DotNet.git
+cd GaussianSplat-DotNet
+make unity-package
+```
+
+In Package Manager, install `dist/jp.takago.gaussiansplat-0.2.5.tgz` from tarball and import the **Examples** sample. Choose **GaussianSplat > Samples > Robot animation**, then Play. Hub Objects, Text to 3D and Image to 3D are available in the same menu. Existing source-installed Unity projects should use `bash samples/Unity.Animation/install.sh --update /path/to/project` instead, preserving GUIDs; do not combine installation methods.
+
+```csharp
+using GaussianSplat.Unity;
+// Inside an async Unity main-thread method, with a shader reference:
+var model = await GaussianSplatPlayer.CreateAsync(path, gaussianShader);
+await model.LoadAsync(otherPath);
+```
+
+The file paths may be local SPZ/PLY/SPLAT or supported GLB; `Destroy(model.gameObject)` removes the model. See the [Unity integration guide](docs/UNITY.md) for setup, full C# example, security and limitations. Hub generation is centralized in [GaussianSplat-Hub](https://github.com/takago/GaussianSplat-Hub) v0.7.1. Models are verified before display. The initial Unity target is desktop, not Quest/IL2CPP or multiview XR.
 
 ## Linux quick start
 
 Install .NET 10 SDK, make, bash, Python 3, NumPy and working graphics drivers.
 
 ```sh
-git clone --branch v0.2.4 https://github.com/takago/GaussianSplat-DotNet.git
+git clone --branch v0.2.5 https://github.com/takago/GaussianSplat-DotNet.git
 cd GaussianSplat-DotNet
 make build
 ./run.sh --server-viewer
@@ -34,17 +64,17 @@ Use `./run.sh --help` for options; `--inspect` reads metadata without graphics.
 
 ## Quest quick start
 
-Enable Quest developer mode and install ADB on your PC. Connect the headset by USB, download the [published APK](https://github.com/takago/GaussianSplat-DotNet/releases/download/v0.2.4/GaussianSplat-Viewer-v0.2.4-arm64.apk), and install it:
+Enable Quest developer mode and install ADB on your PC. Connect the headset by USB, download the [published APK](https://github.com/takago/GaussianSplat-DotNet/releases/download/v0.2.5/GaussianSplat-Viewer-v0.2.5-arm64.apk), and install it:
 
 ```sh
 adb devices
-adb install -r GaussianSplat-Viewer-v0.2.4-arm64.apk
+adb install -r GaussianSplat-Viewer-v0.2.5-arm64.apk
 ```
 
 Updating an existing installation requires the same signing key. To build from source instead, install the .NET 10 Android workload and Android SDK/JDK. Clone the repository for the build and model-transfer scripts:
 
 ```sh
-git clone --branch v0.2.4 https://github.com/takago/GaussianSplat-DotNet.git
+git clone --branch v0.2.5 https://github.com/takago/GaussianSplat-DotNet.git
 cd GaussianSplat-DotNet
 ```
 
@@ -115,7 +145,7 @@ Exact old Fast presets upgrade to Fast; exact old Balanced/High presets upgrade 
 
 Choose Object quality at load time. LocalCoverageFineAdaptive retains all valid Gaussians without scale correction if they fit. Only distinct feasible budgets are offered; small models use Full automatically and GLB must fit in full. Pickers show source counts, not retained draw counts. Capacity and device memory can limit loading. Optional capacity controls are collapsed by default. See [Object quality policy](docs/V021-OBJECT-QUALITY.md).
 
-APK: `dist/GaussianSplat-Viewer-v0.2.4-arm64.apk`; app ID `jp.takago.gaussiansplat.viewer`.
+APK: `dist/GaussianSplat-Viewer-v0.2.5-arm64.apk`; app ID `jp.takago.gaussiansplat.viewer`.
 
 ## GaussianArt samples
 
@@ -129,19 +159,21 @@ Open **+ Add Object** and select **Sample: Astral** or **Sample: Nembutsu**. No 
 
 ## Library / development
 
-Use project references to `src/GaussianSplat.Core` and `src/GaussianSplat.StereoKit`; the host supplies the compiled Gaussian shader. See [library guide](docs/LIBRARY.md), `make library-build`, and `make release-check`. The repository does not publish a new NuGet package in this release workflow. See [source layout and maintenance notes](docs/V018-REFACTORING.md).
+For StereoKit, use project references to `src/GaussianSplat.Core` and `src/GaussianSplat.StereoKit`; the host supplies the compiled Gaussian shader. See [library guide](docs/LIBRARY.md), `make library-build`, and `make release-check`. The repository does not publish a new NuGet package in this release workflow. See [source layout and maintenance notes](docs/V018-REFACTORING.md).
 
 | Path | Purpose |
 | --- | --- |
 | src/GaussianSplat.Core | Model loading, camera import, selection, sorting, GLB playback |
 | src/GaussianSplat.StereoKit | Renderers, shared viewer, scene sessions and interaction |
+| src/GaussianSplat.Unity, src/GaussianSplat.Unity.Core | Unity runtime, Editor, URP shader and shared Core compatibility build |
+| samples/Unity.* | Unity local and Hub-based examples |
 | samples/StereoKit.Viewer, samples/StereoKit.Viewer.Android | Linux and Quest hosts |
 | samples/GLB | Bundled Gaussian GLB assets |
 | tests, tools | Regression checks, selection tools and benchmarks |
 
 ## Limits and evidence
 
-GLB supports an uncompressed Gaussian subset (SH0, node TRS); no dynamic Gaussian selection for GLB. Separate transparent render sessions are not globally depth-sorted. Passthrough does not provide real-world occlusion. Scene replacement can temporarily need both old/new resources; no full scene persistence. Direct grab uses approximate bounds. Dynamic selection still scans the source (2,097,152 input records limit, up to 300,000 reservation ceiling). Directional prefetch anticipates rotation, not translation or pure roll; predictions may miss. CPU selection is not GPU projection or measured display latency. Full covariance precomputation, new SIMD projection and spatial indexing are deferred. Only extension-free SPZ v4 is supported among compressed formats; high SH is validated but rendered as SH0. The opt-in Linux `--server-viewer` uses the unified panel; ordinary Linux CLI paths remain unchanged. High-density static Objects use adaptive fixed selection within the remaining budget; fine details can still be lost. Adaptive Scene coverage is a CPU approximation, not a guarantee of hole-free rendering. Use a matching camera JSON, especially for generated indoor Scenes. Dynamic Object remains a development-only experiment. Quest 2 dev8 logs confirm Jacobian/Fixed operation; measurements are observational, not a controlled comparison against v0.1.6. See [selection design and results](docs/V017-SELECTION.md).
+The following Scene and XR limitations describe the existing StereoKit backend. For Unity-specific limits see [Unity guide](docs/UNITY.md). GLB supports an uncompressed Gaussian subset (SH0, node TRS); no dynamic Gaussian selection for GLB. Separate transparent render sessions are not globally depth-sorted. Passthrough does not provide real-world occlusion. Scene replacement can temporarily need both old/new resources; no full scene persistence. Direct grab uses approximate bounds. Dynamic selection still scans the source (2,097,152 input records limit, up to 300,000 reservation ceiling). Directional prefetch anticipates rotation, not translation or pure roll; predictions may miss. CPU selection is not GPU projection or measured display latency. Full covariance precomputation, new SIMD projection and spatial indexing are deferred. Only extension-free SPZ v4 is supported among compressed formats; high SH is validated but rendered as SH0. The opt-in Linux `--server-viewer` uses the unified panel; ordinary Linux CLI paths remain unchanged. High-density static Objects use adaptive fixed selection within the remaining budget; fine details can still be lost. Adaptive Scene coverage is a CPU approximation, not a guarantee of hole-free rendering. Use a matching camera JSON, especially for generated indoor Scenes. Dynamic Object remains a development-only experiment. Quest 2 dev8 logs confirm Jacobian/Fixed operation; measurements are observational, not a controlled comparison against v0.1.6. See [selection design and results](docs/V017-SELECTION.md).
 
 External scans are not bundled; server downloads are explicit. Check their licenses before use or redistribution. See [release notes](RELEASE_NOTES.md), [release checklist](docs/V023-RELEASE-CHECK.md), [camera formats](docs/CAMERA_FORMATS.md), [third-party notices](docs/THIRD-PARTY-NOTICES.md).
 

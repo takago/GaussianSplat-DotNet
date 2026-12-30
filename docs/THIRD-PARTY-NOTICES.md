@@ -93,3 +93,11 @@ and third-party notices from the restored packages, including Zstandard.
 ## Unity Hub ES256 verification
 
 Unity's managed compatibility build uses [BouncyCastle.Cryptography 2.7.0](https://www.nuget.org/packages/BouncyCastle.Cryptography/2.7.0) under the Bouncy Castle license (MIT-style, with upstream third-party notices). See [upstream license](https://github.com/bcgit/bc-csharp/blob/master/LICENSE.md). The local installer copies a restored DLL, not a committed binary. Include the exact package's license and third-party notices before redistributing binaries or UPM packages. The .NET 10 backend continues to use framework ECDsa.
+
+## Local UPM archives (v0.2.5)
+
+`make unity-package` copies the exact restored dependency license/notice files
+and nuspecs from `project.assets.json`. This does not prove completeness. If an
+upstream license or notice is absent from the restored package, add its reviewed
+exact text as `.txt` or `.md` under `docs/UPM-NOTICES/` before preparing a public
+archive. Review all APK dependencies separately. No dependency DLLs are committed.

@@ -1,9 +1,20 @@
-# GaussianSplat-DotNet v0.2.4 — developer samples
+# GaussianSplat-DotNet v0.2.5 — Unity 6 URP and Hub generation
 
-- Six C# examples: Core.Basic, StereoKit.Object, StereoKit.Scene, StereoKit.Animation, StereoKit.Hub, StereoKit.TextTo3D.
-- Hub v0.7.1 REST generation and verified retrieval examples; generation uses Hub, not embedded provider credentials.
-- Consistent sample project names, including StereoKit.Viewer, StereoKit.Viewer.Android and StereoKit.LibraryHost. Existing executable identity, Android application ID and Viewer behavior are retained by design.
-- Existing v0.2.3 rendering algorithms and library API remain unchanged. Samples use the existing compiled shader; no new NuGet distribution or Unity backend.
-- New examples target desktop StereoKit; no additional sample APKs. See [sample instructions](samples/README.md) and [release checklist](docs/V024-RELEASE-CHECK.md).
+- Unity desktop backend with shared C# Core: SPZ v4 / PLY / SPLAT Objects,
+  uncompressed Gaussian GLB node animation, Editor initial-pose preview,
+  asynchronous add/replace/remove, adaptive fixed Object selection and quality presets.
+- Unity Hub Object catalogue, pinned ES256 verification and SHA-256 asset checks;
+  TextTo3D and ImageTo3D (local JPEG/PNG or camera snapshot). Explicit submission,
+  automatic stale-service refresh for Hub v0.7.1, timestamp naming and job errors.
+- StereoKit gains the shared generation API and ImageTo3D / Simple C# examples.
+  Existing Linux and Quest renderer, adaptive Scene selection and Viewer behavior retained.
+- Source installer preserves existing Unity GUIDs. New local UPM tarball build
+  with optional importable Examples; see [Unity guide](docs/UNITY.md).
+  No public Unity registry or new NuGet feed.
+- Unity Scene dynamic selection/prefetch, Unity XR/Quest IL2CPP and multi-view
+  performance are deferred. Unity desktop is the intended initial target.
+  Hub's persistent service discovery fix belongs to a subsequent Hub release.
 
-Android versionCode 30. APK: `GaussianSplat-Viewer-v0.2.4-arm64.apk`.
+Android versionCode 31. APK: `GaussianSplat-Viewer-v0.2.5-arm64.apk`.
+UPM: `jp.takago.gaussiansplat-0.2.5.tgz` (when reviewed and attached).
+See [release checklist](docs/V025-RELEASE-CHECK.md) for actual verification scope.

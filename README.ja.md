@@ -1,15 +1,45 @@
-# GaussianSplat-DotNet v0.2.4
+# GaussianSplat-DotNet v0.2.5
 
-Linux・Meta Quest向けの3D Gaussian Splatting描画ライブラリ／ビューワです．Pure C#によるモデル処理とCPUソート，HLSLによる描画，StereoKitを利用します．
+StereoKit（Linux・Meta Quest）とUnity 6 URP（PC）に対応する3D Gaussian Splatting描画ライブラリです．Pure C#のモデル処理・CPUソート・Object選別・GLBアニメーション・Hub通信を共有し，描画バックエンドは独立しています．
 
-[English](README.md) | [Quest APKダウンロード](https://github.com/takago/GaussianSplat-DotNet/releases/download/v0.2.4/GaussianSplat-Viewer-v0.2.4-arm64.apk) | [リリース情報](https://github.com/takago/GaussianSplat-DotNet/releases/tag/v0.2.4) | [ライブラリ利用方法](docs/LIBRARY.md)
+[English](README.md) | [Quest APKダウンロード](https://github.com/takago/GaussianSplat-DotNet/releases/download/v0.2.5/GaussianSplat-Viewer-v0.2.5-arm64.apk) | [リリース情報](https://github.com/takago/GaussianSplat-DotNet/releases/tag/v0.2.5) | [ライブラリ利用方法](docs/LIBRARY.md)
 
 
 ## 開発者向けC#サンプル
 
-Viewerはライブラリの総合応用例です．[サンプル集](samples/README.md)ではCore.Basic，StereoKit.Object，StereoKit.Scene，StereoKit.Animation，StereoKit.Hub，StereoKit.TextTo3D（Hub経由のAI生成）を紹介します．`make samples-build` でビルドできます．Unity対応は今回の範囲外です．
+Viewerはライブラリの総合応用例です．[C#サンプル集](samples/README.md)にはローカルモデル，アニメーション，Hub取得，TextTo3D，ImageTo3Dを用意しています．.NET版は `make samples-build` でビルドできます．Unity向けには.NET Standard 2.1の互換アセンブリを構築します．
 
-## 特徴
+| 機能 | StereoKit | Unity 6 URP |
+|---|---|---|
+| PLY／SPLAT／SPZ v4 Object | 対応 | 対応 |
+| GLBノードアニメーション | 対応 | 対応 |
+| Adaptive Object選択 | 対応 | 対応 |
+| Scene動的選択・予測先読み | 対応 | 将来対応 |
+| Hub取得・生成 | PCサンプル・Viewer取得 | PCのObjectサンプル |
+| Quest | 既存Viewer APK | 未検証 |
+
+## Unityで使う
+
+Unity 6のUniversal 3D（URP）プロジェクトを作成します．UPM用tgz（公開済みの場合はリリースから取得）を利用するか，ソースから作成してください．
+
+```sh
+git clone --branch v0.2.5 https://github.com/takago/GaussianSplat-DotNet.git
+cd GaussianSplat-DotNet
+make unity-package
+```
+
+Package Managerのtarballインストール機能で `dist/jp.takago.gaussiansplat-0.2.5.tgz` を選択し，ExamplesをImportします．`GaussianSplat > Samples > Robot animation` を選択してPlayします．同じメニューにHub Objects，Text to 3D，Image to 3Dもあります．既存のソース導入済みプロジェクトは `bash samples/Unity.Animation/install.sh --update /path/to/project` で更新し，UPMと混在させないでください．
+
+```csharp
+using GaussianSplat.Unity;
+// Unityのメインスレッド上のasyncメソッド内で実行
+var model = await GaussianSplatPlayer.CreateAsync(path, gaussianShader);
+await model.LoadAsync(otherPath);
+```
+
+SPZ／PLY／SPLATや対応GLBを読み込み，通常のGameObjectとして操作できます．`Destroy(model.gameObject)` で削除します．[Unity組み込みガイド](docs/UNITY.md)に完全なC#例・設定・制約を記載しています．生成は[GaussianSplat-Hub](https://github.com/takago/GaussianSplat-Hub) v0.7.1経由で，署名・ハッシュ検証後に描画します．Unity版はPCが対象で，Quest・IL2CPP・多視点型ディスプレイは未検証です．
+
+## StereoKit版の特徴
 
 - Scene（背景）とObject（物体）を分けて管理し，同時描画できます（合計最大4個）．
 - QuestではObjectを直接つまんで移動・回転・拡縮できます．パススルーにも対応します．
@@ -19,17 +49,17 @@ Viewerはライブラリの総合応用例です．[サンプル集](samples/REA
 
 ## Questで使う
 
-Questの開発者モードを有効にし，PCにADBを用意します．USBで接続し，[公開済みAPK](https://github.com/takago/GaussianSplat-DotNet/releases/download/v0.2.4/GaussianSplat-Viewer-v0.2.4-arm64.apk)をダウンロードしてインストールします．
+Questの開発者モードを有効にし，PCにADBを用意します．USBで接続し，[公開済みAPK](https://github.com/takago/GaussianSplat-DotNet/releases/download/v0.2.5/GaussianSplat-Viewer-v0.2.5-arm64.apk)をダウンロードしてインストールします．
 
 ```sh
 adb devices
-adb install -r GaussianSplat-Viewer-v0.2.4-arm64.apk
+adb install -r GaussianSplat-Viewer-v0.2.5-arm64.apk
 ```
 
 既存アプリの更新には同じ署名鍵が必要です．ソースからAPKを作る場合は.NET 10 SDKのAndroid workload，Android SDK／JDKを用意します．ビルド・モデル転送スクリプトを使うため，リポジトリを取得します．
 
 ```sh
-git clone --branch v0.2.4 https://github.com/takago/GaussianSplat-DotNet.git
+git clone --branch v0.2.5 https://github.com/takago/GaussianSplat-DotNet.git
 cd GaussianSplat-DotNet
 ```
 
@@ -55,7 +85,7 @@ Questのアプリアイコンからも同じ統合Viewerが起動します．`Se
 .NET 10 SDK，make，bash，Python 3，NumPy，グラフィックスドライバを用意します．
 
 ```sh
-git clone --branch v0.2.4 https://github.com/takago/GaussianSplat-DotNet.git
+git clone --branch v0.2.5 https://github.com/takago/GaussianSplat-DotNet.git
 cd GaussianSplat-DotNet
 make build
 ./run.sh /path/to/model.spz --dynamic --max 100000 --radius 2

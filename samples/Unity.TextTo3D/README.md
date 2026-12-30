@@ -4,7 +4,7 @@ A prompt -> Hub v0.7.1 -> signed SPZ/GLB -> Unity Object demo. No direct LLM
 or image-provider credentials. Requires a registered available generator and a
 Hub administrator key in the process environment. See [Unity.Hub](../Unity.Hub/README.md).
 
-1. Close Unity, run `bash samples/Unity.Animation/install.sh --update /path/to/project`.
+1. Install the UPM Examples sample or update an existing source-installed project (see [Unity guide](../../docs/UNITY.md)).
 2. Launch the Editor from the environment containing the Hub settings; choose
    GaussianSplat > Samples > Text to 3D (Hub), then Play.
 3. The sample automatically discovers generators at startup. List / refresh generators

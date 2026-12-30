@@ -157,3 +157,16 @@ samples-build:
 	bash samples/build-examples.sh
 
 release-check: samples-build
+
+# Unity compatibility and local UPM packaging; actual Editor testing is separate.
+.PHONY: unity-test unity-package
+unity-test: spz-test
+	@d=$${DOTNET:-dotnet}; if ! command -v "$$d" >/dev/null; then d="$$HOME/.dotnet/dotnet"; fi; "$$d" run -c Release --project tests/UnityCoreParity -- samples/GLB test-logs/spz-fixtures
+	@d=$${DOTNET:-dotnet}; if ! command -v "$$d" >/dev/null; then d="$$HOME/.dotnet/dotnet"; fi; "$$d" run -c Release --project tests/UnityHubSmoke
+	python3 tools/check-unity-install.py
+	python3 tools/check-unity-package.py
+
+unity-package:
+	python3 tools/unity-package.py
+
+release-check: unity-test

@@ -65,6 +65,8 @@ namespace GaussianSplat.Unity.Samples
                 var actual = await hub.Jobs.ResolveAsync(choice.Id,choice.Model,ct,s=>status=s);
                 if(actual.Kind!="object"||actual.Mock!=choice.Mock||actual.Format!=choice.Format||actual.Input!=choice.Input)
                     throw new InvalidOperationException("Generator choice changed; list again.");
+                // The old UUID remains in the Console; do not confuse it with a new unacknowledged POST.
+                jobText=""; submittedName="";
                 status="Submitting once: "+name;
                 Guid id=useImage?await hub.Jobs.SubmitImage(actual,name,snapshot,media,ct):await hub.Jobs.Submit(actual,name,text,ct);
                 jobText=id.ToString("D");submittedName=name;Debug.Log("GaussianSplat Hub job ID: "+jobText);
