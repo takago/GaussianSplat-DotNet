@@ -36,21 +36,38 @@ namespace GaussianSplat.Unity.Samples
             if (!File.Exists(path)) { Debug.LogError("Missing GLB: " + path); return; }
             var shader = Shader.Find("GaussianSplat/Unity/AnisotropicURP");
             if (shader == null || !shader.isSupported) { Debug.LogError("Gaussian shader unavailable. Inspect Unity shader errors."); return; }
-            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
-            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            var camera = new GameObject("Main Camera").AddComponent<Camera>();
-            camera.tag = "MainCamera";
-            camera.clearFlags = CameraClearFlags.SolidColor; camera.backgroundColor = new Color(.035f,.045f,.06f,1);
-            camera.nearClipPlane = .05f; camera.farClipPlane = 100f; camera.fieldOfView = 45f;
-            camera.transform.position = new Vector3(0,.65f,-2.4f);
-            camera.transform.rotation = Quaternion.LookRotation(-camera.transform.position,Vector3.up);
+            if (!CreateScene()) return;
             var obj = new GameObject("Gaussian animation");
             var player = obj.AddComponent<GaussianSplatPlayer>();
             player.gaussianShader = shader; player.modelPath = relative;
             obj.AddComponent<GaussianAnimationControls>();
             Selection.activeGameObject = obj;
             EditorSceneManager.MarkSceneDirty(obj.scene);
-            Debug.Log("GaussianSplat sample ready. Press Play. Use Game view playback controls.");
+            Debug.Log("GaussianSplat sample ready. Scene preview shows the initial pose; press Play to animate.");
+        }
+        [MenuItem("GaussianSplat/Samples/Runtime load (C#)")]
+        private static void RuntimeLoad()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+            var shader = Shader.Find("GaussianSplat/Unity/AnisotropicURP");
+            if (shader == null || !shader.isSupported) { Debug.LogError("Gaussian URP shader unavailable."); return; }
+            if (!CreateScene()) return;
+            var obj = new GameObject("Runtime load example");
+            obj.AddComponent<GaussianSimpleExample>().gaussianShader = shader;
+            Selection.activeGameObject = obj;
+            EditorSceneManager.MarkSceneDirty(obj.scene);
+        }
+        private static bool CreateScene()
+        {
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return false;
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var camera = new GameObject("Main Camera").AddComponent<Camera>();
+            camera.tag = "MainCamera";
+            camera.clearFlags = CameraClearFlags.SolidColor; camera.backgroundColor = new Color(.18f,.20f,.23f,1);
+            camera.nearClipPlane = .05f; camera.farClipPlane = 100f; camera.fieldOfView = 45f;
+            camera.transform.position = new Vector3(0,.65f,-3.4f);
+            camera.transform.rotation = Quaternion.LookRotation(-camera.transform.position,Vector3.up);
+            return true;
         }
     }
 }

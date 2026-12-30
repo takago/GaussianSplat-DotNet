@@ -21,12 +21,13 @@ namespace GaussianSplat.Unity
         private Texture2D data, palette;
         private GameObject child;
         private bool disposed;
+        private readonly bool preview;
         private static readonly int RadiusId = Shader.PropertyToID("_Radius");
         private float lastRadius = -1;
 
-        public GaussianSplatMesh(Transform parent, GltfScene scene, Shader shader)
+        public GaussianSplatMesh(Transform parent, GltfScene scene, Shader shader, bool preview = false)
         {
-            this.scene = scene;
+            this.scene = scene; this.preview = preview;
             var splats = scene.Model.Splats;
             int count = splats.Length;
             if (count <= 0 || count > 300000) throw new ArgumentOutOfRangeException(nameof(scene));
@@ -42,6 +43,7 @@ namespace GaussianSplat.Unity
             try
             {
                 data = NewTexture(width, height, "Gaussian data");
+                if (preview) data.hideFlags = HideFlags.HideAndDontSave;
                 var pixels = new Color[checked(width * height)];
                 bool inputSrgb = scene.ColorSpace == "srgb_rec709_display";
                 bool outputLinear = QualitySettings.activeColorSpace == ColorSpace.Linear;
@@ -56,10 +58,13 @@ namespace GaussianSplat.Unity
                 }
                 data.SetPixelData(pixels, 0); data.Apply(false, true);
                 palette = NewTexture(4, scene.Nodes.Length, "Gaussian node palette");
+                if (preview) palette.hideFlags = HideFlags.HideAndDontSave;
                 material = new Material(shader) { name = "GaussianSplat runtime", enableInstancing = true };
+                if (preview) material.hideFlags = HideFlags.HideAndDontSave;
                 material.SetTexture("_SplatData", data); material.SetTexture("_NodePalette", palette);
                 material.SetInteger("_DataWidth", width);
                 mesh = new Mesh { name = "Gaussian quads", indexFormat = IndexFormat.UInt32 };
+                if (preview) mesh.hideFlags = HideFlags.HideAndDontSave;
                 mesh.MarkDynamic();
                 var vertices = new Vector3[checked(count * 4)];
                 var corners = new Vector2[vertices.Length];
@@ -74,6 +79,7 @@ namespace GaussianSplat.Unity
                 mesh.SetIndices(indices, MeshTopology.Triangles, 0, false);
                 child = new GameObject("GaussianSplat (runtime)") { layer = parent.gameObject.layer };
                 child.transform.SetParent(parent, false);
+                if (preview) { child.name = "GaussianSplat (preview)"; child.hideFlags = HideFlags.HideAndDontSave; }
                 var filter = child.AddComponent<MeshFilter>(); filter.sharedMesh = mesh;
                 var renderer = child.AddComponent<MeshRenderer>(); renderer.sharedMaterial = material;
                 renderer.shadowCastingMode = ShadowCastingMode.Off; renderer.receiveShadows = false;
@@ -116,8 +122,10 @@ namespace GaussianSplat.Unity
         private static N.Matrix4x4 RowMatrix(Matrix4x4 m) => new N.Matrix4x4(
             m.m00,m.m10,m.m20,m.m30, m.m01,m.m11,m.m21,m.m31,
             m.m02,m.m12,m.m22,m.m32, m.m03,m.m13,m.m23,m.m33);
+        public void SyncLayer(int layer) { if (child != null && child.layer != layer) child.layer = layer; }
         public void Sort(Camera camera, GltfPlayer player)
         {
+            if (child == null) return;
             // World-space distances also handle non-uniform host scaling.
             var host = ReflectZ * RowMatrix(child.transform.localToWorldMatrix);
             for (int i = 0; i < worldPalette.Length; i++) worldPalette[i] = player.Palette[i] * host;
@@ -134,10 +142,10 @@ namespace GaussianSplat.Unity
             if (child != null) { child.SetActive(false); DestroyOwned(child); }
             DestroyOwned(mesh); DestroyOwned(material); DestroyOwned(data); DestroyOwned(palette);
         }
-        private static void DestroyOwned(UnityEngine.Object value)
+        private void DestroyOwned(UnityEngine.Object value)
         {
             if (value == null) return;
-            if (Application.isPlaying) UnityEngine.Object.Destroy(value); else UnityEngine.Object.DestroyImmediate(value);
+            if (!preview && Application.isPlaying) UnityEngine.Object.Destroy(value); else UnityEngine.Object.DestroyImmediate(value);
         }
     }
 }

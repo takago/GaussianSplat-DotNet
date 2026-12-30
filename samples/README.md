@@ -167,3 +167,10 @@ and [security](https://github.com/takago/GaussianSplat-Hub/blob/v0.7.1/docs/SECU
 
 Development source: Takago Laboratory, Kanazawa Institute of Technology.
 See the repository LICENSE and third-party notices for asset redistribution terms.
+
+## Direct C# examples (Unity development)
+
+- [StereoKit.Simple](StereoKit.Simple/README.md): direct Core + StereoKit use without SampleHost or Viewer.
+- [Unity.Animation](Unity.Animation/README.md): Unity 6 URP authoring preview and GLB animation.
+- [Unity.Simple](Unity.Simple/README.md): add, replace and remove animated GLBs at runtime using C#.
+- [Unity dev2 setup and validation](../docs/UNITY-DEV2.md).

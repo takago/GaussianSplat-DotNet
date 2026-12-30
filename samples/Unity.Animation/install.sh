@@ -2,12 +2,19 @@
 # Install a local source sample into an existing Unity 6 URP project. No project settings overwritten.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd -P)
-[[ $# == 1 ]] || { echo "Usage: $0 /path/to/UnityProject" >&2; exit 2; }
+update=false
+if [[ ${1:-} == --update ]]; then update=true; shift; fi
+[[ $# == 1 ]] || { echo "Usage: $0 [--update] /path/to/UnityProject" >&2; exit 2; }
 project=$(cd "$1" && pwd -P)
 [[ -d "$project/Assets" && -f "$project/Packages/manifest.json" && -f "$project/ProjectSettings/ProjectVersion.txt" ]] || { echo 'Not a Unity project.' >&2; exit 2; }
 asset="$project/Assets/GaussianSplatDotNet"
 stream="$project/Assets/StreamingAssets/GaussianSplatDotNet"
-[[ ! -e "$asset" && ! -e "$stream" && ! -e "$asset.meta" && ! -e "$stream.meta" ]] || { echo 'Sample already exists. Back up and remove only the two GaussianSplatDotNet folders and their .meta files before reinstalling.' >&2; exit 2; }
+if $update; then
+    [[ -d "$asset" && -d "$stream" && -f "$asset/Runtime/GaussianSplatPlayer.cs" ]] || { echo 'Existing GaussianSplatDotNet install not found; omit --update for a fresh install.' >&2; exit 2; }
+    [[ ! -L "$asset" && ! -L "$stream" ]] || { echo 'Refusing symlinked install folders.' >&2; exit 2; }
+else
+    [[ ! -e "$asset" && ! -e "$stream" && ! -e "$asset.meta" && ! -e "$stream.meta" ]] || { echo 'Sample already exists. Close Unity and use --update to preserve existing .meta GUIDs.' >&2; exit 2; }
+fi
 python3 - "$project/Packages/manifest.json" <<'PY'
 import json,sys
 from pathlib import Path
@@ -29,19 +36,52 @@ stage=$(mktemp -d "$project/.gaussiansplat-install.XXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
 mkdir -p "$stage/code/Plugins" "$stage/code/Runtime" "$stage/code/Shaders" "$stage/code/Editor" "$stage/models"
 cp "$dll" "$stage/code/Plugins/"
-cp src/GaussianSplat.Unity/Runtime/*.cs samples/Unity.Animation/Runtime/*.cs "$stage/code/Runtime/"
+cp src/GaussianSplat.Unity/Runtime/*.cs samples/Unity.Animation/Runtime/*.cs samples/Unity.Simple/Runtime/*.cs "$stage/code/Runtime/"
 cp src/GaussianSplat.Unity/Shaders/*.shader "$stage/code/Shaders/"
-cp samples/Unity.Animation/Editor/*.cs "$stage/code/Editor/"
+cp src/GaussianSplat.Unity/Editor/*.cs samples/Unity.Animation/Editor/*.cs "$stage/code/Editor/"
 cp LICENSE "$stage/code/LICENSE.txt"
 cp docs/THIRD-PARTY-NOTICES.md "$stage/code/THIRD-PARTY-NOTICES.txt"
 for model in robot-animated torus-animated torus-static magic-circle magic-circle-namuamidabutsu; do
     cp "samples/GLB/$model.glb" "$stage/models/"
 done
 mkdir -p "$project/Assets/StreamingAssets"
-# Fail if the destination appeared while building (close Unity before installation).
-[[ ! -e "$asset" && ! -e "$stream" ]] || { echo 'Destination appeared during install.' >&2; exit 1; }
-mv -T -- "$stage/code" "$asset"
-if ! mv -T -- "$stage/models" "$stream"; then
-    echo "Code installed but model copy failed: $asset. Remove the installed sample before retry." >&2; exit 1
+if $update; then
+    # Preserve all existing .meta files and unrelated files. Explicit --update replaces only
+    # the known distributed source/DLL/shader files, and leaves existing GLBs untouched.
+    # Back up outside Assets so Unity does not import duplicate scripts.
+    backup=$(mktemp -d "$project/.gaussiansplat-backup.XXXXXX")
+    cp -a -- "$asset" "$backup/code"
+    cp -a -- "$stream" "$backup/models"
+    for meta in "$asset.meta" "$stream.meta"; do
+        if [[ -f "$meta" ]]; then cp -a -- "$meta" "$backup/$(basename "$(dirname "$meta")")-$(basename "$meta")"; fi
+    done
+    echo "Previous assets backed up: $backup"
+    python3 - "$stage" "$asset" "$stream" <<'PYINSTALL'
+from pathlib import Path
+import shutil,sys
+stage,assets,models=map(Path,sys.argv[1:])
+# Preflight all managed destinations before writing. Preserve .meta files by never touching them.
+work=[]
+for srcroot,dstroot,replace in ((stage/'code',assets,True),(stage/'models',models,False)):
+    for src in sorted(srcroot.rglob('*')):
+        if not src.is_file(): continue
+        rel=src.relative_to(srcroot); dst=dstroot/rel
+        for part in (dst,*dst.parents):
+            if part==dstroot.parent: break
+            if part.is_symlink(): raise SystemExit(f'Refusing symlinked destination: {part}')
+        if dst.exists() and not dst.is_file(): raise SystemExit(f'Not a file: {dst}')
+        if not replace and dst.exists(): continue
+        work.append((src,dst))
+for src,dst in work:
+    dst.parent.mkdir(parents=True,exist_ok=True)
+    shutil.copy2(src,dst)
+print(f'Updated {len(work)} files; existing .meta GUIDs and model files preserved.')
+PYINSTALL
+else
+    [[ ! -e "$asset" && ! -e "$stream" ]] || { echo 'Destination appeared during install.' >&2; exit 1; }
+    mv -T -- "$stage/code" "$asset"
+    if ! mv -T -- "$stage/models" "$stream"; then
+        echo "Code installed but model copy failed: $asset. Remove the installed sample before retry." >&2; exit 1
+    fi
 fi
-printf 'Installed:\n  %s\n  %s\nOpen Unity, choose GaussianSplat > Samples > Robot animation, then Play.\n' "$asset" "$stream"
+printf 'Installed:\n  %s\n  %s\nOpen Unity, choose GaussianSplat > Samples > Robot animation (Scene preview), then Play.\n' "$asset" "$stream"
