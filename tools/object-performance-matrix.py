@@ -34,7 +34,7 @@ def main():
     p.add_argument('quality_dir',type=Path);p.add_argument('--modes',nargs='+',choices=[m for m in M['MODES'] if m not in ('Dynamic','FixedScreenArea')]);p.add_argument('--timeout',type=int,default=300)
     a=p.parse_args();root=a.quality_dir.resolve();manifest=json.loads((root/'manifest.json').read_text());s=manifest['settings']; quality=json.loads((root/'summary.json').read_text())
     if quality['errors'] or quality['completed']!=quality['expected']: raise ValueError('Quality matrix not complete')
-    binary=ROOT/'samples/Viewer/bin/Release/net10.0';files=[binary/'Viewer.dll',binary/'GaussianSplat.Core.dll',binary/'GaussianSplat.StereoKit.dll']+sorted((binary/'Assets').glob('gaussian*.sks'))
+    binary=ROOT/'samples/StereoKit.Viewer/bin/Release/net10.0';files=[binary/'Viewer.dll',binary/'GaussianSplat.Core.dll',binary/'GaussianSplat.StereoKit.dll']+sorted((binary/'Assets').glob('gaussian*.sks'))
     if {f.name:sha256(f) for f in files}!={k:v for k,v in manifest['fingerprint'].items() if k!='matrix_script'}: raise ValueError('Build differs from quality matrix')
     if sha256(ROOT/'tools/object-quality-matrix.py')!=manifest['fingerprint']['matrix_script']: raise ValueError('Quality script differs from manifest')
     if any(sha256(Path(m['path']))!=m['sha256'] for m in s['models']): raise ValueError('Model hash differs')

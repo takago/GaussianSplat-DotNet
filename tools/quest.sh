@@ -11,7 +11,7 @@ if [[ ! -x "$ADB" ]]; then ADB=adb; fi
 pkg=jp.takago.gaussiansplat.viewer
 remote=/sdcard/Android/data/$pkg/files/models
 apk="$root/dist/GaussianSplat-Viewer-v0.2.3-arm64.apk"
-project=samples/Viewer.Android/Viewer.Android.csproj
+project=samples/StereoKit.Viewer.Android/StereoKit.Viewer.Android.csproj
 case "${1:-}" in
  build)
    # Invalidate a previous generated APK before starting a new build.
@@ -23,11 +23,11 @@ case "${1:-}" in
      "$DOTNET" --version
      "$DOTNET" workload list
      DOTNET="$DOTNET" ./tools/build.sh
-     shader="$root/samples/Viewer/bin/Release/net10.0/Assets/gaussian.hlsl.sks"
-     if [[ ! -s "$shader" ]]; then shader="$root/samples/Viewer/bin/Release/net10.0/Assets/gaussian.sks"; fi
+     shader="$root/samples/StereoKit.Viewer/bin/Release/net10.0/Assets/gaussian.hlsl.sks"
+     if [[ ! -s "$shader" ]]; then shader="$root/samples/StereoKit.Viewer/bin/Release/net10.0/Assets/gaussian.sks"; fi
      [[ -s "$shader" ]] || { echo 'Compiled shader missing' >&2; exit 1; }
      "$DOTNET" publish "$project" -c Release -p:AndroidSdkDirectory="$ANDROID_HOME" -p:JavaSdkDirectory="$JAVA_HOME" -p:GaussianSplatShaderPath="$shader"
-     out="samples/Viewer.Android/bin/Release/net10.0-android/android-arm64/publish/$pkg-Signed.apk"
+     out="samples/StereoKit.Viewer.Android/bin/Release/net10.0-android/android-arm64/publish/$pkg-Signed.apk"
      [[ -s "$out" ]] || { echo "Signed APK not found: $out" >&2; exit 1; }
      python3 tools/check-quest-apk.py "$out" "$shader"
      cp "$out" "$apk"

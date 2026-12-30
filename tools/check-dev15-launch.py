@@ -9,7 +9,7 @@ import xml.etree.ElementTree as ET
 
 root=Path(__file__).resolve().parents[1]
 assert ET.parse(root/'Directory.Build.props').findtext('.//Version')=='0.2.3'
-project=ET.parse(root/'samples/Viewer.Android/Viewer.Android.csproj')
+project=ET.parse(root/'samples/StereoKit.Viewer.Android/StereoKit.Viewer.Android.csproj')
 assert project.findtext('.//ApplicationVersion')=='29'
 assert project.findtext('.//ApplicationDisplayVersion')=='0.2.3'
 with tempfile.TemporaryDirectory() as td:

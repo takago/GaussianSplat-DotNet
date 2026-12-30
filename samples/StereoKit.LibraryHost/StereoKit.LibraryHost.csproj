@@ -1,4 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <PropertyGroup><AssemblyName>LibraryHost</AssemblyName><RootNamespace>LibraryHost</RootNamespace><OutputType>Exe</OutputType></PropertyGroup>
   <ItemGroup><ProjectReference Include="../../src/GaussianSplat.StereoKit/GaussianSplat.StereoKit.csproj" /></ItemGroup>
 </Project>

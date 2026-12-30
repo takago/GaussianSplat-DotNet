@@ -5,14 +5,14 @@ DOTNET=${DOTNET:-dotnet}
 if ! command -v "$DOTNET" >/dev/null; then DOTNET="$HOME/.dotnet/dotnet"; fi
 "$DOTNET" --version
 "$DOTNET" run -c Release --project tests/CoreSmoke/CoreSmoke.csproj
-"$DOTNET" build -c Release samples/Viewer/Viewer.csproj
-out=samples/Viewer/bin/Release/net10.0
+"$DOTNET" build -c Release samples/StereoKit.Viewer/StereoKit.Viewer.csproj
+out=samples/StereoKit.Viewer/bin/Release/net10.0
 for name in magic-circle.glb magic-circle-namuamidabutsu.glb; do
   cmp -- "samples/GLB/$name" "$out/BundledSamples/$name"
 done
 mkdir -p "$out/Assets"
 if ! [[ -f "$out/Assets/gaussian.hlsl.sks" || -f "$out/Assets/gaussian.sks" ]]; then
-  shader=$(find samples/Viewer -type f \( -name gaussian.hlsl.sks -o -name gaussian.sks \) -print -quit)
+  shader=$(find samples/StereoKit.Viewer -type f \( -name gaussian.hlsl.sks -o -name gaussian.sks \) -print -quit)
   if [[ -n "$shader" ]]; then
     cp "$shader" "$out/Assets/$(basename "$shader")"
   else

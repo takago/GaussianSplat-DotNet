@@ -433,7 +433,7 @@ def main():
         if old['settings']!=settings: raise ValueError('Resume settings or model hash differ')
     else: dest.mkdir(parents=True)
     if not a.no_build: run_process(['make','build'],dest/'build.log',max(a.timeout,1200))
-    binary=ROOT/'samples/Viewer/bin/Release/net10.0'
+    binary=ROOT/'samples/StereoKit.Viewer/bin/Release/net10.0'
     files=[binary/'Viewer.dll',binary/'GaussianSplat.Core.dll',binary/'GaussianSplat.StereoKit.dll']+sorted((binary/'Assets').glob('gaussian*.sks'))
     if len(files)<4 or any(not f.is_file() for f in files): raise ValueError('Build output missing; run make build')
     fingerprint={f.name:sha256(f) for f in files}; fingerprint['matrix_script']=sha256(Path(__file__))

@@ -8,7 +8,7 @@ The viewer is optional. Reference `src/GaussianSplat.StereoKit/GaussianSplat.Ste
 </ItemGroup>
 ```
 
-Copy `samples/Viewer/Assets/gaussian.hlsl` into the host's shader assets and compile with the host's StereoKit shader tooling, or copy the matching compiled `gaussian.hlsl.sks`/`gaussian.sks` from `samples/Viewer/bin/Release/net10.0/Assets` after `make build`. Include it as a host asset (Android: package and extract it in the same manner as other StereoKit shaders). A project reference by itself does not install shader assets. Keep shader and library versions aligned.
+Copy `samples/StereoKit.Viewer/Assets/gaussian.hlsl` into the host's shader assets and compile with the host's StereoKit shader tooling, or copy the matching compiled `gaussian.hlsl.sks`/`gaussian.sks` from `samples/StereoKit.Viewer/bin/Release/net10.0/Assets` after `make build`. Include it as a host asset (Android: package and extract it in the same manner as other StereoKit shaders). A project reference by itself does not install shader assets. Keep shader and library versions aligned.
 
 ```csharp
 // CPU-only; may run in a worker before entering the frame loop.
@@ -61,8 +61,8 @@ Here `shader` is the compiled shader loaded after SK initialization as above. Th
 ```sh
 make build
 make library-build
-${DOTNET:-dotnet} run -c Release --project samples/LibraryHost -- \
-    /path/to/model.splat samples/Viewer/bin/Release/net10.0/Assets
+${DOTNET:-dotnet} run -c Release --project samples/StereoKit.LibraryHost -- \
+    /path/to/model.splat samples/StereoKit.Viewer/bin/Release/net10.0/Assets
 ```
 
 This sample owns its own SK lifecycle solely to demonstrate embedding; existing hosts should use the engine in their existing frame callback instead. Linux/Android app integration and the new sample still need C# build and runtime testing. No public NuGet feed is assumed; local project references work without publishing packages. Optional local packages can be generated with `dotnet pack -c Release` for both Core and StereoKit projects and installed from a local NuGet source; shader distribution remains separate.

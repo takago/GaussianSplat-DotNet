@@ -130,7 +130,7 @@ Use project references to `src/GaussianSplat.Core` and `src/GaussianSplat.Stereo
 | --- | --- |
 | src/GaussianSplat.Core | Model loading, camera import, selection, sorting, GLB playback |
 | src/GaussianSplat.StereoKit | Renderers, shared viewer, scene sessions and interaction |
-| samples/Viewer, samples/Viewer.Android | Linux and Quest hosts |
+| samples/StereoKit.Viewer, samples/StereoKit.Viewer.Android | Linux and Quest hosts |
 | samples/GLB | Bundled Gaussian GLB assets |
 | tests, tools | Regression checks, selection tools and benchmarks |
 

@@ -59,7 +59,7 @@ check_tree(){
   python3 - <<'PY'
 import xml.etree.ElementTree as E, subprocess, sys
 assert E.parse('Directory.Build.props').findtext('.//Version')=='0.2.3'
-p=E.parse('samples/Viewer.Android/Viewer.Android.csproj')
+p=E.parse('samples/StereoKit.Viewer.Android/StereoKit.Viewer.Android.csproj')
 assert p.findtext('.//ApplicationDisplayVersion')=='0.2.3' and int(p.findtext('.//ApplicationVersion'))==29
 assert p.findtext('.//ApplicationId')=='jp.takago.gaussiansplat.viewer'
 files=subprocess.check_output(['git','ls-files','-z']).decode().split('\0')

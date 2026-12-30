@@ -6,7 +6,7 @@ run: build
 test:
 	@d=$${DOTNET:-dotnet}; if ! command -v "$$d" >/dev/null; then d="$$HOME/.dotnet/dotnet"; fi; "$$d" run -c Release --project tests/CoreSmoke/CoreSmoke.csproj
 clean:
-	dotnet clean samples/Viewer/Viewer.csproj
+	dotnet clean samples/StereoKit.Viewer/StereoKit.Viewer.csproj
 .PHONY: bench
 bench:
 	@d=$${DOTNET:-dotnet}; if ! command -v "$$d" >/dev/null; then d="$$HOME/.dotnet/dotnet"; fi; "$$d" run -c Release --project tests/SortBench/SortBench.csproj
@@ -77,7 +77,7 @@ release-check: dynamic-test library-build
 
 .PHONY: library-build
 library-build:
-	@d=$${DOTNET:-dotnet}; if ! command -v "$$d" >/dev/null; then d="$$HOME/.dotnet/dotnet"; fi; "$$d" build -c Release samples/LibraryHost/LibraryHost.csproj
+	@d=$${DOTNET:-dotnet}; if ! command -v "$$d" >/dev/null; then d="$$HOME/.dotnet/dotnet"; fi; "$$d" build -c Release samples/StereoKit.LibraryHost/StereoKit.LibraryHost.csproj
 
 # Offline animated sample playback, independent of the removed generator.
 .PHONY: bundled-art-test

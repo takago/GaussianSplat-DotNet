@@ -119,7 +119,7 @@ performance claims.
 
 ## dev3-quest1: standalone Android viewer
 
-Experimental Android ARM64 OpenXR viewer added in `samples/Viewer.Android`.
+Experimental Android ARM64 OpenXR viewer added in `samples/StereoKit.Viewer.Android`.
 See [QUEST.md](QUEST.md). Use `make quest-apk`, `make quest-install`,
 `make quest-start`. MotionAI/VoiceEngine are not dependencies. Desktop renderer
 and tests remain available. The earlier desktop panel orientation and matrix

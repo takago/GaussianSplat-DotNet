@@ -29,7 +29,7 @@ blank=np.ones_like(rb);a,_,_=m.metrics(rb,blank,rb,blank);assert a['all_gap_frac
 
 with tempfile.TemporaryDirectory() as td:
     root=Path(td);m.ROOT=root
-    b=root/'samples/Viewer/bin/Release/net10.0';(b/'Assets').mkdir(parents=True)
+    b=root/'samples/StereoKit.Viewer/bin/Release/net10.0';(b/'Assets').mkdir(parents=True)
     for name in ('Viewer.dll','GaussianSplat.Core.dll','GaussianSplat.StereoKit.dll','Assets/gaussian.sks'):(b/name).write_bytes(b'fake')
     # Fake runner writes diagnostic PPM/log with fixed 64 opaque reference pixels;
     # it is invoked as a real child process to exercise orchestration and resume.

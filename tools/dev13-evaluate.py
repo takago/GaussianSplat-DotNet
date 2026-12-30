@@ -107,7 +107,7 @@ def main():
     errors=[];rows=[];completed=[]
     try:
         if not a.no_build:run(['make','build'],out/'build.log',1200)
-        binary=ROOT/'samples/Viewer/bin/Release/net10.0';files=[binary/x for x in ('Viewer.dll','GaussianSplat.Core.dll','GaussianSplat.StereoKit.dll')]+sorted((binary/'Assets').glob('gaussian*.sks'))
+        binary=ROOT/'samples/StereoKit.Viewer/bin/Release/net10.0';files=[binary/x for x in ('Viewer.dll','GaussianSplat.Core.dll','GaussianSplat.StereoKit.dll')]+sorted((binary/'Assets').glob('gaussian*.sks'))
         if len(files)<4:raise ValueError('Missing shader; make build')
         (out/'binary-fingerprint.json').write_text(json.dumps({f.name:D['sha'](f) for f in files},indent=2)+'\n')
         for label,cmd in static:
