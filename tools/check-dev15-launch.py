@@ -28,4 +28,4 @@ with tempfile.TemporaryDirectory() as td:
     for mode in ('Weight2','ScreenArea','CenterFirst90','RoundedRect','AdaptiveRoundedRect'):
         q=launch('scene-start',mode,'100000','2','0.75')
         assert q['scene_selection']==mode and q['max_gaussians']=='100000' and q['live_scale']=='0.75'
-print('PASS: v0.2.4 version and default/legacy/explicit launch contracts (mock ADB)')
+print('PASS: v0.2.5 version and default/legacy/explicit launch contracts (mock ADB)')
