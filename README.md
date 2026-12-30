@@ -1,9 +1,9 @@
 # GaussianSplat-DotNet
 
-**v0.2.5 — a C# / HLSL Gaussian splatting library for StereoKit (Linux / Meta Quest) and Unity 6 URP (desktop).**
+**v0.2.6 — a C# / HLSL Gaussian splatting library for StereoKit (Linux / Meta Quest) and Unity 6 URP (desktop).**
 Shared C# data processing, CPU sorting, adaptive Object selection, GLB animation and verified Hub communication. StereoKit and Unity are separate backends; neither requires MotionAI or VoiceEngine.
 
-[日本語](README.ja.md) | [Download Quest APK](https://github.com/takago/GaussianSplat-DotNet/releases/download/v0.2.5/GaussianSplat-Viewer-v0.2.5-arm64.apk) | [Release](https://github.com/takago/GaussianSplat-DotNet/releases/tag/v0.2.5) | [Library guide](docs/LIBRARY.md)
+[日本語](README.ja.md) | [Download Quest APK](https://github.com/takago/GaussianSplat-DotNet/releases/download/v0.2.6/GaussianSplat-Viewer-v0.2.6-arm64.apk) | [Release](https://github.com/takago/GaussianSplat-DotNet/releases/tag/v0.2.6) | [Library guide](docs/LIBRARY.md)
 
 - PLY/SPLAT/SPZ v4 (extension-free): adaptive Scene and Object selection in the unified Viewer; self-contained Gaussian GLB: static geometry and node TRS animation.
 - Predictive Screen Area selection for dynamic scenes: Directional prefetch, shared Jacobian projection and fixed-capacity top-K heap; Fast/Legacy, Dual camera and OFF remain available to developers through settings and the library API.
@@ -27,15 +27,15 @@ The Viewer is a reference application, not a library dependency. See [C# example
 
 ## Unity quick start
 
-Create a **Unity 6 Universal 3D (URP)** project. Use the local UPM tarball (`jp.takago.gaussiansplat-0.2.5.tgz`, available as a release asset if published), or build from source:
+Create a **Unity 6 Universal 3D (URP)** project. Use the local UPM tarball (`jp.takago.gaussiansplat-0.2.6.tgz`, available as a release asset if published), or build from source:
 
 ```sh
-git clone --branch v0.2.5 https://github.com/takago/GaussianSplat-DotNet.git
+git clone --branch v0.2.6 https://github.com/takago/GaussianSplat-DotNet.git
 cd GaussianSplat-DotNet
 make unity-package
 ```
 
-In Package Manager, install `dist/jp.takago.gaussiansplat-0.2.5.tgz` from tarball and import the **Examples** sample. Choose **GaussianSplat > Samples > Robot animation**, then Play. Hub Objects, Text to 3D and Image to 3D are available in the same menu. Existing source-installed Unity projects should use `bash samples/Unity.Animation/install.sh --update /path/to/project` instead, preserving GUIDs; do not combine installation methods.
+In Package Manager, install `dist/jp.takago.gaussiansplat-0.2.6.tgz` from tarball and import the **Examples** sample. Choose **GaussianSplat > Samples > Robot animation**, then Play. Hub Objects, Text to 3D and Image to 3D are available in the same menu. Existing source-installed Unity projects should use `bash samples/Unity.Animation/install.sh --update /path/to/project` instead, preserving GUIDs; do not combine installation methods.
 
 ```csharp
 using GaussianSplat.Unity;
@@ -51,7 +51,7 @@ The file paths may be local SPZ/PLY/SPLAT or supported GLB; `Destroy(model.gameO
 Install .NET 10 SDK, make, bash, Python 3, NumPy and working graphics drivers.
 
 ```sh
-git clone --branch v0.2.5 https://github.com/takago/GaussianSplat-DotNet.git
+git clone --branch v0.2.6 https://github.com/takago/GaussianSplat-DotNet.git
 cd GaussianSplat-DotNet
 make build
 ./run.sh --server-viewer
@@ -64,17 +64,17 @@ Use `./run.sh --help` for options; `--inspect` reads metadata without graphics.
 
 ## Quest quick start
 
-Enable Quest developer mode and install ADB on your PC. Connect the headset by USB, download the [published APK](https://github.com/takago/GaussianSplat-DotNet/releases/download/v0.2.5/GaussianSplat-Viewer-v0.2.5-arm64.apk), and install it:
+Enable Quest developer mode and install ADB on your PC. Connect the headset by USB, download the [published APK](https://github.com/takago/GaussianSplat-DotNet/releases/download/v0.2.6/GaussianSplat-Viewer-v0.2.6-arm64.apk), and install it:
 
 ```sh
 adb devices
-adb install -r GaussianSplat-Viewer-v0.2.5-arm64.apk
+adb install -r GaussianSplat-Viewer-v0.2.6-arm64.apk
 ```
 
 Updating an existing installation requires the same signing key. To build from source instead, install the .NET 10 Android workload and Android SDK/JDK. Clone the repository for the build and model-transfer scripts:
 
 ```sh
-git clone --branch v0.2.5 https://github.com/takago/GaussianSplat-DotNet.git
+git clone --branch v0.2.6 https://github.com/takago/GaussianSplat-DotNet.git
 cd GaussianSplat-DotNet
 ```
 
@@ -145,7 +145,7 @@ Exact old Fast presets upgrade to Fast; exact old Balanced/High presets upgrade 
 
 Choose Object quality at load time. LocalCoverageFineAdaptive retains all valid Gaussians without scale correction if they fit. Only distinct feasible budgets are offered; small models use Full automatically and GLB must fit in full. Pickers show source counts, not retained draw counts. Capacity and device memory can limit loading. Optional capacity controls are collapsed by default. See [Object quality policy](docs/V021-OBJECT-QUALITY.md).
 
-APK: `dist/GaussianSplat-Viewer-v0.2.5-arm64.apk`; app ID `jp.takago.gaussiansplat.viewer`.
+APK: `dist/GaussianSplat-Viewer-v0.2.6-arm64.apk`; app ID `jp.takago.gaussiansplat.viewer`.
 
 ## GaussianArt samples
 

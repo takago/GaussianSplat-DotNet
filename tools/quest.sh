@@ -10,7 +10,7 @@ ADB=${ADB:-$ANDROID_HOME/platform-tools/adb}
 if [[ ! -x "$ADB" ]]; then ADB=adb; fi
 pkg=jp.takago.gaussiansplat.viewer
 remote=/sdcard/Android/data/$pkg/files/models
-apk="$root/dist/GaussianSplat-Viewer-v0.2.5-arm64.apk"
+apk="$root/dist/GaussianSplat-Viewer-v0.2.6-arm64.apk"
 project=samples/StereoKit.Viewer.Android/StereoKit.Viewer.Android.csproj
 case "${1:-}" in
  build)

@@ -1,6 +1,6 @@
 # Unity 6 URP integration / Unityへの組み込み
 
-GaussianSplat-DotNet v0.2.5: local static Object models (SPZ v4 without
+GaussianSplat-DotNet v0.2.6: local static Object models (SPZ v4 without
 extensions, PLY, SPLAT), Gaussian GLB node animation, initial-pose authoring
 preview, asynchronous model replacement, signed Hub Object retrieval,
 TextTo3D and ImageTo3D. The shared .NET Standard 2.1 compatibility assembly
@@ -16,18 +16,18 @@ StereoKit's existing Linux/Quest Scene support is independent and retained.
 
 1. Create a Universal 3D (URP) project in Unity 6. URP must already be installed
    and configured; the package leaves the Editor-specific URP version alone.
-2. Download `jp.takago.gaussiansplat-0.2.5.tgz` from the
-   [release](https://github.com/takago/GaussianSplat-DotNet/releases/tag/v0.2.5)
+2. Download `jp.takago.gaussiansplat-0.2.6.tgz` from the
+   [release](https://github.com/takago/GaussianSplat-DotNet/releases/tag/v0.2.6)
    if the binary asset has been published, or build locally from the matching
    source tag with .NET 10 SDK, Python 3 and make:
 
    ```sh
-   git clone --branch v0.2.5 https://github.com/takago/GaussianSplat-DotNet.git
+   git clone --branch v0.2.6 https://github.com/takago/GaussianSplat-DotNet.git
    cd GaussianSplat-DotNet
    make unity-package
    ```
 
-   Output: `dist/jp.takago.gaussiansplat-0.2.5.tgz`. The tarball contains the
+   Output: `dist/jp.takago.gaussiansplat-0.2.6.tgz`. The tarball contains the
    compatibility DLL, three restored managed dependencies, source scripts,
    shader, package metadata and an optional Examples sample. Unity's Newtonsoft
    package is resolved by UPM, not copied as a DLL. Review exact dependency
@@ -153,7 +153,7 @@ var model = await hub.CreateAsync(objectId, gaussianShader, ct: ct);
 
 `objectId` is a Guid from the verified Object catalogue; `ct` is a cancellation
 token. Generation APIs use the same `HubGeneration` and `HubObjects` Core
-classes as StereoKit. See the repository's [sample source](https://github.com/takago/GaussianSplat-DotNet/tree/v0.2.5/samples).
+classes as StereoKit. See the repository's [sample source](https://github.com/takago/GaussianSplat-DotNet/tree/v0.2.6/samples).
 The Editor, UPM package import, Hub live requests and Quest regression are
 manual tests, separate from `make unity-test` (CPU and mock package checks).
 

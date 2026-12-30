@@ -1,24 +1,28 @@
-# GaussianSplat-DotNet v0.2.5 — Unity 6 URP and Hub generation
+# GaussianSplat-DotNet v0.2.6 — maintenance release
 
-- Unity desktop backend with shared C# Core: SPZ v4 / PLY / SPLAT Objects,
-  uncompressed Gaussian GLB node animation, Editor initial-pose preview,
-  asynchronous add/replace/remove, adaptive fixed Object selection and quality presets.
-- Unity Hub Object catalogue, pinned ES256 verification and SHA-256 asset checks;
-  TextTo3D and ImageTo3D (local JPEG/PNG or camera snapshot). Explicit submission,
-  automatic stale-service refresh for Hub v0.7.1, timestamp naming and job errors.
-  TLS certificate checking defaults to ON; controlled development environments
-  can explicitly set `GS_HUB_VERIFY_TLS=0`. Content signatures remain mandatory.
-- StereoKit gains the shared generation API and ImageTo3D / Simple C# examples.
-  Existing Linux and Quest renderer, adaptive Scene selection and Viewer behavior retained.
-- Source installer preserves existing Unity GUIDs. New local UPM tarball build
-  with optional importable Examples; see [Unity guide](docs/UNITY.md).
-  No public Unity registry or new NuGet feed. Version-pinned third-party license
-  texts accompany the UPM package; APK notices are distributed alongside the APK.
-- Unity Scene dynamic selection/prefetch, Unity XR/Quest IL2CPP and multi-view
-  performance are deferred. Unity desktop is the intended initial target.
-  Hub's persistent service discovery fix belongs to a subsequent Hub release.
+Based on [v0.2.5](https://github.com/takago/GaussianSplat-DotNet/releases/tag/v0.2.5).
 
-Android versionCode 31. APK: `GaussianSplat-Viewer-v0.2.5-arm64.apk`.
-Keep the accompanying `GaussianSplat-Viewer-v0.2.5-NOTICES.zip` with the APK.
-UPM: `jp.takago.gaussiansplat-0.2.5.tgz` (when reviewed and attached).
-See [release checklist](docs/V025-RELEASE-CHECK.md) for actual verification scope.
+- Add version-pinned supplemental license texts to the Unity UPM distribution,
+  including ZstdSharp, Zstandard, Unsafe and Bouncy Castle / Apache-derived BZip2.
+- Package third-party notices and runtime inventory for the Quest APK in a
+  separate ZIP; keep it with the APK when redistributing. Review the exact
+  runtime and native dependencies as described in the release checklist.
+- Unity and StereoKit Hub samples default to TLS certificate verification ON.
+  Controlled development environments can opt out with `GS_HUB_VERIFY_TLS=0`.
+  This does not disable the samples' pinned ES256 signature or SHA-256 checks.
+  API keys and images may still be intercepted; prefer a trusted CA.
+- No rendering or selection algorithm changes relative to v0.2.5. Unity desktop
+  Object / GLB, Hub, TextTo3D and ImageTo3D remain the intended scope. Unity
+  Scene dynamic selection, XR/IL2CPP and multi-view optimization remain deferred.
+- No Hub server changes; Hub v0.7.1 remains supported.
+
+Android versionCode 32; application ID unchanged.
+
+- APK: `GaussianSplat-Viewer-v0.2.6-arm64.apk`
+- APK notices: `GaussianSplat-Viewer-v0.2.6-NOTICES.zip`
+- Unity UPM: `jp.takago.gaussiansplat-0.2.6.tgz`
+
+See [release checklist](docs/V026-RELEASE-CHECK.md) and
+[third-party notices](docs/THIRD-PARTY-NOTICES.md). The notices collector does
+not certify legal completeness. UPM is locally built and unsigned; follow
+Unity's project security policy and verify provenance before installation.

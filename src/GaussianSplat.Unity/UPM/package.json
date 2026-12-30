@@ -1,12 +1,12 @@
 {
   "name": "jp.takago.gaussiansplat",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "displayName": "GaussianSplat-DotNet",
   "description": "C# Gaussian Object loading, GLB animation and verified Hub access for Unity 6 URP. Requires an existing URP project.",
   "unity": "6000.0",
   "license": "MIT",
   "author": {"name": "Takago Laboratory, Kanazawa Institute of Technology", "url": "https://github.com/takago"},
-  "documentationUrl": "https://github.com/takago/GaussianSplat-DotNet/blob/v0.2.5/docs/UNITY.md",
+  "documentationUrl": "https://github.com/takago/GaussianSplat-DotNet/blob/v0.2.6/docs/UNITY.md",
   "dependencies": {"com.unity.nuget.newtonsoft-json": "3.2.2"},
   "samples": [{"displayName": "Examples", "description": "Local Object, animation, Hub, TextTo3D and ImageTo3D examples with bundled GLBs.", "path": "Samples~/Examples"}]
 }

@@ -94,7 +94,7 @@ and third-party notices from the restored packages, including Zstandard.
 
 Unity's managed compatibility build uses [BouncyCastle.Cryptography 2.7.0](https://www.nuget.org/packages/BouncyCastle.Cryptography/2.7.0) under the Bouncy Castle license (MIT-style, with upstream third-party notices). See [upstream license](https://github.com/bcgit/bc-csharp/blob/master/LICENSE.md). The local installer copies a restored DLL, not a committed binary. Include the exact package's license and third-party notices before redistributing binaries or UPM packages. The .NET 10 backend continues to use framework ECDsa.
 
-## Binary distribution (v0.2.5)
+## Binary distribution (v0.2.6)
 
 `make unity-package` copies the exact restored dependency license/notice files
 and nuspecs from `project.assets.json`, and requires the version-specific full
@@ -105,7 +105,7 @@ UPM package does not embed Newtonsoft.Json; Unity resolves it separately.
 `make apk-notices` (after building the APK) collects project notices, reviewed
 [StereoKit and native dependency notices](APK-NOTICES/SOURCES.md), exact restored
 NuGet metadata/license files, and locally installed .NET/Android runtime-pack
-notice candidates into `dist/GaussianSplat-Viewer-v0.2.5-NOTICES.zip`. The archive
+notice candidates into `dist/GaussianSplat-Viewer-v0.2.6-NOTICES.zip`. The archive
 includes the APK SHA-256 and an inventory; `publish.sh prepare` records its hash
 and `publish --with-apk` always attaches it alongside the APK. Keep both files
 together when redistributing. Runtime pack candidates are not proof of actual
