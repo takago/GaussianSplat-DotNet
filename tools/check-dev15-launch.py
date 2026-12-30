@@ -10,7 +10,7 @@ import xml.etree.ElementTree as ET
 root=Path(__file__).resolve().parents[1]
 assert ET.parse(root/'Directory.Build.props').findtext('.//Version')=='0.2.5'
 project=ET.parse(root/'samples/StereoKit.Viewer.Android/StereoKit.Viewer.Android.csproj')
-assert project.findtext('.//ApplicationVersion')=='30'
+assert project.findtext('.//ApplicationVersion')=='31'
 assert project.findtext('.//ApplicationDisplayVersion')=='0.2.5'
 with tempfile.TemporaryDirectory() as td:
     adb=Path(td)/'adb';adb.write_text('#!/bin/sh\nprintf "%s\\n" "$*"\n');adb.chmod(0o755)
