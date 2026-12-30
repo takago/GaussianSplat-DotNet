@@ -26,7 +26,7 @@ public sealed record ServerProfile
             throw new InvalidDataException("Use an absolute HTTP(S) server URL without credentials, query or fragment.");
         if(u.Scheme=="http"&&!AllowInsecureHttp)throw new InvalidDataException("HTTP requires explicit AllowInsecureHttp (development only).");
         #if GAUSSIANSPLAT_UNITY_GLB
-        if(Signature!=SignaturePolicy.Required || !VerifyTls)throw new InvalidDataException("Unity Hub requires signatures and TLS validation.");
+        if(Signature!=SignaturePolicy.Required)throw new InvalidDataException("Unity Hub requires a pinned signing key and verified signatures.");
         _ = Fingerprint();
 #else
         if(Signature!=SignaturePolicy.Disabled&&!string.IsNullOrWhiteSpace(PublicKeyPem))using(ImportKey()){}

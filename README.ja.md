@@ -180,3 +180,7 @@ make quest-start
 ## 開発者向けの比較起動
 
 AdaptiveRoundedRectは中央被覆の推定値が十分ならWeight2の選択を維持し，不足が大きい場合に限り丸角四角へ予算を集中します．画素単位の被覆を保証する方式ではありません．Sceneは対応する同名の `*.cameras.json` を併置してください．特に生成Sceneでは初期視点が重要です．通常起動は `bash tools/quest.sh start`，比較用は `bash tools/quest.sh scene-start AdaptiveRoundedRect 100000 2 0.75` です．従来の `baseline-start`／`candidate-start` は比較実験の意味を維持します．[設計・検証と公開前チェック](docs/V023-RELEASE-CHECK.md)．
+
+### 開発環境のHub接続と再配布通知
+
+Unity／StereoKitのHubサンプルではTLS証明書検証は既定で有効です．開発用の信頼できるLANに限り，起動前に `export GS_HUB_VERIFY_TLS=0` を設定して明示的に無効化できます．`unset GS_HUB_VERIFY_TLS` で元に戻してください．公開鍵による署名検証とハッシュ検証は維持しますが，APIキーや画像等の傍受・サーバなりすましの危険は残ります．通常は信頼済みCAを利用してください．[Unityガイド](docs/UNITY.md)，[第三者ライセンス通知](docs/THIRD-PARTY-NOTICES.md)を参照してください．APKを再配布する際には付属のNOTICES ZIPを添付してください．

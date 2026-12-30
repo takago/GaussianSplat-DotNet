@@ -203,3 +203,7 @@ Historical development-only Object selection comparison (v0.2.1-dev2): see [Surf
 ## Developer comparison modes
 
 The standard interactive Viewer uses AdaptiveRoundedRect and keeps legacy algorithms available. `bash tools/quest.sh start` uses the normal settings; `baseline-start` and `candidate-start` retain their historical A/B meanings (ScreenArea and Weight2). Explicit comparison: `bash tools/quest.sh scene-start AdaptiveRoundedRect 100000 2 0.75`. For Scene data, keep the matching `name.cameras.json` next to `name.spz`, `.ply` or `.splat`. See [v0.2.3 design and tests](docs/V023-RELEASE-CHECK.md).
+
+### Development Hub TLS and distribution notices
+
+For Unity and StereoKit Hub samples, TLS validation defaults to ON. Only on a controlled development LAN, `export GS_HUB_VERIFY_TLS=0` explicitly bypasses HTTPS certificate checking. Restore with `unset GS_HUB_VERIFY_TLS`. Pinned model signatures and hashes are still verified; API keys/images can nevertheless be intercepted. Prefer a trusted private CA. See [Unity guide](docs/UNITY.md) and [third-party notices](docs/THIRD-PARTY-NOTICES.md). Keep the APK notices ZIP with the APK when redistributing.

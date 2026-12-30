@@ -170,3 +170,10 @@ unity-package:
 	python3 tools/unity-package.py
 
 release-check: unity-test
+
+.PHONY: apk-notices apk-notices-test
+apk-notices:
+	python3 tools/apk-notices.py
+apk-notices-test:
+	python3 tools/check-apk-notices.py
+release-check: apk-notices-test

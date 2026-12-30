@@ -7,6 +7,7 @@ base=
 expected_main=512fff7072773620804b3c4a663edfeac3601ff3
 apk=dist/GaussianSplat-Viewer-v0.2.5-arm64.apk
 upm=dist/jp.takago.gaussiansplat-0.2.5.tgz
+notices=dist/GaussianSplat-Viewer-v0.2.5-NOTICES.zip
 state=test-logs/release-v0.2.5.state
 fail(){ printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 usage(){ cat <<'HELP'
@@ -15,7 +16,7 @@ usage(){ cat <<'HELP'
   bash publish.sh publish --with-apk --with-upm --device-verified --unity-verified --licenses-reviewed
   bash publish.sh publish --device-verified --unity-verified   # source only
 prepare: run release checks, official SPZ parity (activate reference venv),
-         and build APK + local UPM; record HEAD and both hashes, no push.
+         and build APK + APK notices + local UPM; record HEAD and hashes, no push.
 publish: after manual device and Unity regression and documentation/license review,
          push HEAD to main and tag atomically, then create GitHub release.
          Never force push or overwrite an existing release.
@@ -91,23 +92,26 @@ if [[ $mode == prepare ]]; then
   bash tools/spz-reference.sh
   make build
   make quest-apk
+  python3 tools/apk-notices.py
   make unity-package
-  [[ -s $apk && -s $upm ]] || fail 'Missing APK or UPM package'
+  [[ -s $apk && -s $upm && -s $notices ]] || fail 'Missing APK, notices or UPM package'
   check_tree
   [[ $(git rev-parse HEAD) == "$head" ]] || fail 'HEAD changed during prepare'
   hash=$(sha256sum "$apk" | cut -d' ' -f1)
   upm_hash=$(sha256sum "$upm" | cut -d' ' -f1)
-  printf '%s\n%s\n%s\n' "$head" "$hash" "$upm_hash" > "$state.tmp"
+  notices_hash=$(sha256sum "$notices" | cut -d' ' -f1)
+  printf '%s\n%s\n%s\n%s\n' "$head" "$hash" "$upm_hash" "$notices_hash" > "$state.tmp"
   mv "$state.tmp" "$state"
-  printf 'Prepared locally; nothing pushed.\nCommit: %s\nAPK: %s\nSHA256: %s\nUPM: %s\nSHA256: %s\n' "$head" "$apk" "$hash" "$upm" "$upm_hash"
+  printf 'Prepared locally; nothing pushed.\nCommit: %s\nAPK: %s\nSHA256: %s\nUPM: %s\nSHA256: %s\nAPK notices: %s\nSHA256: %s\n' "$head" "$apk" "$hash" "$upm" "$upm_hash" "$notices" "$notices_hash"
+  echo 'Review REVIEW.txt inside the notices ZIP and UPM supplemental notices before --licenses-reviewed.'
   echo 'Install this APK and test this exact UPM tarball; complete docs/V025-RELEASE-CHECK.md before publishing.'
   echo 'Publish: bash publish.sh publish --with-apk --with-upm --device-verified --unity-verified --licenses-reviewed'
   exit 0
 fi
 command -v gh >/dev/null || fail 'GitHub CLI required'
-[[ -f $state && -s $apk && -s $upm ]] || fail 'Run prepare first'
+[[ -f $state && -s $apk && -s $upm && -s $notices ]] || fail 'Run prepare first'
 mapfile -t prepared < "$state"
-[[ ${#prepared[@]} == 3 && ${prepared[0]} == "$head" && ${prepared[1]} == "$(sha256sum "$apk" | cut -d' ' -f1)" && ${prepared[2]} == "$(sha256sum "$upm" | cut -d' ' -f1)" ]] || fail 'HEAD/APK/UPM differs from prepared state; prepare again'
+[[ ${#prepared[@]} == 4 && ${prepared[0]} == "$head" && ${prepared[1]} == "$(sha256sum "$apk" | cut -d' ' -f1)" && ${prepared[2]} == "$(sha256sum "$upm" | cut -d' ' -f1)" && ${prepared[3]} == "$(sha256sum "$notices" | cut -d' ' -f1)" ]] || fail 'HEAD/APK/UPM/notices differs from prepared state; prepare again'
 # Verify both the authenticated repository and remote main; do not override SSH settings.
 [[ $(gh api "repos/$repo" --jq .full_name) == "$repo" ]] || fail 'GitHub repository verification failed'
 if gh release view "$tag" --repo "$repo" >/dev/null 2>&1; then fail 'Release already exists; nothing overwritten'; fi
@@ -128,7 +132,7 @@ git tag -a "$tag" "$head" -m "GaussianSplat-DotNet $tag"
 if ! git push --atomic origin "${head}:refs/heads/main" "refs/tags/$tag:refs/tags/$tag"; then
   fail 'Atomic push failed or status unknown; local tag retained. Inspect remote before retry.'
 fi
-assets=(); if [[ $with_apk == true ]]; then assets+=("$apk"); fi
+assets=(); if [[ $with_apk == true ]]; then assets+=("$apk" "$notices"); fi
 if [[ $with_upm == true ]]; then assets+=("$upm"); fi
 if ! gh release create "$tag" "${assets[@]}" --repo "$repo" --verify-tag --title "$tag" --notes-file RELEASE_NOTES.md; then
   fail 'Main/tag were pushed, but release creation failed or status unknown. Inspect gh release view and create manually if absent; do not rerun push blindly.'

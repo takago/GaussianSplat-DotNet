@@ -23,13 +23,22 @@ public sealed class RemoteClient : IDisposable
     public RemoteClient(ServerProfile profile,string cacheRoot,HttpMessageHandler? testHandler=null)
     {
         this.profile=profile;var uri=profile.BaseUri();root=Path.Combine(Path.GetFullPath(cacheRoot),profile.Identity());
-        var handler=testHandler??new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false,AutomaticDecompression=DecompressionMethods.None
-#if !GAUSSIANSPLAT_UNITY_GLB
-            ,ServerCertificateCustomValidationCallback=profile.VerifyTls?null:HttpClientHandler.DangerousAcceptAnyServerCertificateValidator
-#endif
-        };
+        var handler=testHandler??CreateHandler(profile);
         http=new HttpClient(handler){BaseAddress=uri,Timeout=Timeout.InfiniteTimeSpan};
         if(profile.ApiKey.Length>0)http.DefaultRequestHeaders.Authorization=new AuthenticationHeaderValue("Bearer",profile.ApiKey);
+    }
+    // Per-client opt-in only. Never change the process-wide TLS policy. The
+    // handler retains the fixed origin/no-redirect policy in both modes.
+    private static HttpClientHandler CreateHandler(ServerProfile profile)
+    {
+        var handler=new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false,AutomaticDecompression=DecompressionMethods.None};
+        try
+        {
+            if(!profile.VerifyTls)
+                handler.ServerCertificateCustomValidationCallback=(_,_,_,_)=>true;
+            return handler;
+        }
+        catch { handler.Dispose();throw; } // unsupported runtime: fail, never silently fall back
     }
     public void Dispose()=>http.Dispose();
     private static string Collection(string kind)=>kind switch{"scene"=>"scenes","object"=>"objects",_=>throw new ArgumentException("Invalid collection.")};

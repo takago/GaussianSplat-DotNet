@@ -5,12 +5,12 @@ existing StereoKit/Quest regression. No Unity Scene/XR/multi-view performance cl
 
 ## Automated preparation
 
-- [ ] Clean committed dev7 tree, correct origin, .NET 10 SDK, Android workload,
+- [ ] Clean committed release tree, correct origin, .NET 10 SDK, Android workload,
   Android SDK/JDK and pinned SPZ reference venv.
 - [ ] `bash publish.sh prepare`: all release tests including UnityCoreParity,
   UnityHubSmoke, RemoteSmoke, sample builds, installer/UPM layout mocks,
-  official SPZ oracle, desktop build, APK build and actual local UPM archive.
-- [ ] Record HEAD, APK hash and UPM hash printed by prepare. No push yet.
+  official SPZ oracle, desktop build, APK build, APK notices archive and actual local UPM archive.
+- [ ] Record HEAD, APK hash, UPM hash and APK notices hash printed by prepare. No push yet.
 
 ## Manual Unity test (actual archive, not mock)
 
@@ -25,6 +25,10 @@ existing StereoKit/Quest regression. No Unity Scene/XR/multi-view performance cl
   ImageTo3D (both JPEG/PNG file picker and camera capture), repeated names,
   stale registration recovery and informative error/status. Resume an accepted
   job without submitting a second one. Use authorized test Hub resources.
+- [ ] With a controlled self-signed HTTPS development Hub, default TLS rejects
+  an untrusted certificate; `GS_HUB_VERIFY_TLS=0` permits a connection with a
+  visible Console warning; wrong/missing ES256 key is still rejected. Restore
+  normal verification after testing. No Unity XR/IL2CPP support claim.
 - [ ] Check editor and player build separately if claiming the latter. Do not
   include Unity XR, Quest/IL2CPP or multi-view claims without dedicated tests.
 
@@ -39,10 +43,13 @@ existing StereoKit/Quest regression. No Unity Scene/XR/multi-view performance cl
 ## Publication
 
 - [ ] Review all upstream dependency and asset licenses. UPM includes restored
-  NuGet notices and nuspecs from the exact versions, but these are not a legal
-  completeness check: review Zstandard bundled notices, Unsafe, Bouncy Castle,
-  StereoKit and all APK/UPM dependencies. Supply any missing required notices
-  before redistributing. Review bundled GLB provenance and repository LICENSE.
+  NuGet notices and nuspecs plus version-pinned full license texts under
+  `docs/UPM-NOTICES`. APK distribution includes a separate notices ZIP.
+  Read its `REVIEW.txt`, verify actual linked native and runtime pack versions
+  and their notices (including any additional Android/NDK libraries), and supply
+  missing required notices under `docs/APK-NOTICES` before redistributing.
+  Inspect Bouncy Castle's Apache-derived BZip2 attribution and bundled GLB
+  provenance. The collectors do not certify legal completeness.
 - [ ] No keys, private datasets, external models or generated DLLs tracked.
 - [ ] Record actual results/platforms; if changing any tracked file, commit
   and run prepare again; test the exact final artifacts before publish.

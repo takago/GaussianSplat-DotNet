@@ -16,8 +16,10 @@ namespace GaussianSplat.Unity
         public HubGeneration Jobs => Objects.Jobs;
         public GaussianHubClient(ServerProfile profile, string cacheDirectory)
         {
-            if (profile.Signature != SignaturePolicy.Required || !profile.VerifyTls)
-                throw new ArgumentException("Require a pinned signing key and TLS validation.");
+            if (profile.Signature != SignaturePolicy.Required)
+                throw new ArgumentException("Require a pinned signing key and verified signatures.");
+            if (!profile.VerifyTls)
+                Debug.LogWarning("GaussianSplat Hub: TLS certificate verification OFF (development only). API keys and uploads may be intercepted. Model signatures remain required.");
             remote = new RemoteClient(profile, cacheDirectory);
             Objects = new HubObjects(remote);
         }
@@ -58,7 +60,7 @@ namespace GaussianSplat.Unity
             if (uri.Scheme != "https" && !(uri.Scheme == "http" && loopback)) throw new InvalidOperationException("Use HTTPS or explicit loopback tunnel HTTP.");
             if (new FileInfo(pem).Length > 4096) throw new InvalidDataException("Public key too large.");
             var profile = new ServerProfile { Name = "Unity Hub", Url = url, ApiKey = Environment.GetEnvironmentVariable("GS_API_KEY") ?? "",
-                VerifyTls = true, AllowInsecureHttp = loopback, Signature = SignaturePolicy.Required, PublicKeyPem = File.ReadAllText(pem) };
+                VerifyTls = Environment.GetEnvironmentVariable("GS_HUB_VERIFY_TLS") != "0", AllowInsecureHttp = loopback, Signature = SignaturePolicy.Required, PublicKeyPem = File.ReadAllText(pem) };
             string cache = Environment.GetEnvironmentVariable("GS_HUB_CACHE") ?? Path.Combine(Application.persistentDataPath, "server-cache");
             Directory.CreateDirectory(cache);
             return new GaussianHubClient(profile, cache);

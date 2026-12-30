@@ -21,6 +21,11 @@ CORE = ROOT / 'src/GaussianSplat.Unity.Core'
 MODELS = ('robot-animated', 'torus-animated', 'torus-static', 'magic-circle', 'magic-circle-namuamidabutsu')
 SAMPLES = ('Animation', 'Simple', 'Object', 'Hub', 'TextTo3D', 'ImageTo3D')
 DEPENDENCIES = {'ZstdSharp.Port': 'ZstdSharp.dll', 'System.Runtime.CompilerServices.Unsafe': 'System.Runtime.CompilerServices.Unsafe.dll', 'BouncyCastle.Cryptography': 'BouncyCastle.Cryptography.dll'}
+# Supplemental texts are version-specific, not a generic SPDX declaration.
+EXPECTED_VERSIONS = {'ZstdSharp.Port': '0.9.1', 'System.Runtime.CompilerServices.Unsafe': '6.1.0', 'BouncyCastle.Cryptography': '2.7.0'}
+REQUIRED_NOTICES = ('ZstdSharp.Port-0.9.1-LICENSE.txt', 'Zstandard-1.6.0-LICENSE.txt',
+                    'Unsafe-6.1.0-LICENSE.txt', 'BouncyCastle-2.7.0-LICENSE.md',
+                    'BouncyCastle-BZip2-NOTICE.txt', 'Apache-2.0-LICENSE.txt', 'SOURCES.md')
 # Stable package asset identifiers, independent of checkout path and release version.
 NAMESPACE = uuid.UUID('19c22272-781a-42de-bb7a-041089c94441')
 
@@ -49,6 +54,8 @@ def collect_notices(package):
         if len(matches) != 1:
             raise SystemExit(f'Expected exactly one restored package for {name}')
         key, lib = matches[0]
+        if key.split('/', 1)[1] != EXPECTED_VERSIONS[name]:
+            raise SystemExit(f'Unreviewed dependency version: {key}; update the pinned license texts and version policy.')
         directory = next((Path(folder) / lib['path'] for folder in assets['packageFolders']
                           if (Path(folder) / lib['path']).is_dir()), None)
         if directory is None:
@@ -66,7 +73,7 @@ def collect_notices(package):
                 files.append(rel)
         if not any(s.lower().endswith('.nuspec') for s in files):
             raise SystemExit(f'Package license metadata missing: {key}')
-        print(f'Notices: {key}: {len(files)} file(s); review upstream obligations before redistribution.')
+        print(f'Notices: {key}: {len(files)} restored file(s), plus version-specific supplemental texts.')
 
 
 def metadata(package):
@@ -123,6 +130,9 @@ def stage(package):
     # Maintainers can include additional reviewed upstream license text (not
     # binaries) here if NuGet packages omit required third-party notices.
     supplemental = ROOT / 'docs/UPM-NOTICES'
+    for name in REQUIRED_NOTICES:
+        if not (supplemental / name).is_file() or not (supplemental / name).stat().st_size:
+            raise SystemExit(f'Missing required supplemental license text: {name}')
     if supplemental.is_dir():
         for src in sorted(supplemental.rglob('*')):
             if src.is_file():

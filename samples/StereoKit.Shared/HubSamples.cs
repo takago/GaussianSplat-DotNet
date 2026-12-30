@@ -19,9 +19,11 @@ internal static class HubSamples
             throw new InvalidOperationException("Use HTTPS (or explicitly enabled loopback HTTP over a trusted SSH tunnel).");
         if (new FileInfo(pemPath).Length > 4096) throw new InvalidDataException("Public key PEM too large.");
         var profile = new ServerProfile { Name = "Hub sample", Url = url, ApiKey = key,
-            VerifyTls = true, AllowInsecureHttp = loopback, Signature = SignaturePolicy.Required,
+            VerifyTls = Environment.GetEnvironmentVariable("GS_HUB_VERIFY_TLS") != "0", AllowInsecureHttp = loopback, Signature = SignaturePolicy.Required,
             PublicKeyPem = File.ReadAllText(pemPath) };
         _ = profile.BaseUri(); // validate URL and P-256 public key
+        if (!profile.VerifyTls)
+            Console.Error.WriteLine("WARNING: TLS certificate verification OFF (development only). API keys and uploads may be intercepted. Model signatures remain required.");
         return profile;
     }
 

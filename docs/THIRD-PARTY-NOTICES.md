@@ -94,10 +94,21 @@ and third-party notices from the restored packages, including Zstandard.
 
 Unity's managed compatibility build uses [BouncyCastle.Cryptography 2.7.0](https://www.nuget.org/packages/BouncyCastle.Cryptography/2.7.0) under the Bouncy Castle license (MIT-style, with upstream third-party notices). See [upstream license](https://github.com/bcgit/bc-csharp/blob/master/LICENSE.md). The local installer copies a restored DLL, not a committed binary. Include the exact package's license and third-party notices before redistributing binaries or UPM packages. The .NET 10 backend continues to use framework ECDsa.
 
-## Local UPM archives (v0.2.5)
+## Binary distribution (v0.2.5)
 
 `make unity-package` copies the exact restored dependency license/notice files
-and nuspecs from `project.assets.json`. This does not prove completeness. If an
-upstream license or notice is absent from the restored package, add its reviewed
-exact text as `.txt` or `.md` under `docs/UPM-NOTICES/` before preparing a public
-archive. Review all APK dependencies separately. No dependency DLLs are committed.
+and nuspecs from `project.assets.json`, and requires the version-specific full
+license texts under [UPM-NOTICES](UPM-NOTICES/SOURCES.md). It refuses a different
+ZstdSharp, Unsafe or Bouncy Castle version until the notices are updated. The
+UPM package does not embed Newtonsoft.Json; Unity resolves it separately.
+
+`make apk-notices` (after building the APK) collects project notices, reviewed
+[StereoKit and native dependency notices](APK-NOTICES/SOURCES.md), exact restored
+NuGet metadata/license files, and locally installed .NET/Android runtime-pack
+notice candidates into `dist/GaussianSplat-Viewer-v0.2.5-NOTICES.zip`. The archive
+includes the APK SHA-256 and an inventory; `publish.sh prepare` records its hash
+and `publish --with-apk` always attaches it alongside the APK. Keep both files
+together when redistributing. Runtime pack candidates are not proof of actual
+linkage. Inspect `REVIEW.txt` and add any missing exact runtime/native/asset
+notices before publication. No automatic script can certify legal compliance.
+No dependency DLLs are committed. The project itself remains MIT.

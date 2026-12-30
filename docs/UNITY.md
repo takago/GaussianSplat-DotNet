@@ -114,10 +114,27 @@ export GS_API_KEY
 ```
 
 Obtain the pinned public key from the administrator or an existing trusted
-server profile. TLS certificate validation and ES256 verification are required;
-never use the Hub private signing key. Explicit loopback HTTP for a trusted SSH
+server profile. TLS certificate validation is enabled by default; pinned ES256
+verification and SHA-256 asset checks remain required. Never use the Hub private
+signing key. Explicit loopback HTTP for a trusted SSH
 tunnel is supported with `GS_HUB_ALLOW_LOOPBACK_HTTP=1`. Do not put admin keys
 in Unity scenes/prefabs, release assets or client builds for untrusted users.
+
+For a controlled development LAN with a self-signed HTTPS certificate only:
+
+```sh
+export GS_HUB_VERIFY_TLS=0  # explicit opt-in before launching Unity
+# unset GS_HUB_VERIFY_TLS  # restore normal TLS checks, then restart Unity
+```
+
+For custom C# use `ServerProfile.VerifyTls = false` (object initializer).
+This changes only the specific HTTP client; it does not change Unity's or the
+OS's global TLS policy, permit HTTP, or disable content signatures. The Unity
+Console warns when this option is used. A TLS bypass permits server impersonation
+and interception of API keys, prompts, images and job responses even when model
+signatures are still verified. Prefer installing your private CA. Support depends
+on the runtime HTTP handler; desktop Unity must be tested, Unity XR/IL2CPP is not
+verified.
 
 Launch Unity from that environment. Choose Hub Objects, Text to 3D (Hub) or
 Image to 3D (Hub) under GaussianSplat > Samples, then Play. Discovery refreshes

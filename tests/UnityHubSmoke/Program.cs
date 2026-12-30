@@ -1,4 +1,8 @@
 using System.Net;
+using System.Net.Sockets;
+using System.Net.Security;
+using System.Security.Authentication;
+using System.Security.Cryptography.X509Certificates;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -7,6 +11,43 @@ using GaussianSplat.Core.Remote;
 
 static void Check(bool condition,string name) { if(!condition)throw new Exception(name); Console.WriteLine("PASS: "+name); }
 static async Task Reject(Func<Task> action,string name) { try { await action(); } catch(Exception e) when(e is InvalidDataException or CryptographicException or HttpRequestException or InvalidOperationException or OperationCanceledException or FormatException or ArgumentException or Newtonsoft.Json.JsonException) { Check(true,name);return; } throw new Exception("Accepted: "+name); }
+static async Task CheckTlsTransport(ServerProfile profile,string cacheRoot,string responseBody)
+{
+    using var rsa=RSA.Create(2048);
+    var request=new CertificateRequest("CN=GaussianSplat Local Test",rsa,HashAlgorithmName.SHA256,RSASignaturePadding.Pkcs1);
+    var san=new SubjectAlternativeNameBuilder();san.AddIpAddress(IPAddress.Loopback);request.CertificateExtensions.Add(san.Build());
+    using var certificate=request.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-5),DateTimeOffset.UtcNow.AddMinutes(30));
+    async Task One(bool verify)
+    {
+        using var cts=new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var listener=new TcpListener(IPAddress.Loopback,0);listener.Start();
+        var uri=$"https://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}/";
+        var server=Task.Run(async ()=>{
+            try {
+                using var socket=await listener.AcceptTcpClientAsync(cts.Token);
+                using var tls=new SslStream(socket.GetStream());
+                await tls.AuthenticateAsServerAsync(new SslServerAuthenticationOptions{ServerCertificate=certificate},cts.Token);
+                using var reader=new StreamReader(tls,Encoding.ASCII,leaveOpen:true);
+                while(true){var line=await reader.ReadLineAsync(cts.Token);if(string.IsNullOrEmpty(line))break;}
+                byte[] body=Encoding.UTF8.GetBytes(responseBody);
+                byte[] headers=Encoding.ASCII.GetBytes($"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {body.Length}\r\nConnection: close\r\n\r\n");
+                await tls.WriteAsync(headers,cts.Token);await tls.WriteAsync(body,cts.Token);await tls.FlushAsync(cts.Token);
+            }
+            catch(Exception e) when(verify && (e is IOException or AuthenticationException or OperationCanceledException or SocketException)) { }
+        });
+        try {
+            using var client=new RemoteClient(profile with {Url=uri,VerifyTls=verify},cacheRoot);
+            if(verify) {
+                try {await client.TestConnectionAsync(cts.Token);throw new Exception("Trusted an unknown self-signed certificate");}
+                catch(HttpRequestException e) when(e.InnerException is AuthenticationException) {Check(true,"real HTTPS: default rejects self-signed certificate");}
+            } else {
+                Check((await client.TestConnectionAsync(cts.Token)).Contains("0.7.1"),"real HTTPS: explicit TLS bypass accepts self-signed certificate");
+            }
+        }
+        finally {cts.Cancel();listener.Stop();await server;}
+    }
+    await One(true);await One(false);
+}
 static HttpResponseMessage Json(string data,HttpStatusCode status=HttpStatusCode.OK)=>new(status){Content=new StringContent(data,Encoding.UTF8,"application/json")};
 static string B64(byte[] data)=>Convert.ToBase64String(data).TrimEnd('=').Replace('+','-').Replace('/','_');
 string root=Path.Combine(Path.GetTempPath(),"unity-hub-test-"+Guid.NewGuid().ToString("N"));
@@ -18,6 +59,18 @@ try {
     using(var real=new RemoteClient(actualProfile,root,new FakeHandler(_=>Json(envelope.ToJsonString())))) {
         var m=await real.DetailAsync("scene",fixtureId);Check(m.Trust=="Verified","Python Hub ES256 fixture / managed crypto");
     }
+    Check(actualProfile.VerifyTls,"TLS validation defaults ON");
+    await CheckTlsTransport(actualProfile,root,JsonSerializer.Serialize(new{version="0.7.1",signing=true,kid=actualProfile.Fingerprint()}));
+    var devProfile=actualProfile with {VerifyTls=false};
+    using(var real=new RemoteClient(devProfile,root,new FakeHandler(_=>Json(envelope.ToJsonString())))) {
+        Check((await real.DetailAsync("scene",fixtureId)).Trust=="Verified","explicit TLS bypass does not bypass ES256");
+    }
+    var unsignedEnvelope=JsonNode.Parse(envelope.ToJsonString())!.AsObject();unsignedEnvelope["signature"]=null;
+    using(var real=new RemoteClient(devProfile,root,new FakeHandler(_=>Json(unsignedEnvelope.ToJsonString())))) {
+        await Reject(()=>real.DetailAsync("scene",fixtureId),"TLS bypass still rejects unsigned manifests");
+    }
+    await Reject(()=>Task.FromResult((devProfile with {Signature=SignaturePolicy.Disabled}).BaseUri()),"Unity cannot disable model signatures with TLS bypass");
+    await Reject(()=>Task.FromResult((devProfile with {Url="http://test.invalid"}).BaseUri()),"TLS bypass does not permit plain HTTP");
     using var key=ECDsa.Create(ECCurve.NamedCurves.nistP256);
     var profile=new ServerProfile{Url="https://test.invalid/root",ApiKey="test-key",Signature=SignaturePolicy.Required,PublicKeyPem=key.ExportSubjectPublicKeyInfoPem()};
     Check(profile.Fingerprint()==Convert.ToHexStringLower(SHA256.HashData(key.ExportSubjectPublicKeyInfo())),"P-256 SPKI fingerprint parity");

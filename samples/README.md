@@ -85,7 +85,7 @@ Use [GaussianSplat-Hub v0.7.1](https://github.com/takago/GaussianSplat-Hub/tree/
 Use a trusted HTTPS connection and a pinned P-256 signing public key, obtained through a
 separately trusted administrative channel (confirm the SPKI fingerprint). Do not download
 a key from an unauthenticated connection and trust it automatically. These samples require
-signatures; unsigned content or a wrong key fails. TLS validation is always enabled.
+signatures; unsigned content or a wrong key fails. TLS validation defaults to ON.
 
 ```bash
 export GS_HUB_URL=https://hub.example.org
@@ -98,8 +98,12 @@ The API key is optional only for a Hub configured for public reads. Generation n
 Hub administrator key. Never put it in an APK, a repository, an argument or a shared log.
 Use a private cache (`GS_HUB_CACHE` optional, default `~/.cache/gaussiansplat-samples`).
 For a trusted SSH tunnel to localhost only, set `GS_HUB_URL=http://127.0.0.1:27750` and
-explicitly opt in with `GS_HUB_ALLOW_LOOPBACK_HTTP=1`. Remote plain HTTP and TLS bypass
-are not supported by these examples. Unset `GS_API_KEY` when finished.
+explicitly opt in with `GS_HUB_ALLOW_LOOPBACK_HTTP=1`. Remote plain HTTP is not
+supported by these environment helpers. On a controlled development LAN only,
+`export GS_HUB_VERIFY_TLS=0` explicitly disables HTTPS certificate checking for
+this client; it does not disable ES256 or content hashes. A warning is printed.
+This permits interception of keys and requests; prefer a trusted private CA.
+Unset `GS_HUB_VERIFY_TLS` to restore verification; unset `GS_API_KEY` when finished.
 
 ```bash
 dotnet run -c Release --project samples/StereoKit.Hub -- list object 'robot'
