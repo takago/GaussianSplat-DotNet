@@ -38,12 +38,15 @@ namespace GaussianSplat.Unity
             if (target == null) throw new InvalidOperationException("Target was removed.");
             if (!target.staticSourceRdf && file.Manifest.Format == "spz") throw new InvalidOperationException("Hub SPZ uses RDF; enable Static Source Rdf.");
             await target.LoadAsync(file.Path, ct, file.Manifest.GaussianCount);
+            target.loadOnEnable = false; // require another verified Hub load after disable/re-enable
         }
-        public static Task<GaussianSplatPlayer> DisplayAsync(RemoteDownload file, Shader shader, Transform parent = null,
+        public static async Task<GaussianSplatPlayer> DisplayAsync(RemoteDownload file, Shader shader, Transform parent = null,
             CancellationToken ct = default, GaussianObjectQuality quality = GaussianObjectQuality.Balanced)
         {
             if (file.Manifest.Kind != "object" || file.Manifest.Trust != "Verified") throw new InvalidDataException("Expected verified Hub Object.");
-            return GaussianSplatPlayer.CreateAsync(file.Path, shader, parent, ct, quality, expectedSourceCount: file.Manifest.GaussianCount);
+            var model = await GaussianSplatPlayer.CreateAsync(file.Path, shader, parent, ct, quality, expectedSourceCount: file.Manifest.GaussianCount);
+            model.loadOnEnable = false;
+            return model;
         }
         // Desktop developer convenience. Secrets come from process environment, not Unity serialization.
         public static GaussianHubClient FromEnvironment()

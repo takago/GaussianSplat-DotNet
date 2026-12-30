@@ -6,7 +6,7 @@ with tempfile.TemporaryDirectory(prefix='gaussian-install-test-') as tmp:
     t = pathlib.Path(tmp)
     # Copy only installer inputs so the mock SDK never touches a real build.
     repo = t/'repo'; repo.mkdir()
-    for name in ('samples/Unity.Animation', 'samples/Unity.Simple', 'samples/Unity.Object', 'samples/Unity.Hub', 'samples/GLB',
+    for name in ('samples/Unity.Animation', 'samples/Unity.Simple', 'samples/Unity.Object', 'samples/Unity.Hub', 'samples/Unity.TextTo3D', 'samples/Unity.CameraTo3D', 'samples/GLB',
                  'src/GaussianSplat.Unity', 'src/GaussianSplat.Unity.Core'):
         shutil.copytree(root/name, repo/name, ignore=shutil.ignore_patterns('bin','obj'))
     shutil.copy2(root/'LICENSE', repo/'LICENSE'); (repo/'docs').mkdir()
@@ -52,6 +52,8 @@ printf fake-bc > "$out/BouncyCastle.Cryptography.dll"
     assert (asset/'Plugins/System.Runtime.CompilerServices.Unsafe.dll').read_bytes() == b'fake-unsafe'
     assert (asset/'Plugins/BouncyCastle.Cryptography.dll').read_bytes() == b'fake-bc'
     assert (asset/'Runtime/GaussianHubExample.cs').is_file()
+    assert (asset/'Runtime/GaussianGenerationExample.cs').is_file()
+    assert (asset/'Runtime/GaussianCameraCapture.cs').is_file()
     duplicate = project/'Assets/System.Runtime.CompilerServices.Unsafe.dll'
     duplicate.write_bytes(b'other dependency'); run('--update',ok=False)
     assert duplicate.read_bytes() == b'other dependency'; duplicate.unlink()

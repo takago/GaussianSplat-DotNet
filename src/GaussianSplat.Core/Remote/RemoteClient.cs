@@ -42,7 +42,7 @@ public sealed class RemoteClient : IDisposable
         if(response.Content.Headers.ContentEncoding.Count!=0){response.Dispose();throw new InvalidDataException("Encoded HTTP response is not supported.");}
         return response;
     }
-    private static async Task CopyBounded(Stream src,Stream dst,long cap,long? exact,Action<int>? progress,CancellationToken ct,IncrementalHash? hash=null)
+    private static async Task CopyBounded(Stream src,Stream dst,long cap,long? exact,Action<int>? progress,CancellationToken ct,RemoteHash.Hasher? hash=null)
     {
         byte[] buffer=new byte[65536];long size=0;
         while(true){int n=await src.ReadAsync(buffer.AsMemory(),ct).ConfigureAwait(false);if(n==0)break;size+=n;if(size>cap)throw new InvalidDataException("Response exceeds size limit.");hash?.AppendData(buffer,0,n);await dst.WriteAsync(buffer.AsMemory(0,n),ct).ConfigureAwait(false);progress?.Invoke(n);}
@@ -83,7 +83,7 @@ public sealed class RemoteClient : IDisposable
         using var timeout=CancellationTokenSource.CreateLinkedTokenSource(ct);timeout.CancelAfter(TimeSpan.FromMinutes(10));var token=timeout.Token;
         using var r=await Get(route+"/"+asset.Role,token).ConfigureAwait(false);
         if(r.Content.Headers.ContentLength is long n&&n!=asset.Bytes)throw new InvalidDataException("Content-Length differs from manifest.");
-        using var abort=token.Register(()=>r.Dispose());using var input=await OpenStream(r,token).ConfigureAwait(false);using var output=new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.None,65536,true);using var hash=IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        using var abort=token.Register(()=>r.Dispose());using var input=await OpenStream(r,token).ConfigureAwait(false);using var output=new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.None,65536,true);using var hash=new RemoteHash.Hasher();
         await CopyBounded(input,output,asset.Bytes,asset.Bytes,progress,token,hash).ConfigureAwait(false);
         if(RemoteHash.Hex(hash.GetHashAndReset())!=asset.Sha256)throw new InvalidDataException("Asset SHA-256 mismatch.");
         await output.FlushAsync(token).ConfigureAwait(false);

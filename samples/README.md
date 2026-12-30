@@ -180,3 +180,21 @@ See the repository LICENSE and third-party notices for asset redistribution term
 See [Unity.Object](Unity.Object/README.md) for local SPZ/PLY/SPLAT, quality presets,
 Editor preview and asynchronous C# loading. `Unity.Animation` and `Unity.Simple`
 use the same component. This development path retains the StereoKit projects.
+
+## Unity Hub development samples (v0.2.5 dev4–dev5)
+
+The existing Unity installer now includes [Unity.Hub](Unity.Hub/README.md),
+[Unity.TextTo3D](Unity.TextTo3D/README.md), and [Unity.CameraTo3D](Unity.CameraTo3D/README.md).
+Use a trusted, pinned Hub v0.7.1 connection. Object-only for now; existing StereoKit
+Scene support is unchanged. A [StereoKit.CameraTo3D](StereoKit.CameraTo3D/README.md)
+console entry point submits a local photograph. The generation API is now in
+shared Core, not sample-only. Test the compatibility assembly with:
+
+```bash
+dotnet run -c Release --project tests/UnityHubSmoke
+dotnet run -c Release --project tests/RemoteSmoke
+python3 tools/check-unity-install.py
+```
+
+These tests do not require a live Hub or GPU. Live Unity/Hub TLS, camera and
+rendering checks are separate. See [dev4–dev5 notes](../docs/V025-DEV5-HUB.md).

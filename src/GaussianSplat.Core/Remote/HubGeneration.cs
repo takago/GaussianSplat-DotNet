@@ -79,6 +79,7 @@ public sealed class HubGeneration {
             var job = await Json($"v1/jobs/{id:D}", token).ConfigureAwait(false);
             if (job.GetProperty("id").GetGuid() != id) throw new InvalidDataException("Wrong job ID.");
             string status = job.GetProperty("status").GetString() ?? "";
+            if(status is not ("queued" or "running" or "completed" or "failed" or "cancelled"))throw new InvalidDataException("Unknown job state.");
             // Only show bounded, printable phase text; never print job prompts or errors.
             string phase = job.TryGetProperty("phase", out var phaseValue) && phaseValue.ValueKind == JsonValueKind.String
                 ? new string((phaseValue.GetString() ?? "").Where(c => !char.IsControl(c)).Take(80).ToArray()) : "";

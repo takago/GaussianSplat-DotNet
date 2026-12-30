@@ -21,7 +21,8 @@ var model = await hub.CreateAsync(objectId, gaussianShader);
 model.transform.position = new UnityEngine.Vector3(0, 0, 1);
 ```
 
-For an existing component: `await hub.LoadAsync(model, objectId);`.
+For an existing component: `await hub.LoadAsync(model, objectId);`. A remote-created
+component disables automatic local reload on re-enable; call the verified Hub load again.
 For application code use a caller-provided `ServerProfile` and private cache path,
 not serialized credentials. `RemoteClient` / `HubObjects` / `HubGeneration` are
 shared with .NET 10/StereoKit. Unity compiles them into its compatibility assembly.
