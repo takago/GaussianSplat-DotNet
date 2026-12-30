@@ -184,9 +184,9 @@ use the same component. This development path retains the StereoKit projects.
 ## Unity Hub development samples (v0.2.5 dev4–dev5)
 
 The existing Unity installer now includes [Unity.Hub](Unity.Hub/README.md),
-[Unity.TextTo3D](Unity.TextTo3D/README.md), and [Unity.CameraTo3D](Unity.CameraTo3D/README.md).
+[Unity.TextTo3D](Unity.TextTo3D/README.md), and [Unity.ImageTo3D](Unity.ImageTo3D/README.md).
 Use a trusted, pinned Hub v0.7.1 connection. Object-only for now; existing StereoKit
-Scene support is unchanged. A [StereoKit.CameraTo3D](StereoKit.CameraTo3D/README.md)
+Scene support is unchanged. A [StereoKit.ImageTo3D](StereoKit.ImageTo3D/README.md)
 console entry point submits a local photograph. The generation API is now in
 shared Core, not sample-only. Test the compatibility assembly with:
 
@@ -198,3 +198,13 @@ python3 tools/check-unity-install.py
 
 These tests do not require a live Hub or GPU. Live Unity/Hub TLS, camera and
 rendering checks are separate. See [dev4–dev5 notes](../docs/V025-DEV5-HUB.md).
+
+### Generation discovery and naming (v0.2.5-dev6)
+
+TextTo3D and ImageTo3D use `HubGeneration.DiscoverAsync` to automatically
+check stale Hub service registrations and `ResolveAsync` to refresh the selected
+model before submitting. Advertised unavailable models stay visible; Hub 0.7.1
+may omit expired models entirely, in which case service status is shown instead.
+The examples append local timestamps by default; Unity has an opt-out checkbox,
+StereoKit uses `GS_HUB_APPEND_TIMESTAMP=0`. Core Submit methods preserve exact names.
+No automatic job retries.

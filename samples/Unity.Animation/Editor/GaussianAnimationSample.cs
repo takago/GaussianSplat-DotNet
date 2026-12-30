@@ -76,16 +76,16 @@ namespace GaussianSplat.Unity.Samples
         }
         [MenuItem("GaussianSplat/Samples/Text to 3D (Hub)")]
         private static void TextTo3D() => CreateGeneration(false);
-        [MenuItem("GaussianSplat/Samples/Camera to 3D (Idol)")]
-        private static void CameraTo3D() => CreateGeneration(true);
+        [MenuItem("GaussianSplat/Samples/Image to 3D (Hub)")]
+        private static void ImageTo3D() => CreateGeneration(true);
         private static void CreateGeneration(bool camera)
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) return;
             var shader = Shader.Find("GaussianSplat/Unity/AnisotropicURP");
             if (shader == null || !shader.isSupported || !CreateScene()) return;
-            var obj = new GameObject(camera ? "Camera to 3D" : "Text to 3D");
+            var obj = new GameObject(camera ? "Image to 3D" : "Text to 3D");
             var sample = obj.AddComponent<GaussianGenerationExample>();
-            sample.gaussianShader = shader; sample.cameraMode = camera;
+            sample.gaussianShader = shader; sample.imageMode = camera;
             Selection.activeGameObject = obj;
             EditorSceneManager.MarkSceneDirty(obj.scene);
         }

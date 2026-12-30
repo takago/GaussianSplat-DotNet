@@ -25,7 +25,7 @@ try {
     string Sign(string body) { string a=B64(JsonSerializer.SerializeToUtf8Bytes(new{alg="ES256",typ="JWS",kid=profile.Fingerprint()})),b=B64(Encoding.UTF8.GetBytes(body));return a+"."+b+"."+B64(key.SignData(Encoding.ASCII.GetBytes(a+"."+b),HashAlgorithmName.SHA256,DSASignatureFormat.IeeeP1363FixedFieldConcatenation)); }
     string manifest=JsonSerializer.Serialize(new{schema="gaussiansplat.manifest.v1",id,kind="object",revision=1,name="Demo",format="spz",animated=false,gaussian_count=3,coordinate_system="RDF",stored_coordinate_system="RUB",files=new{content=new{filename="model.spz",bytes=bytes.Length,sha256=Convert.ToHexStringLower(SHA256.HashData(bytes))}}});
     string signed="{\"manifest\":"+manifest+",\"signature\":"+JsonSerializer.Serialize(Sign(manifest))+"}";
-    string detail=signed; bool corrupt=false,redirect=false,badResult=false;int posts=0,downloads=0;string posted="",media="";
+    string detail=signed; bool corrupt=false,redirect=false,badResult=false;int posts=0,downloads=0,probes=0;bool stale=false,offline=false,jobFailed=false,postRejected=false;string posted="",media="";
     var handler=new FakeHandler(req=>{
         Check(req.RequestUri!.Host=="test.invalid"&&req.Headers.Authorization?.Parameter=="test-key","fixed origin and bearer");
         var route=req.RequestUri.AbsolutePath;
@@ -33,8 +33,14 @@ try {
         if(route=="/root/v1/objects")return Json("{\"items\":["+detail+"],\"total\":1,\"offset\":0}");
         if(route=="/root/v1/objects/"+id)return Json(detail);
         if(route=="/root/v1/objects/"+id+"/content") {downloads++;if(redirect)return new HttpResponseMessage(HttpStatusCode.Redirect){Headers={Location=new Uri("https://other.invalid/")}};return new HttpResponseMessage(HttpStatusCode.OK){Content=new ByteArrayContent(corrupt?new byte[bytes.Length]:bytes)};}
-        if(route=="/root/v1/generators")return Json(JsonSerializer.Serialize(new{enabled=true,items=new[]{new{id=service,model="idol",kind="object",input="image",format="spz",available=true,mock=false}}}));
-        if(route=="/root/v1/jobs"&&req.Method==HttpMethod.Post){posts++;posted=req.Content!.ReadAsStringAsync().GetAwaiter().GetResult();media=req.Content.Headers.ContentType!.MediaType!;return Json(JsonSerializer.Serialize(new{id}),HttpStatusCode.Accepted);}
+        if(route=="/root/v1/services")return Json(JsonSerializer.Serialize(new{items=new[]{new{id=service,name="Idol",connection=stale?"unknown":offline?"offline":"online",available=!stale&&!offline}}}));
+        if(route=="/root/v1/services/"+service+"/test") {Check(req.Method==HttpMethod.Post,"service test uses POST");probes++;stale=false;return Json(JsonSerializer.Serialize(new{id=service,name="Idol",connection=offline?"offline":"online",available=!offline}));}
+        if(route=="/root/v1/generators") {
+            if(stale)return Json("{\"enabled\":false,\"items\":[]}");
+            return Json(JsonSerializer.Serialize(new{enabled=true,items=new[]{new{id=service,model="idol",kind="object",input="image",format="spz",available=!offline,mock=false,connection=offline?"offline":"online"}}}));
+        }
+        if(route=="/root/v1/jobs"&&req.Method==HttpMethod.Post){posts++;posted=req.Content!.ReadAsStringAsync().GetAwaiter().GetResult();media=req.Content.Headers.ContentType!.MediaType!;return postRejected?Json("{}",HttpStatusCode.UnprocessableEntity):Json(JsonSerializer.Serialize(new{id}),HttpStatusCode.Accepted);}
+        if(route=="/root/v1/jobs/"+id&&jobFailed)return Json(JsonSerializer.Serialize(new{id,status="failed",phase="failed",error="duplicate_content_name"}));
         if(route=="/root/v1/jobs/"+id)return Json(JsonSerializer.Serialize(new{id,status="completed",phase="done",result=new{id=badResult?Guid.NewGuid():id,kind="object",format="spz"}}));
         throw new InvalidOperationException("Unexpected test route");
     });
@@ -53,6 +59,21 @@ try {
     Check(await hub.Jobs.Submit(choice,"Demo","A blue toy",default)==id&&posts==1&&posted.Contains("source_prompt=")&&media=="application/x-www-form-urlencoded","text POST once");
     Check(await hub.Jobs.SubmitImage(choice,"Photo",new byte[]{255,216,255,217},"image/jpeg",default)==id&&posts==2&&posted.Contains("snapshot.jpg")&&media=="multipart/form-data","image POST once");
     Check((await hub.WaitAsync(id,_=>{},expectedFormat:"spz")).Manifest.Id==id&&posts==2,"resume does not submit");
+    // Refresh 0.7.1 cache without submitting a job; unavailable advertised models remain visible.
+    stale=true;var discovery=await hub.Jobs.DiscoverAsync(default);
+    Check(discovery.Choices.Single().Available&&probes==1&&posts==2,"stale discovery refresh (HTTP 200, no generation POST)");
+    await hub.Jobs.DiscoverAsync(default);Check(probes==1,"fresh service is not probed again");
+    stale=true;Check((await hub.Jobs.ResolveAsync(service,"idol",default)).Available&&probes==2&&posts==2,"selected model refreshed before submission");
+    offline=true;var offlineList=await hub.Jobs.DiscoverAsync(default);
+    Check(!offlineList.Choices.Single().Available&&offlineList.Services.Single().Connection=="offline","unavailable generator remains visible");
+    await Reject(()=>hub.Jobs.ResolveAsync(service,"idol",default),"offline generator rejected");Check(posts==2,"offline check did not submit");offline=false;
+    Check(HubGeneration.MakeName(" Demo ",true,new DateTime(2026,12,30,23,17,5,123))=="Demo_20261230_231705_123","timestamp naming");
+    Check(HubGeneration.MakeName("Demo",false)=="Demo","timestamp opt out");
+    await Reject(()=>Task.FromResult(HubGeneration.MakeName(new string('x',200))),"timestamp length limit");
+    jobFailed=true;try {await hub.Jobs.Wait(id,_=>{},default);throw new Exception("Accepted failed job");}
+    catch(HubJobException e){Check(e.ErrorCode=="duplicate_content_name"&&e.JobId==id&&e.Message.Contains("Choose a different Object name"),"job error code and ID preserved");}jobFailed=false;
+    postRejected=true;try {await hub.Jobs.Submit(choice,"Demo","A toy",default);throw new Exception("Accepted rejected submission");}
+    catch(InvalidOperationException e){Check(HubGeneration.DescribeFailure(e).Contains("HTTP 422")&&posts==3,"HTTP rejection shown; no retry");}postRejected=false;
     badResult=true;await Reject(()=>hub.WaitAsync(id,_=>{}),"wrong job result rejected");badResult=false;
     using var cts=new CancellationTokenSource();cts.Cancel();await Reject(()=>hub.DownloadAsync(id,cts.Token),"cancellation");
     Check(!Directory.EnumerateDirectories(root,".partial-*",SearchOption.AllDirectories).Any(),"no staging leaks");

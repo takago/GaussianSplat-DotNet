@@ -10,8 +10,10 @@ try
         Console.CancelKeyPress += (_, e) => { e.Cancel = true; cancel.Cancel(); };
         using var connection = new RemoteClient(HubSamples.Profile(generation: true), HubSamples.Cache());
         var client = new HubGeneration(connection);
-        foreach (var g in client.Choices(cancel.Token).GetAwaiter().GetResult())
-            Console.WriteLine($"{g.Id} | {g.Model} | {g.Kind} | {g.Format} | available={g.Available} | mock={g.Mock}");
+        var discovery=client.DiscoverAsync(cancel.Token,Console.WriteLine).GetAwaiter().GetResult();
+        foreach (var s in discovery.Services) Console.WriteLine($"Service {s.Name} | {s.Id:D} | {s.Connection} | available={s.Available}");
+        foreach (var g in discovery.Choices)
+            Console.WriteLine($"{g.Id} | {g.Model} | {g.Kind} | {g.Format} | {g.Connection} | available={g.Available} | mock={g.Mock}");
         return 0;
     }
     bool generate = args.Length is 6 or 7 && args[0] == "generate";
@@ -35,10 +37,11 @@ try
         Guid jobId = id;
         if (generate)
         {
-            choice = (await jobs.Choices(ct)).SingleOrDefault(x => x.Id == id && x.Model == args[2] && x.Available)
-                ?? throw new InvalidOperationException("Generator unavailable; refresh capabilities on Hub and list again.");
+            choice = await jobs.ResolveAsync(id,args[2],ct,report);
             report(choice.Mock ? "Submitting mock generation..." : "Submitting generation...");
-            jobId = await jobs.Submit(choice, args[3], args[4], ct);
+            string name=HubGeneration.MakeName(args[3],Environment.GetEnvironmentVariable("GS_HUB_APPEND_TIMESTAMP")!="0");
+            report("Object name: "+name);
+            jobId = await jobs.Submit(choice, name, args[4], ct);
         }
         // Save this ID if the application is closed or polling is interrupted.
         report($"Job ID: {jobId:D}");
@@ -50,4 +53,4 @@ try
     });
 }
 catch (OperationCanceledException) { return 130; }
-catch (Exception e) { Console.Error.WriteLine($"TextTo3D failed: {e.GetType().Name}. Inspect Hub job history before retrying."); return 1; }
+catch (Exception e) { Console.Error.WriteLine($"TextTo3D failed: {HubGeneration.DescribeFailure(e)}"); return 1; }

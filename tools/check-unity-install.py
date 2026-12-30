@@ -6,7 +6,7 @@ with tempfile.TemporaryDirectory(prefix='gaussian-install-test-') as tmp:
     t = pathlib.Path(tmp)
     # Copy only installer inputs so the mock SDK never touches a real build.
     repo = t/'repo'; repo.mkdir()
-    for name in ('samples/Unity.Animation', 'samples/Unity.Simple', 'samples/Unity.Object', 'samples/Unity.Hub', 'samples/Unity.TextTo3D', 'samples/Unity.CameraTo3D', 'samples/GLB',
+    for name in ('samples/Unity.Animation', 'samples/Unity.Simple', 'samples/Unity.Object', 'samples/Unity.Hub', 'samples/Unity.TextTo3D', 'samples/Unity.ImageTo3D', 'samples/GLB',
                  'src/GaussianSplat.Unity', 'src/GaussianSplat.Unity.Core'):
         shutil.copytree(root/name, repo/name, ignore=shutil.ignore_patterns('bin','obj'))
     shutil.copy2(root/'LICENSE', repo/'LICENSE'); (repo/'docs').mkdir()

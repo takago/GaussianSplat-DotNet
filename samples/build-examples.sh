@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 DOTNET=${DOTNET:-dotnet}
 if ! command -v "$DOTNET" >/dev/null; then DOTNET="$HOME/.dotnet/dotnet"; fi
 "$DOTNET" --version
-for name in Core.Basic StereoKit.Object StereoKit.Scene StereoKit.Animation StereoKit.Hub StereoKit.TextTo3D StereoKit.CameraTo3D StereoKit.Simple; do
+for name in Core.Basic StereoKit.Object StereoKit.Scene StereoKit.Animation StereoKit.Hub StereoKit.TextTo3D StereoKit.ImageTo3D StereoKit.Simple; do
     "$DOTNET" build -c Release "samples/$name/$name.csproj"
 done
 "$DOTNET" run --no-build -c Release --project samples/Core.Basic -- --demo

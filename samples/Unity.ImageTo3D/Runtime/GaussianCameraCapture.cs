@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace GaussianSplat.Unity.Samples
 {
-    // Desktop webcam snapshot. Capture only after the user explicitly requests a job.
+    // Desktop webcam snapshot. Capture only on explicit local action; never transmits the image.
     public static class GaussianCameraCapture
     {
         public const int MaxImageBytes = 32 * 1024 * 1024;

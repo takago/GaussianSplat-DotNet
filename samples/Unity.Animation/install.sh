@@ -58,7 +58,7 @@ for name in ('ZstdSharp.dll', 'System.Runtime.CompilerServices.Unsafe.dll', 'Bou
             else:
                 raise SystemExit(f'Existing dependency outside managed assets: {path}. Resolve duplicate assembly ownership before installing.')
 PYDEPS
-cp src/GaussianSplat.Unity/Runtime/*.cs samples/Unity.Animation/Runtime/*.cs samples/Unity.Simple/Runtime/*.cs samples/Unity.Object/Runtime/*.cs samples/Unity.Hub/Runtime/*.cs samples/Unity.TextTo3D/Runtime/*.cs samples/Unity.CameraTo3D/Runtime/*.cs "$stage/code/Runtime/"
+cp src/GaussianSplat.Unity/Runtime/*.cs samples/Unity.Animation/Runtime/*.cs samples/Unity.Simple/Runtime/*.cs samples/Unity.Object/Runtime/*.cs samples/Unity.Hub/Runtime/*.cs samples/Unity.TextTo3D/Runtime/*.cs samples/Unity.ImageTo3D/Runtime/*.cs "$stage/code/Runtime/"
 cp src/GaussianSplat.Unity/Shaders/*.shader "$stage/code/Shaders/"
 cp src/GaussianSplat.Unity/Editor/*.cs samples/Unity.Animation/Editor/*.cs "$stage/code/Editor/"
 cp LICENSE "$stage/code/LICENSE.txt"

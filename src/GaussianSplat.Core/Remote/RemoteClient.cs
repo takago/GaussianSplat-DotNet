@@ -34,11 +34,11 @@ public sealed class RemoteClient : IDisposable
     public void Dispose()=>http.Dispose();
     private static string Collection(string kind)=>kind switch{"scene"=>"scenes","object"=>"objects",_=>throw new ArgumentException("Invalid collection.")};
     private static string Route(string kind,Guid id)=>"v1/"+Collection(kind)+"/"+id.ToString("D");
-    private async Task<HttpResponseMessage> Get(string route,CancellationToken ct,HttpContent? body=null)
+    private async Task<HttpResponseMessage> Get(string route,CancellationToken ct,HttpContent? body=null,HttpStatusCode? expected=null)
     {
         using var request=new HttpRequestMessage(body==null?HttpMethod.Get:HttpMethod.Post,route){Content=body};
         var response=await http.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,ct).ConfigureAwait(false);
-        if(response.StatusCode!=(body==null?HttpStatusCode.OK:HttpStatusCode.Accepted)){int code=(int)response.StatusCode;response.Dispose();throw new HttpRequestException($"Server HTTP {code}.");}
+        if(response.StatusCode!=(expected??(body==null?HttpStatusCode.OK:HttpStatusCode.Accepted))){int code=(int)response.StatusCode;response.Dispose();throw new HubHttpException(code);}
         if(response.Content.Headers.ContentEncoding.Count!=0){response.Dispose();throw new InvalidDataException("Encoded HTTP response is not supported.");}
         return response;
     }
@@ -48,10 +48,10 @@ public sealed class RemoteClient : IDisposable
         while(true){int n=await src.ReadAsync(buffer.AsMemory(),ct).ConfigureAwait(false);if(n==0)break;size+=n;if(size>cap)throw new InvalidDataException("Response exceeds size limit.");hash?.AppendData(buffer,0,n);await dst.WriteAsync(buffer.AsMemory(0,n),ct).ConfigureAwait(false);progress?.Invoke(n);}
         if(exact.HasValue&&size!=exact)throw new InvalidDataException("Response length mismatch.");
     }
-    internal async Task<JsonDocument> Json(string route,CancellationToken ct,HttpContent? body=null)
+    internal async Task<JsonDocument> Json(string route,CancellationToken ct,HttpContent? body=null,HttpStatusCode? expected=null)
     {
         using var timeout=CancellationTokenSource.CreateLinkedTokenSource(ct);timeout.CancelAfter(TimeSpan.FromSeconds(30));var token=timeout.Token;
-        using var r=await Get(route,token,body).ConfigureAwait(false);const int cap=1024*1024;if(r.Content.Headers.ContentLength>cap)throw new InvalidDataException("JSON response too large.");
+        using var r=await Get(route,token,body,expected).ConfigureAwait(false);const int cap=1024*1024;if(r.Content.Headers.ContentLength>cap)throw new InvalidDataException("JSON response too large.");
         using var abort=token.Register(()=>r.Dispose());using var stream=await OpenStream(r,token).ConfigureAwait(false);using var output=new MemoryStream();await CopyBounded(stream,output,cap,null,null,token).ConfigureAwait(false);return JsonDocument.Parse(output.ToArray());
     }
     public async Task<string> TestConnectionAsync(CancellationToken ct=default)
