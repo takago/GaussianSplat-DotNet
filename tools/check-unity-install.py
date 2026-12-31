@@ -57,6 +57,7 @@ printf fake-bc > "$out/BouncyCastle.Cryptography.dll"
     assert (asset/'Plugins/System.Runtime.CompilerServices.Unsafe.dll').read_bytes() == b'fake-unsafe'
     assert (asset/'Plugins/BouncyCastle.Cryptography.dll').read_bytes() == b'fake-bc'
     assert (asset/'Runtime/GaussianHubExample.cs').is_file()
+    assert (asset/'Runtime/GaussianLoadBudgetControls.cs').is_file()
     assert (asset/'Runtime/GaussianGenerationExample.cs').is_file()
     assert (asset/'Editor/GaussianHubSettingsWindow.cs').is_file()
     assert (asset/'Runtime/GaussianCameraCapture.cs').is_file()

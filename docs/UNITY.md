@@ -119,6 +119,10 @@ Add a server, enter its HTTPS URL and API key, select **Test connection** and
 are supported. Import replaces the editable draft only after confirmation;
 Save commits the selected profile and list. The input file is not changed.
 
+Hub Objects, Text to 3D and Image to 3D include load-time quality presets,
+Custom Gaussian limits and Reload displayed Object. See the
+[load quality guide](https://github.com/takago/GaussianSplat-DotNet/blob/v0.2.9/docs/UNITY-HUB-BUDGET.md).
+
 New GUI profiles default to TLS verification ON and content signatures Disabled
 (explicit HTTPS-only trust plus SHA-256, no signing key needed). Under Advanced
 security settings select Optional or Required and paste a trusted SPKI public

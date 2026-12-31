@@ -33,6 +33,42 @@ namespace GaussianSplat.Unity
             var file = await Objects.DownloadAsync(id, ct);
             return await DisplayDownloadedAsync(file, shader, parent, ct, quality);
         }
+        // Explicit budget overloads preserve the existing public method signatures.
+        public async Task<GaussianSplatPlayer> CreateAsync(Guid id, Shader shader, GaussianObjectQuality quality,
+            int maxGaussians, Transform parent = null, CancellationToken ct = default)
+        {
+            _ = GaussianObjectQualities.Budget(quality, maxGaussians, Application.platform == RuntimePlatform.Android);
+            var file = await Objects.DownloadAsync(id, ct);
+            return await DisplayDownloadedAsync(file, shader, quality, maxGaussians, parent, ct);
+        }
+        public async Task LoadAsync(GaussianSplatPlayer target, Guid id, GaussianObjectQuality quality,
+            int maxGaussians, CancellationToken ct = default)
+        {
+            _ = GaussianObjectQualities.Budget(quality, maxGaussians, Application.platform == RuntimePlatform.Android);
+            var file = await Objects.DownloadAsync(id, ct);
+            await LoadDownloadedAsync(target, file, quality, maxGaussians, ct);
+        }
+        // Only use results obtained from this client's verified Objects API.
+        public async Task LoadDownloadedAsync(GaussianSplatPlayer target, RemoteDownload file,
+            GaussianObjectQuality quality, int maxGaussians, CancellationToken ct = default)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (target == null) throw new InvalidOperationException("Target was removed.");
+            if (file.Manifest.Kind != "object" || !profile.AcceptsManifestTrust(file.Manifest.Trust))
+                throw new InvalidDataException("Hub Object does not satisfy the signature policy.");
+            if (!target.staticSourceRdf && file.Manifest.Format == "spz") throw new InvalidOperationException("Hub SPZ uses RDF; enable Static Source Rdf.");
+            _ = GaussianObjectQualities.Budget(quality, maxGaussians, Application.platform == RuntimePlatform.Android);
+            var oldQuality = target.quality; int oldBudget = target.maxGaussians;
+            target.quality = quality; target.maxGaussians = maxGaussians;
+            try {
+                await target.LoadAsync(file.Path, ct, file.Manifest.GaussianCount);
+                target.loadOnEnable = false;
+            }
+            catch {
+                if (target != null) { target.quality = oldQuality; target.maxGaussians = oldBudget; }
+                throw;
+            }
+        }
         public async Task LoadAsync(GaussianSplatPlayer target, Guid id, CancellationToken ct = default)
         {
             var file = await Objects.DownloadAsync(id, ct);
@@ -52,11 +88,15 @@ namespace GaussianSplat.Unity
             CancellationToken ct = default, GaussianObjectQuality quality = GaussianObjectQuality.Balanced)
             => DisplayWithPolicyAsync(file, profile, shader, parent, ct, quality);
 
+        public Task<GaussianSplatPlayer> DisplayDownloadedAsync(RemoteDownload file, Shader shader, GaussianObjectQuality quality,
+            int maxGaussians, Transform parent = null, CancellationToken ct = default)
+            => DisplayWithPolicyAsync(file, profile, shader, parent, ct, quality, maxGaussians);
+
         private static async Task<GaussianSplatPlayer> DisplayWithPolicyAsync(RemoteDownload file, ServerProfile profile, Shader shader,
-            Transform parent, CancellationToken ct, GaussianObjectQuality quality)
+            Transform parent, CancellationToken ct, GaussianObjectQuality quality, int maxGaussians = 50000)
         {
             if (file.Manifest.Kind != "object" || !profile.AcceptsManifestTrust(file.Manifest.Trust)) throw new InvalidDataException("Hub Object does not satisfy the signature policy.");
-            var model = await GaussianSplatPlayer.CreateAsync(file.Path, shader, parent, ct, quality, expectedSourceCount: file.Manifest.GaussianCount);
+            var model = await GaussianSplatPlayer.CreateAsync(file.Path, shader, parent, ct, quality, maxGaussians: maxGaussians, expectedSourceCount: file.Manifest.GaussianCount);
             model.loadOnEnable = false;
             return model;
         }

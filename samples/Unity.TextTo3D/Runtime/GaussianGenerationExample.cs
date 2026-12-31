@@ -16,6 +16,9 @@ namespace GaussianSplat.Unity.Samples
         [FormerlySerializedAs("cameraMode")] public bool imageMode;
         public bool appendTimestamp = true;
         public GaussianObjectQuality quality = GaussianObjectQuality.Balanced;
+        [Range(1, 1048576)] public int maxGaussians = 50000;
+        private string budgetText;
+        private Guid displayedId;
         private volatile string status = "List generators before submitting a job.";
         private string nameText = "Generated Object", prompt = "A glowing blue magic circle rotating slowly", photoPath = "", jobText = "";
         private HubGeneration.Choice[] choices = Array.Empty<HubGeneration.Choice>();
@@ -123,16 +126,23 @@ namespace GaussianSplat.Unity.Samples
             ct.ThrowIfCancellationRequested();
             status=file.Manifest.Trust+"; hashes checked; decoding model...";
             if(current==null) {
-                var next=await hub.DisplayDownloadedAsync(file,gaussianShader,transform,ct,quality);
+                var next=await hub.DisplayDownloadedAsync(file,gaussianShader,quality,maxGaussians,transform,ct);
                 if(this==null || !isActiveAndEnabled || ct.IsCancellationRequested) { if(next!=null)Destroy(next.gameObject);return; }
                 current=next;
             } else {
                 // Preserve the old model and its playback until the new model has been verified and uploaded.
-                current.quality=quality;
-                await current.LoadAsync(file.Path,ct,file.Manifest.GaussianCount);
+                await hub.LoadDownloadedAsync(current,file,quality,maxGaussians,ct);
             }
+            displayedId=file.Manifest.Id;
             status=$"Ready: {current.Count:N0}/{current.SourceCount:N0} Gaussians. Job {id:D}";
         }
+        // Reload the displayed Object, not the job UUID. Never submit another generation request.
+        private void ReloadDisplayed() => Run(async (hub,ct)=>{
+            if(current==null || displayedId==Guid.Empty)return;
+            status="Verifying and reloading displayed Object...";
+            await hub.LoadAsync(current,displayedId,quality,maxGaussians,ct);
+            status=$"Ready: {current.Count:N0}/{current.SourceCount:N0} Gaussians (reloaded).";
+        });
         private void StartCamera()
         {
             StopCamera();
@@ -165,6 +175,10 @@ namespace GaussianSplat.Unity.Samples
             GUILayout.Label(sessionProfile == null ? "Hub: saved settings / environment" : "Hub: " + sessionProfile.Name);
             GUILayout.Label(status,new GUIStyle(GUI.skin.label){wordWrap=true});
             scroll=GUILayout.BeginScrollView(scroll);
+            GUI.enabled=request==null;
+            bool validBudget = GaussianLoadBudgetControls.Draw(ref quality, ref maxGaussians, ref budgetText, current);
+            GUI.enabled=request==null && validBudget && current!=null && displayedId!=Guid.Empty;
+            if(GUILayout.Button("Reload displayed Object"))ReloadDisplayed();
             GUI.enabled=request==null;
             if(GUILayout.Button("List / refresh generators"))ListGenerators();
             foreach(var g in choices) if(GUILayout.Button((ReferenceEquals(selected,g)?"> ":"")+g.Model+(g.Mock?" [MOCK]":"")+" | "+g.Connection+(g.Available?" / available":" / unavailable")+" | "+g.Id.ToString("D").Substring(0,8)))selected=g;
@@ -199,13 +213,15 @@ namespace GaussianSplat.Unity.Samples
             GUI.enabled=request==null;
             GUILayout.Label("Object name");nameText=GUILayout.TextField(nameText,200);
             appendTimestamp=GUILayout.Toggle(appendTimestamp,"Append timestamp (yyyyMMdd_HHmmss_fff)");
-            GUI.enabled=request==null && selected!=null && !string.IsNullOrWhiteSpace(nameText) && (imageMode?imageBytes!=null:!string.IsNullOrWhiteSpace(prompt));
+            GUI.enabled=request==null && validBudget && selected!=null && !string.IsNullOrWhiteSpace(nameText) && (imageMode?imageBytes!=null:!string.IsNullOrWhiteSpace(prompt));
             if(GUILayout.Button(imageMode?"Generate 3D Object":"Generate on Hub (new job)"))Submit();
             GUI.enabled=request==null;
             if(submittedName.Length>0)GUILayout.Label("Last accepted name: "+submittedName);
             GUILayout.Label("Job UUID (copy for resume)");jobText=GUILayout.TextField(jobText,64);
+            GUI.enabled=request==null && validBudget;
             if(GUILayout.Button("Resume existing job"))Resume();
-            if(GUILayout.Button("Remove displayed Object")&&current!=null){Destroy(current.gameObject);current=null;}
+            GUI.enabled=request==null;
+            if(GUILayout.Button("Remove displayed Object")&&current!=null){Destroy(current.gameObject);current=null;displayedId=Guid.Empty;}
             GUI.enabled=request!=null;
             if(GUILayout.Button("Cancel local wait (not server job)"))request?.Cancel();
             GUI.enabled=true;GUILayout.EndScrollView();GUILayout.EndArea();

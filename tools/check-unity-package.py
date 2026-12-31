@@ -40,6 +40,7 @@ with tempfile.TemporaryDirectory(prefix='gaussian-upm-test-') as tmp:
         names = set(tf.getnames()); manifest = json.load(tf.extractfile('package/package.json'))
         assert manifest['version'] == '0.2.9' and manifest['name'] == 'jp.takago.gaussiansplat'
         assert manifest['samples'][0]['path'] == 'Samples~/Examples'
+        assert 'package/Samples~/Examples/Runtime/GaussianLoadBudgetControls.cs' in names
         assert 'package/Editor/GaussianHubSettingsWindow.cs' in names
         assert 'package/Editor/GaussianHubSettingsWindow.cs.meta' in names
         assert manifest['dependencies']['com.unity.nuget.newtonsoft-json'] == '3.2.2'
