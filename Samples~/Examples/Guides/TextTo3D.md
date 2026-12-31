@@ -1,6 +1,6 @@
 # Unity.TextTo3D
 
-A prompt -> Hub v0.7.1 -> signed SPZ/GLB -> Unity Object demo. No direct LLM
+A prompt -> Hub -> checked SPZ/GLB -> Unity Object demo. No direct LLM
 or image-provider credentials. Requires a registered available generator and a
 Hub administrator key in the process environment. See [Unity.Hub](../Unity.Hub/README.md).
 
@@ -29,7 +29,7 @@ var name = HubGeneration.MakeName("Magic circle");
 var jobId = await hub.Jobs.Submit(choice, name, prompt, ct);
 // Persist jobId before waiting; it permits resume without another submission.
 var file = await hub.Objects.WaitAsync(jobId, Console.WriteLine, ct, expectedFormat: choice.Format);
-var model = await GaussianHubClient.DisplayAsync(file, gaussianShader, ct: ct);
+var model = await hub.DisplayDownloadedAsync(file, gaussianShader, ct: ct);
 ```
 
 All Unity creation/loading APIs must be called on Unity's main thread. Progress callbacks

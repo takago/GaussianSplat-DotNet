@@ -10,7 +10,7 @@ namespace GaussianSplat.Unity.Samples
     public sealed class GaussianHubExample : MonoBehaviour
     {
         public Shader gaussianShader;
-        private string query = "", status = "Search the signed Hub Object catalogue.";
+        private string query = "", status = "Search the Hub Object catalogue.";
         private int offset, total;
         private RemoteManifest[] items = Array.Empty<RemoteManifest>();
         private CancellationTokenSource work;

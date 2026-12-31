@@ -12,15 +12,15 @@ namespace GaussianSplat.Unity
     public sealed class GaussianHubClient : IDisposable
     {
         private readonly RemoteClient remote;
+        private readonly ServerProfile profile;
         public HubObjects Objects { get; }
         public HubGeneration Jobs => Objects.Jobs;
         public GaussianHubClient(ServerProfile profile, string cacheDirectory)
         {
-            if (profile.Signature != SignaturePolicy.Required)
-                throw new ArgumentException("Require a pinned signing key and verified signatures.");
-            if (!profile.VerifyTls)
-                Debug.LogWarning("GaussianSplat Hub: TLS certificate verification OFF (development only). API keys and uploads may be intercepted. Model signatures remain required.");
+            this.profile = profile ?? throw new ArgumentNullException(nameof(profile));
             remote = new RemoteClient(profile, cacheDirectory);
+            if (profile.TransportWarning() is string warning)
+                Debug.LogWarning("GaussianSplat Hub: " + warning);
             Objects = new HubObjects(remote);
         }
         public void Dispose() => remote.Dispose();
@@ -31,7 +31,7 @@ namespace GaussianSplat.Unity
             CancellationToken ct = default, GaussianObjectQuality quality = GaussianObjectQuality.Balanced)
         {
             var file = await Objects.DownloadAsync(id, ct);
-            return await DisplayAsync(file, shader, parent, ct, quality);
+            return await DisplayDownloadedAsync(file, shader, parent, ct, quality);
         }
         public async Task LoadAsync(GaussianSplatPlayer target, Guid id, CancellationToken ct = default)
         {
@@ -42,10 +42,20 @@ namespace GaussianSplat.Unity
             await target.LoadAsync(file.Path, ct, file.Manifest.GaussianCount);
             target.loadOnEnable = false; // require another verified Hub load after disable/re-enable
         }
-        public static async Task<GaussianSplatPlayer> DisplayAsync(RemoteDownload file, Shader shader, Transform parent = null,
+        // Keep the original static API strict for existing callers. For an actual
+        // download from this client's Objects API, use DisplayDownloadedAsync.
+        public static Task<GaussianSplatPlayer> DisplayAsync(RemoteDownload file, Shader shader, Transform parent = null,
             CancellationToken ct = default, GaussianObjectQuality quality = GaussianObjectQuality.Balanced)
+            => DisplayWithPolicyAsync(file, new ServerProfile { Signature = SignaturePolicy.Required }, shader, parent, ct, quality);
+
+        public Task<GaussianSplatPlayer> DisplayDownloadedAsync(RemoteDownload file, Shader shader, Transform parent = null,
+            CancellationToken ct = default, GaussianObjectQuality quality = GaussianObjectQuality.Balanced)
+            => DisplayWithPolicyAsync(file, profile, shader, parent, ct, quality);
+
+        private static async Task<GaussianSplatPlayer> DisplayWithPolicyAsync(RemoteDownload file, ServerProfile profile, Shader shader,
+            Transform parent, CancellationToken ct, GaussianObjectQuality quality)
         {
-            if (file.Manifest.Kind != "object" || file.Manifest.Trust != "Verified") throw new InvalidDataException("Expected verified Hub Object.");
+            if (file.Manifest.Kind != "object" || !profile.AcceptsManifestTrust(file.Manifest.Trust)) throw new InvalidDataException("Hub Object does not satisfy the signature policy.");
             var model = await GaussianSplatPlayer.CreateAsync(file.Path, shader, parent, ct, quality, expectedSourceCount: file.Manifest.GaussianCount);
             model.loadOnEnable = false;
             return model;
@@ -53,14 +63,7 @@ namespace GaussianSplat.Unity
         // Desktop developer convenience. Secrets come from process environment, not Unity serialization.
         public static GaussianHubClient FromEnvironment()
         {
-            string url = Environment.GetEnvironmentVariable("GS_HUB_URL") ?? throw new InvalidOperationException("Set GS_HUB_URL.");
-            string pem = Environment.GetEnvironmentVariable("GS_HUB_PUBLIC_KEY") ?? throw new InvalidOperationException("Set GS_HUB_PUBLIC_KEY (trusted PEM path).");
-            var uri = new Uri(url, UriKind.Absolute);
-            bool loopback = uri.IsLoopback && Environment.GetEnvironmentVariable("GS_HUB_ALLOW_LOOPBACK_HTTP") == "1";
-            if (uri.Scheme != "https" && !(uri.Scheme == "http" && loopback)) throw new InvalidOperationException("Use HTTPS or explicit loopback tunnel HTTP.");
-            if (new FileInfo(pem).Length > 4096) throw new InvalidDataException("Public key too large.");
-            var profile = new ServerProfile { Name = "Unity Hub", Url = url, ApiKey = Environment.GetEnvironmentVariable("GS_API_KEY") ?? "",
-                VerifyTls = Environment.GetEnvironmentVariable("GS_HUB_VERIFY_TLS") != "0", AllowInsecureHttp = loopback, Signature = SignaturePolicy.Required, PublicKeyPem = File.ReadAllText(pem) };
+            var profile = ServerProfile.FromHubEnvironment("Unity Hub");
             string cache = Environment.GetEnvironmentVariable("GS_HUB_CACHE") ?? Path.Combine(Application.persistentDataPath, "server-cache");
             Directory.CreateDirectory(cache);
             return new GaussianHubClient(profile, cache);

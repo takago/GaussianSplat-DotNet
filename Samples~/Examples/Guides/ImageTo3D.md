@@ -36,7 +36,7 @@ byte[] image = GaussianCameraCapture.CaptureJpeg(camera);
 var name = HubGeneration.MakeName("Photo Object");
 var jobId = await hub.Jobs.SubmitImage(choice, name, image, "image/jpeg", ct);
 var file = await hub.Objects.WaitAsync(jobId, Console.WriteLine, ct, expectedFormat: "spz");
-var model = await GaussianHubClient.DisplayAsync(file, gaussianShader, ct: ct);
+var model = await hub.DisplayDownloadedAsync(file, gaussianShader, ct: ct);
 ```
 
 For an image from an external camera service use its JPEG/PNG bytes instead.
