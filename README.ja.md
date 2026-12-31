@@ -1,8 +1,8 @@
-# GaussianSplat-DotNet v0.2.6
+# GaussianSplat-DotNet v0.2.7
 
 StereoKit（Linux・Meta Quest）とUnity 6 URP（PC）に対応する3D Gaussian Splatting描画ライブラリです．Pure C#のモデル処理・CPUソート・Object選別・GLBアニメーション・Hub通信を共有し，描画バックエンドは独立しています．
 
-[English](README.md) | [Quest APKダウンロード](https://github.com/takago/GaussianSplat-DotNet/releases/download/v0.2.6/GaussianSplat-Viewer-v0.2.6-arm64.apk) | [リリース情報](https://github.com/takago/GaussianSplat-DotNet/releases/tag/v0.2.6) | [ライブラリ利用方法](docs/LIBRARY.md)
+[English](README.md) | [Quest APKダウンロード](https://github.com/takago/GaussianSplat-DotNet/releases/download/v0.2.7/GaussianSplat-Viewer-v0.2.7-arm64.apk) | [リリース情報](https://github.com/takago/GaussianSplat-DotNet/releases/tag/v0.2.7) | [ライブラリ利用方法](docs/LIBRARY.md)
 
 
 ## 開発者向けC#サンプル
@@ -23,12 +23,12 @@ Viewerはライブラリの総合応用例です．[C#サンプル集](samples/R
 Unity 6のUniversal 3D（URP）プロジェクトを作成します．UPM用tgz（公開済みの場合はリリースから取得）を利用するか，ソースから作成してください．
 
 ```sh
-git clone --branch v0.2.6 https://github.com/takago/GaussianSplat-DotNet.git
+git clone --branch v0.2.7 https://github.com/takago/GaussianSplat-DotNet.git
 cd GaussianSplat-DotNet
 make unity-package
 ```
 
-Package Managerのtarballインストール機能で `dist/jp.takago.gaussiansplat-0.2.6.tgz` を選択し，ExamplesをImportします．`GaussianSplat > Samples > Robot animation` を選択してPlayします．同じメニューにHub Objects，Text to 3D，Image to 3Dもあります．既存のソース導入済みプロジェクトは `bash samples/Unity.Animation/install.sh --update /path/to/project` で更新し，UPMと混在させないでください．
+Package Managerのtarballインストール機能で `dist/jp.takago.gaussiansplat-0.2.7.tgz` を選択し，ExamplesをImportします．`GaussianSplat > Samples > Robot animation` を選択してPlayします．同じメニューにHub Objects，Text to 3D，Image to 3Dもあります．既存のソース導入済みプロジェクトは `bash samples/Unity.Animation/install.sh --update /path/to/project` で更新し，UPMと混在させないでください．
 
 ```csharp
 using GaussianSplat.Unity;
@@ -37,7 +37,7 @@ var model = await GaussianSplatPlayer.CreateAsync(path, gaussianShader);
 await model.LoadAsync(otherPath);
 ```
 
-SPZ／PLY／SPLATや対応GLBを読み込み，通常のGameObjectとして操作できます．`Destroy(model.gameObject)` で削除します．[Unity組み込みガイド](docs/UNITY.md)に完全なC#例・設定・制約を記載しています．生成は[GaussianSplat-Hub](https://github.com/takago/GaussianSplat-Hub) v0.7.1経由で，署名・ハッシュ検証後に描画します．Unity版はPCが対象で，Quest・IL2CPP・多視点型ディスプレイは未検証です．
+SPZ／PLY／SPLATや対応GLBを読み込み，通常のGameObjectとして操作できます．`Destroy(model.gameObject)` で削除します．[Unity組み込みガイド](docs/UNITY.md)に完全なC#例・設定・制約を記載しています．生成は[GaussianSplat-Hub](https://github.com/takago/GaussianSplat-Hub) v0.7.1以降を経由し，署名ポリシーに従った検査とハッシュ検証後に描画します．鍵なしのHTTPS運用はHub v0.7.3を対象とします．Unity版はPCが対象で，Quest・IL2CPP・多視点型ディスプレイは未検証です．
 
 ## StereoKit版の特徴
 
@@ -49,17 +49,17 @@ SPZ／PLY／SPLATや対応GLBを読み込み，通常のGameObjectとして操�
 
 ## Questで使う
 
-Questの開発者モードを有効にし，PCにADBを用意します．USBで接続し，[公開済みAPK](https://github.com/takago/GaussianSplat-DotNet/releases/download/v0.2.6/GaussianSplat-Viewer-v0.2.6-arm64.apk)をダウンロードしてインストールします．
+Questの開発者モードを有効にし，PCにADBを用意します．USBで接続し，[公開済みAPK](https://github.com/takago/GaussianSplat-DotNet/releases/download/v0.2.7/GaussianSplat-Viewer-v0.2.7-arm64.apk)をダウンロードしてインストールします．
 
 ```sh
 adb devices
-adb install -r GaussianSplat-Viewer-v0.2.6-arm64.apk
+adb install -r GaussianSplat-Viewer-v0.2.7-arm64.apk
 ```
 
 既存アプリの更新には同じ署名鍵が必要です．ソースからAPKを作る場合は.NET 10 SDKのAndroid workload，Android SDK／JDKを用意します．ビルド・モデル転送スクリプトを使うため，リポジトリを取得します．
 
 ```sh
-git clone --branch v0.2.6 https://github.com/takago/GaussianSplat-DotNet.git
+git clone --branch v0.2.7 https://github.com/takago/GaussianSplat-DotNet.git
 cd GaussianSplat-DotNet
 ```
 
@@ -85,7 +85,7 @@ Questのアプリアイコンからも同じ統合Viewerが起動します．`Se
 .NET 10 SDK，make，bash，Python 3，NumPy，グラフィックスドライバを用意します．
 
 ```sh
-git clone --branch v0.2.6 https://github.com/takago/GaussianSplat-DotNet.git
+git clone --branch v0.2.7 https://github.com/takago/GaussianSplat-DotNet.git
 cd GaussianSplat-DotNet
 make build
 ./run.sh /path/to/model.spz --dynamic --max 100000 --radius 2
@@ -183,4 +183,4 @@ AdaptiveRoundedRectは中央被覆の推定値が十分ならWeight2の選択を
 
 ### 開発環境のHub接続と再配布通知
 
-Unity／StereoKitのHubサンプルではTLS証明書検証は既定で有効です．開発用の信頼できるLANに限り，起動前に `export GS_HUB_VERIFY_TLS=0` を設定して明示的に無効化できます．`unset GS_HUB_VERIFY_TLS` で元に戻してください．公開鍵による署名検証とハッシュ検証は維持しますが，APIキーや画像等の傍受・サーバなりすましの危険は残ります．通常は信頼済みCAを利用してください．[Unityガイド](docs/UNITY.md)，[第三者ライセンス通知](docs/THIRD-PARTY-NOTICES.md)を参照してください．APKを再配布する際には付属のNOTICES ZIPを添付してください．
+Unity／StereoKitのHubサンプルは，ランタイムの信頼済みCAを利用してTLS証明書を既定で検証します．通常は `GS_HUB_URL` と `GS_API_KEY` を設定します．`GS_HUB_SIGNATURE=optional|required|disabled` でコンテンツ署名の検証方式を選択します．指定がなければ，公開鍵 `GS_HUB_PUBLIC_KEY` が設定されている従来環境はRequired，鍵なしではOptionalです．Optionalでも不正な署名や未信頼の署名は拒否します．SHA-256・ファイル形式検査は常に維持します．開発LANに限り `GS_HUB_VERIFY_TLS=0` でTLS検証を接続先単位で無効化できます．`unset GS_HUB_VERIFY_TLS` で戻してください．TLS検証がなく署名も必須でない場合は配信元の真正性が保証されません．QuestではAndroidのシステムCAとユーザ追加CAの扱いが異なるため，実機の信頼設定を確認してください．[Unityガイド](docs/UNITY.md)，[第三者ライセンス通知](docs/THIRD-PARTY-NOTICES.md)を参照してください．APKを再配布する際には付属のNOTICES ZIPを添付してください．

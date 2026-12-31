@@ -1,6 +1,6 @@
 # Developer samples / 開発者向けサンプル集
 
-GaussianSplat-DotNet v0.2.6 provides shared Gaussian data processing, StereoKit rendering and Unity 6 URP Object rendering. Viewer applications are optional reference hosts. Use .NET 10 and StereoKit 0.3.11 for the .NET samples; see [Unity integration](../docs/UNITY.md) for the separate UPM/source install.
+GaussianSplat-DotNet v0.2.7 provides shared Gaussian data processing, StereoKit rendering and Unity 6 URP Object rendering. Viewer applications are optional reference hosts. Use .NET 10 and StereoKit 0.3.11 for the .NET samples; see [Unity integration](../docs/UNITY.md) for the separate UPM/source install.
 
 Viewerは総合応用例です．C#の最小コードからHub経由の生成までのサンプルを用意しています．
 
@@ -81,15 +81,19 @@ and [library guide](../docs/LIBRARY.md).
 
 ## Hub setup / Hubの接続設定
 
-Use [GaussianSplat-Hub v0.7.1](https://github.com/takago/GaussianSplat-Hub/tree/v0.7.1).
-Use a trusted HTTPS connection and a pinned P-256 signing public key, obtained through a
-separately trusted administrative channel (confirm the SPKI fingerprint). Do not download
-a key from an unauthenticated connection and trust it automatically. These samples require
-signatures; unsigned content or a wrong key fails. TLS validation defaults to ON.
+Use [GaussianSplat-Hub](https://github.com/takago/GaussianSplat-Hub) v0.7.3 for
+keyless HTTPS; older signed deployments (v0.7.1+) remain compatible. TLS validation
+defaults to ON and uses the runtime/platform CA store. Install your private CA through
+the OS. Optional accepts unsigned content but rejects bad signatures and requires a
+separately trusted P-256 public key for signed content. Set
+`GS_HUB_SIGNATURE=required|optional|disabled` to choose a policy. If unset, an existing
+`GS_HUB_PUBLIC_KEY` implies Required for compatibility; without a key it is Optional.
+Never trust a signing key automatically from an unauthenticated connection.
 
 ```bash
 export GS_HUB_URL=https://hub.example.org
-export GS_HUB_PUBLIC_KEY="$HOME/.config/gaussiansplat/hub-public.pem"
+export GS_HUB_SIGNATURE=optional
+# Set GS_HUB_PUBLIC_KEY to a trusted PEM path if models are signed.
 read -rsp 'Hub API key: ' GS_API_KEY; echo
 export GS_API_KEY
 ```
@@ -136,7 +140,7 @@ dotnet run -c Release --project samples/StereoKit.TextTo3D -- generate \
 Use `idol` or `unisharp` and the corresponding registered service ID for Object or Scene.
 The prompt is sent as `source_prompt` for image generators and `prompt` for free Art.
 The app opens a StereoKit window, displays the job state, polls on a background worker,
-verifies and downloads the signed result, then draws it in the same window. An animated
+verifies and downloads the checked result, then draws it in the same window. An animated
 GLB starts looping automatically. There is no manual file transfer and no direct LLM or
 image provider API call. Generation is initiated from the CLI in this first sample; an
 in-window prompt editor or Android APK is not included yet.
@@ -190,7 +194,7 @@ use the same component. This development path retains the StereoKit projects.
 
 The UPM Examples sample and existing source installer include [Unity.Hub](Unity.Hub/README.md),
 [Unity.TextTo3D](Unity.TextTo3D/README.md), and [Unity.ImageTo3D](Unity.ImageTo3D/README.md).
-Use a trusted, pinned Hub v0.7.1 connection. Object-only for now; existing StereoKit
+Use a trusted HTTPS Hub connection. Object-only for now; existing StereoKit
 Scene support is unchanged. A [StereoKit.ImageTo3D](StereoKit.ImageTo3D/README.md)
 console entry point submits a local photograph. The generation API is now in
 shared Core, not sample-only. Test the compatibility assembly with:

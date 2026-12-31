@@ -1,9 +1,9 @@
 # GaussianSplat-DotNet
 
-**v0.2.6 — a C# / HLSL Gaussian splatting library for StereoKit (Linux / Meta Quest) and Unity 6 URP (desktop).**
+**v0.2.7 — a C# / HLSL Gaussian splatting library for StereoKit (Linux / Meta Quest) and Unity 6 URP (desktop).**
 Shared C# data processing, CPU sorting, adaptive Object selection, GLB animation and verified Hub communication. StereoKit and Unity are separate backends; neither requires MotionAI or VoiceEngine.
 
-[日本語](README.ja.md) | [Download Quest APK](https://github.com/takago/GaussianSplat-DotNet/releases/download/v0.2.6/GaussianSplat-Viewer-v0.2.6-arm64.apk) | [Release](https://github.com/takago/GaussianSplat-DotNet/releases/tag/v0.2.6) | [Library guide](docs/LIBRARY.md)
+[日本語](README.ja.md) | [Download Quest APK](https://github.com/takago/GaussianSplat-DotNet/releases/download/v0.2.7/GaussianSplat-Viewer-v0.2.7-arm64.apk) | [Release](https://github.com/takago/GaussianSplat-DotNet/releases/tag/v0.2.7) | [Library guide](docs/LIBRARY.md)
 
 - PLY/SPLAT/SPZ v4 (extension-free): adaptive Scene and Object selection in the unified Viewer; self-contained Gaussian GLB: static geometry and node TRS animation.
 - Predictive Screen Area selection for dynamic scenes: Directional prefetch, shared Jacobian projection and fixed-capacity top-K heap; Fast/Legacy, Dual camera and OFF remain available to developers through settings and the library API.
@@ -27,15 +27,15 @@ The Viewer is a reference application, not a library dependency. See [C# example
 
 ## Unity quick start
 
-Create a **Unity 6 Universal 3D (URP)** project. Use the local UPM tarball (`jp.takago.gaussiansplat-0.2.6.tgz`, available as a release asset if published), or build from source:
+Create a **Unity 6 Universal 3D (URP)** project. Use the local UPM tarball (`jp.takago.gaussiansplat-0.2.7.tgz`, available as a release asset if published), or build from source:
 
 ```sh
-git clone --branch v0.2.6 https://github.com/takago/GaussianSplat-DotNet.git
+git clone --branch v0.2.7 https://github.com/takago/GaussianSplat-DotNet.git
 cd GaussianSplat-DotNet
 make unity-package
 ```
 
-In Package Manager, install `dist/jp.takago.gaussiansplat-0.2.6.tgz` from tarball and import the **Examples** sample. Choose **GaussianSplat > Samples > Robot animation**, then Play. Hub Objects, Text to 3D and Image to 3D are available in the same menu. Existing source-installed Unity projects should use `bash samples/Unity.Animation/install.sh --update /path/to/project` instead, preserving GUIDs; do not combine installation methods.
+In Package Manager, install `dist/jp.takago.gaussiansplat-0.2.7.tgz` from tarball and import the **Examples** sample. Choose **GaussianSplat > Samples > Robot animation**, then Play. Hub Objects, Text to 3D and Image to 3D are available in the same menu. Existing source-installed Unity projects should use `bash samples/Unity.Animation/install.sh --update /path/to/project` instead, preserving GUIDs; do not combine installation methods.
 
 ```csharp
 using GaussianSplat.Unity;
@@ -44,14 +44,14 @@ var model = await GaussianSplatPlayer.CreateAsync(path, gaussianShader);
 await model.LoadAsync(otherPath);
 ```
 
-The file paths may be local SPZ/PLY/SPLAT or supported GLB; `Destroy(model.gameObject)` removes the model. See the [Unity integration guide](docs/UNITY.md) for setup, full C# example, security and limitations. Hub generation is centralized in [GaussianSplat-Hub](https://github.com/takago/GaussianSplat-Hub) v0.7.1. Models are verified before display. The initial Unity target is desktop, not Quest/IL2CPP or multiview XR.
+The file paths may be local SPZ/PLY/SPLAT or supported GLB; `Destroy(model.gameObject)` removes the model. See the [Unity integration guide](docs/UNITY.md) for setup, full C# example, security and limitations. Hub generation is centralized in [GaussianSplat-Hub](https://github.com/takago/GaussianSplat-Hub) v0.7.1 or later; use v0.7.3 for the keyless HTTPS deployment. Models are checked before display. The initial Unity target is desktop, not Quest/IL2CPP or multiview XR.
 
 ## Linux quick start
 
 Install .NET 10 SDK, make, bash, Python 3, NumPy and working graphics drivers.
 
 ```sh
-git clone --branch v0.2.6 https://github.com/takago/GaussianSplat-DotNet.git
+git clone --branch v0.2.7 https://github.com/takago/GaussianSplat-DotNet.git
 cd GaussianSplat-DotNet
 make build
 ./run.sh --server-viewer
@@ -64,17 +64,17 @@ Use `./run.sh --help` for options; `--inspect` reads metadata without graphics.
 
 ## Quest quick start
 
-Enable Quest developer mode and install ADB on your PC. Connect the headset by USB, download the [published APK](https://github.com/takago/GaussianSplat-DotNet/releases/download/v0.2.6/GaussianSplat-Viewer-v0.2.6-arm64.apk), and install it:
+Enable Quest developer mode and install ADB on your PC. Connect the headset by USB, download the [published APK](https://github.com/takago/GaussianSplat-DotNet/releases/download/v0.2.7/GaussianSplat-Viewer-v0.2.7-arm64.apk), and install it:
 
 ```sh
 adb devices
-adb install -r GaussianSplat-Viewer-v0.2.6-arm64.apk
+adb install -r GaussianSplat-Viewer-v0.2.7-arm64.apk
 ```
 
 Updating an existing installation requires the same signing key. To build from source instead, install the .NET 10 Android workload and Android SDK/JDK. Clone the repository for the build and model-transfer scripts:
 
 ```sh
-git clone --branch v0.2.6 https://github.com/takago/GaussianSplat-DotNet.git
+git clone --branch v0.2.7 https://github.com/takago/GaussianSplat-DotNet.git
 cd GaussianSplat-DotNet
 ```
 
@@ -145,7 +145,7 @@ Exact old Fast presets upgrade to Fast; exact old Balanced/High presets upgrade 
 
 Choose Object quality at load time. LocalCoverageFineAdaptive retains all valid Gaussians without scale correction if they fit. Only distinct feasible budgets are offered; small models use Full automatically and GLB must fit in full. Pickers show source counts, not retained draw counts. Capacity and device memory can limit loading. Optional capacity controls are collapsed by default. See [Object quality policy](docs/V021-OBJECT-QUALITY.md).
 
-APK: `dist/GaussianSplat-Viewer-v0.2.6-arm64.apk`; app ID `jp.takago.gaussiansplat.viewer`.
+APK: `dist/GaussianSplat-Viewer-v0.2.7-arm64.apk`; app ID `jp.takago.gaussiansplat.viewer`.
 
 ## GaussianArt samples
 
@@ -206,4 +206,4 @@ The standard interactive Viewer uses AdaptiveRoundedRect and keeps legacy algori
 
 ### Development Hub TLS and distribution notices
 
-For Unity and StereoKit Hub samples, TLS validation defaults to ON. Only on a controlled development LAN, `export GS_HUB_VERIFY_TLS=0` explicitly bypasses HTTPS certificate checking. Restore with `unset GS_HUB_VERIFY_TLS`. Pinned model signatures and hashes are still verified; API keys/images can nevertheless be intercepted. Prefer a trusted private CA. See [Unity guide](docs/UNITY.md) and [third-party notices](docs/THIRD-PARTY-NOTICES.md). Keep the APK notices ZIP with the APK when redistributing.
+For Unity and StereoKit Hub samples, TLS uses the runtime/platform trust store by default. A keyless HTTPS setup needs only `GS_HUB_URL` and `GS_API_KEY` (where authentication is required); install the CA through the platform. `GS_HUB_SIGNATURE=optional|required|disabled` controls content signatures. Without an explicit setting, a supplied `GS_HUB_PUBLIC_KEY` retains Required for compatibility; without a key the default is Optional. Optional rejects any bad or untrusted signature. SHA-256 and model validation remain enabled in all modes. Only on a controlled development LAN, `GS_HUB_VERIFY_TLS=0` disables TLS validation per connection; restore with `unset GS_HUB_VERIFY_TLS`. Without authenticated TLS and required signatures, content origin is not guaranteed. See [Unity guide](docs/UNITY.md) and [third-party notices](docs/THIRD-PARTY-NOTICES.md). Keep the APK notices ZIP with the APK when redistributing.

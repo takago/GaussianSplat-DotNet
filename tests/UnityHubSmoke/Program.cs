@@ -46,7 +46,7 @@ static async Task CheckTlsTransport(ServerProfile profile,string cacheRoot,strin
         }
         finally {cts.Cancel();listener.Stop();await server;}
     }
-    await One(true);await One(false);
+    await One(true);await One(false);await One(true); // bypass must not affect a new client
 }
 static HttpResponseMessage Json(string data,HttpStatusCode status=HttpStatusCode.OK)=>new(status){Content=new StringContent(data,Encoding.UTF8,"application/json")};
 static string B64(byte[] data)=>Convert.ToBase64String(data).TrimEnd('=').Replace('+','-').Replace('/','_');
@@ -69,7 +69,43 @@ try {
     using(var real=new RemoteClient(devProfile,root,new FakeHandler(_=>Json(unsignedEnvelope.ToJsonString())))) {
         await Reject(()=>real.DetailAsync("scene",fixtureId),"TLS bypass still rejects unsigned manifests");
     }
-    await Reject(()=>Task.FromResult((devProfile with {Signature=SignaturePolicy.Disabled}).BaseUri()),"Unity cannot disable model signatures with TLS bypass");
+    var optional=actualProfile with {Signature=SignaturePolicy.Optional,PublicKeyPem=""};
+    Check(optional.BaseUri().Scheme=="https"&&optional.TransportWarning()==null,"keyless Unity Optional profile uses verified TLS");
+    Check(optional.AcceptsManifestTrust("Unsigned")&&!optional.AcceptsManifestTrust("Unchecked")&&!actualProfile.AcceptsManifestTrust("Unsigned"),"manifest display policy");
+    await Reject(()=>Task.FromResult((actualProfile with {PublicKeyPem=""}).BaseUri()),"Required still requires trusted key");
+    using(var real=new RemoteClient(optional,root,new FakeHandler(_=>Json(unsignedEnvelope.ToJsonString()))))
+        Check((await real.DetailAsync("scene",fixtureId)).Trust=="Unsigned","Optional accepts unsigned");
+    using(var real=new RemoteClient(optional,root,new FakeHandler(_=>Json(envelope.ToJsonString()))))
+        await Reject(()=>real.DetailAsync("scene",fixtureId),"Optional without key rejects signed content");
+    var pinnedOptional=actualProfile with {Signature=SignaturePolicy.Optional};
+    using(var real=new RemoteClient(pinnedOptional,root,new FakeHandler(_=>Json(envelope.ToJsonString()))))
+        Check((await real.DetailAsync("scene",fixtureId)).Trust=="Verified","Optional verifies valid ES256");
+    var invalidEnvelope=JsonNode.Parse(envelope.ToJsonString())!.AsObject();
+    string[] sigParts=invalidEnvelope["signature"]!.GetValue<string>().Split('.');
+    sigParts[2]=(sigParts[2][0]=='A'?"B":"A")+sigParts[2][1..];invalidEnvelope["signature"]=string.Join(".",sigParts);
+    using(var real=new RemoteClient(pinnedOptional,root,new FakeHandler(_=>Json(invalidEnvelope.ToJsonString()))))
+        await Reject(()=>real.DetailAsync("scene",fixtureId),"Optional rejects invalid ES256");
+    var disabled=optional with {Signature=SignaturePolicy.Disabled,VerifyTls=false};
+    Check(disabled.BaseUri().Scheme=="https"&&disabled.AcceptsManifestTrust("Unchecked")&&disabled.TransportWarning()!=null,"explicit Disabled + TLS bypass warning");
+    Check((optional with {VerifyTls=false}).TransportWarning()!=null,"Optional + TLS bypass warning");
+    using(var real=new RemoteClient(disabled,root,new FakeHandler(_=>Json(envelope.ToJsonString()))))
+        Check((await real.DetailAsync("scene",fixtureId)).Trust=="Unchecked","explicit Disabled skips signature only");
+    // Test the common environment factory without using real credentials.
+    var envNames=new[]{"GS_HUB_URL","GS_HUB_PUBLIC_KEY","GS_HUB_SIGNATURE","GS_API_KEY","GS_HUB_VERIFY_TLS","GS_HUB_ALLOW_LOOPBACK_HTTP"};
+    var saved=envNames.ToDictionary(n=>n,n=>Environment.GetEnvironmentVariable(n));
+    try {
+        foreach(var n in envNames)Environment.SetEnvironmentVariable(n,null);
+        Environment.SetEnvironmentVariable("GS_HUB_URL","https://test.invalid");
+        Environment.SetEnvironmentVariable("GS_API_KEY","fixture-key");
+        Check(ServerProfile.FromHubEnvironment("test",true).Signature==SignaturePolicy.Optional,"environment default is keyless Optional");
+        Directory.CreateDirectory(root);string pub=Path.Combine(root,"test-public.pem");File.WriteAllText(pub,actualProfile.PublicKeyPem);
+        Environment.SetEnvironmentVariable("GS_HUB_PUBLIC_KEY",pub);
+        Check(ServerProfile.FromHubEnvironment("test").Signature==SignaturePolicy.Required,"legacy pinned environment retains Required");
+        Environment.SetEnvironmentVariable("GS_HUB_SIGNATURE","optional");
+        Check(ServerProfile.FromHubEnvironment("test").Signature==SignaturePolicy.Optional,"explicit Optional with trusted key");
+        Environment.SetEnvironmentVariable("GS_HUB_SIGNATURE","bad");
+        await Reject(()=>Task.FromResult(ServerProfile.FromHubEnvironment("test")),"invalid signature setting rejected");
+    }finally{foreach(var n in envNames)Environment.SetEnvironmentVariable(n,saved[n]);}
     await Reject(()=>Task.FromResult((devProfile with {Url="http://test.invalid"}).BaseUri()),"TLS bypass does not permit plain HTTP");
     using var key=ECDsa.Create(ECCurve.NamedCurves.nistP256);
     var profile=new ServerProfile{Url="https://test.invalid/root",ApiKey="test-key",Signature=SignaturePolicy.Required,PublicKeyPem=key.ExportSubjectPublicKeyInfoPem()};
@@ -97,6 +133,27 @@ try {
         if(route=="/root/v1/jobs/"+id)return Json(JsonSerializer.Serialize(new{id,status="completed",phase="done",result=new{id=badResult?Guid.NewGuid():id,kind="object",format="spz"}}));
         throw new InvalidOperationException("Unexpected test route");
     });
+    // Actual HubObjects API (including WaitAsync) must work without a signing key.
+    // These are transport fixtures, not real geometry/decoder tests.
+    foreach(string fmt in new[]{"spz","glb"}) {
+        var unsignedId=Guid.NewGuid();
+        var unsignedObject=JsonSerializer.Serialize(new{manifest=new{schema="gaussiansplat.manifest.v1",id=unsignedId,kind="object",revision=1,name="Unsigned demo",format=fmt,animated=fmt=="glb",gaussian_count=3,coordinate_system=fmt=="spz"?"RDF":"glTF_Y_UP",stored_coordinate_system="RUB",files=new{content=new{filename="model."+fmt,bytes=bytes.Length,sha256=Convert.ToHexStringLower(SHA256.HashData(bytes))}}},signature=(string?)null});
+        bool badBytes=true;
+        using var unsignedClient=new RemoteClient(optional,root,new FakeHandler(req=>{
+            string route=req.RequestUri!.AbsolutePath;
+            if(route=="/v1/objects/"+unsignedId)return Json(unsignedObject);
+            if(route=="/v1/objects/"+unsignedId+"/content")return new HttpResponseMessage(HttpStatusCode.OK){Content=new ByteArrayContent(badBytes?new byte[bytes.Length]:bytes)};
+            if(route=="/v1/jobs/"+unsignedId)return Json(JsonSerializer.Serialize(new{id=unsignedId,status="completed",phase="done",result=new{id=unsignedId,kind="object",format=fmt}}));
+            throw new InvalidOperationException("Unexpected unsigned test route");
+        }));
+        var unsignedHub=new HubObjects(unsignedClient);
+        await Reject(()=>unsignedHub.DownloadAsync(unsignedId),"unsigned "+fmt+" bad SHA-256 rejected");
+        badBytes=false;
+        var unsignedFile=await unsignedHub.DownloadAsync(unsignedId,expectedFormat:fmt);
+        Check(unsignedFile.Manifest.Trust=="Unsigned"&&File.ReadAllBytes(unsignedFile.Path).SequenceEqual(bytes),"unsigned "+fmt+" download");
+        Check((await unsignedHub.WaitAsync(unsignedId,_=>{},expectedFormat:fmt)).Cached,"unsigned "+fmt+" job result and cache");
+        await Reject(()=>unsignedHub.DownloadAsync(unsignedId,expectedFormat:fmt=="spz"?"glb":"spz"),"unsigned job format mismatch rejected");
+    }
     using var client=new RemoteClient(profile,root,handler);var hub=new HubObjects(client);
     Check((await client.TestConnectionAsync()).Contains("0.7.1"),"Hub info + pinned key");
     Check((await hub.ListAsync()).Items.Length==1,"signed list");

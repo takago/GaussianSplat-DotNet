@@ -7,23 +7,9 @@ internal static class HubSamples
     // generated packages, or sample settings files.
     internal static ServerProfile Profile(bool generation = false)
     {
-        string url = Environment.GetEnvironmentVariable("GS_HUB_URL")
-            ?? throw new InvalidOperationException("Set GS_HUB_URL.");
-        string pemPath = Environment.GetEnvironmentVariable("GS_HUB_PUBLIC_KEY")
-            ?? throw new InvalidOperationException("Set GS_HUB_PUBLIC_KEY to an independently trusted PEM file.");
-        string key = Environment.GetEnvironmentVariable("GS_API_KEY") ?? "";
-        if (generation && key.Length == 0) throw new InvalidOperationException("Set GS_API_KEY privately for generation.");
-        var uri = new Uri(url, UriKind.Absolute);
-        bool loopback = uri.IsLoopback && Environment.GetEnvironmentVariable("GS_HUB_ALLOW_LOOPBACK_HTTP") == "1";
-        if (uri.Scheme != "https" && !(uri.Scheme == "http" && loopback))
-            throw new InvalidOperationException("Use HTTPS (or explicitly enabled loopback HTTP over a trusted SSH tunnel).");
-        if (new FileInfo(pemPath).Length > 4096) throw new InvalidDataException("Public key PEM too large.");
-        var profile = new ServerProfile { Name = "Hub sample", Url = url, ApiKey = key,
-            VerifyTls = Environment.GetEnvironmentVariable("GS_HUB_VERIFY_TLS") != "0", AllowInsecureHttp = loopback, Signature = SignaturePolicy.Required,
-            PublicKeyPem = File.ReadAllText(pemPath) };
-        _ = profile.BaseUri(); // validate URL and P-256 public key
-        if (!profile.VerifyTls)
-            Console.Error.WriteLine("WARNING: TLS certificate verification OFF (development only). API keys and uploads may be intercepted. Model signatures remain required.");
+        var profile = ServerProfile.FromHubEnvironment("Hub sample", generation);
+        if (profile.TransportWarning() is string warning)
+            Console.Error.WriteLine("WARNING: " + warning);
         return profile;
     }
 

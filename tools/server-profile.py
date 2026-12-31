@@ -10,7 +10,9 @@ if a.signature=='required' and not a.public_key:p.error('Required signature need
 key=a.public_key.read_text() if a.public_key else ''
 if key and (not key.strip().startswith('-----BEGIN PUBLIC KEY-----') or not key.strip().endswith('-----END PUBLIC KEY-----')):p.error('Expected SPKI public key, never private key')
 api=getpass.getpass('API key (not echoed): ') if a.ask_key else ''
-if (a.insecure_http or a.ignore_tls) and api:print('WARNING: API key can be stolen on unverified transport. Use a trusted isolated development network.')
+if u.scheme=='http' or a.ignore_tls:
+    print('WARNING: API keys and requests may be intercepted on unverified transport.')
+    if a.signature!='required':print('WARNING: Content source is not guaranteed.')
 out=pathlib.Path(a.output);out.parent.mkdir(parents=True,exist_ok=True)
 items=json.loads(out.read_text()) if a.append and out.exists() else []
 if not isinstance(items,list) or len(items)>=20:p.error('Invalid existing profile list or too many profiles')

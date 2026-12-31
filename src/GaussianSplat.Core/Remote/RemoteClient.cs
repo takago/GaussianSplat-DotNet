@@ -34,6 +34,8 @@ public sealed class RemoteClient : IDisposable
         var handler=new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false,AutomaticDecompression=DecompressionMethods.None};
         try
         {
+            // Leave the handler's default certificate and hostname validation intact:
+            // the runtime uses the platform trust store; no Hub-specific CA is imported.
             if(!profile.VerifyTls)
                 handler.ServerCertificateCustomValidationCallback=(_,_,_,_)=>true;
             return handler;
@@ -41,6 +43,7 @@ public sealed class RemoteClient : IDisposable
         catch { handler.Dispose();throw; } // unsupported runtime: fail, never silently fall back
     }
     public void Dispose()=>http.Dispose();
+    internal bool AcceptsManifestTrust(string trust)=>profile.AcceptsManifestTrust(trust);
     private static string Collection(string kind)=>kind switch{"scene"=>"scenes","object"=>"objects",_=>throw new ArgumentException("Invalid collection.")};
     private static string Route(string kind,Guid id)=>"v1/"+Collection(kind)+"/"+id.ToString("D");
     private async Task<HttpResponseMessage> Get(string route,CancellationToken ct,HttpContent? body=null,HttpStatusCode? expected=null)

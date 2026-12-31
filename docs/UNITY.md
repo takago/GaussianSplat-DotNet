@@ -1,8 +1,8 @@
 # Unity 6 URP integration / Unityへの組み込み
 
-GaussianSplat-DotNet v0.2.6: local static Object models (SPZ v4 without
+GaussianSplat-DotNet v0.2.7: local static Object models (SPZ v4 without
 extensions, PLY, SPLAT), Gaussian GLB node animation, initial-pose authoring
-preview, asynchronous model replacement, signed Hub Object retrieval,
+preview, asynchronous model replacement, Hub Object retrieval with signature policy,
 TextTo3D and ImageTo3D. The shared .NET Standard 2.1 compatibility assembly
 uses Core source; do not import the .NET 10 Core DLL alongside it.
 
@@ -16,18 +16,18 @@ StereoKit's existing Linux/Quest Scene support is independent and retained.
 
 1. Create a Universal 3D (URP) project in Unity 6. URP must already be installed
    and configured; the package leaves the Editor-specific URP version alone.
-2. Download `jp.takago.gaussiansplat-0.2.6.tgz` from the
-   [release](https://github.com/takago/GaussianSplat-DotNet/releases/tag/v0.2.6)
+2. Download `jp.takago.gaussiansplat-0.2.7.tgz` from the
+   [release](https://github.com/takago/GaussianSplat-DotNet/releases/tag/v0.2.7)
    if the binary asset has been published, or build locally from the matching
    source tag with .NET 10 SDK, Python 3 and make:
 
    ```sh
-   git clone --branch v0.2.6 https://github.com/takago/GaussianSplat-DotNet.git
+   git clone --branch v0.2.7 https://github.com/takago/GaussianSplat-DotNet.git
    cd GaussianSplat-DotNet
    make unity-package
    ```
 
-   Output: `dist/jp.takago.gaussiansplat-0.2.6.tgz`. The tarball contains the
+   Output: `dist/jp.takago.gaussiansplat-0.2.7.tgz`. The tarball contains the
    compatibility DLL, three restored managed dependencies, source scripts,
    shader, package metadata and an optional Examples sample. Unity's Newtonsoft
    package is resolved by UPM, not copied as a DLL. Review exact dependency
@@ -104,20 +104,28 @@ subset, not ordinary mesh GLB or skinning.
 
 ## Hub / 生成・取得
 
-Use Hub v0.7.1 and the environment of the Unity Editor process:
+Use Hub v0.7.3 for keyless HTTPS, or a compatible signed Hub (v0.7.1+).
+Configure the environment of the Unity Editor process:
 
 ```sh
 export GS_HUB_URL=https://hub.example.org
-export GS_HUB_PUBLIC_KEY="$HOME/Downloads/public-key.pem"
 read -rsp 'Hub API key: ' GS_API_KEY; echo
 export GS_API_KEY
+export GS_HUB_SIGNATURE=optional
 ```
 
-Obtain the pinned public key from the administrator or an existing trusted
-server profile. TLS certificate validation is enabled by default; pinned ES256
-verification and SHA-256 asset checks remain required. Never use the Hub private
-signing key. Explicit loopback HTTP for a trusted SSH
-tunnel is supported with `GS_HUB_ALLOW_LOOPBACK_HTTP=1`. Do not put admin keys
+TLS certificate and hostname validation are enabled by default through the
+runtime HTTP handler and platform trust store. Install your organization's CA
+through the OS; Caddy or another reverse proxy may terminate TLS at the Hub.
+For unsigned content no signing key file is needed. For a signed manifest,
+Optional still requires a separately trusted P-256 public key; set
+`GS_HUB_PUBLIC_KEY` to its PEM file. Never use the Hub private signing key.
+Required rejects unsigned manifests; Optional accepts unsigned but rejects
+invalid or untrusted signatures; Disabled explicitly skips signature checks.
+SHA-256 asset checks and model decoding/validation remain mandatory in all modes.
+If `GS_HUB_SIGNATURE` is unset, an existing public-key path implies Required;
+otherwise the default is Optional. Explicit loopback HTTP for a trusted SSH
+tunnel requires `GS_HUB_ALLOW_LOOPBACK_HTTP=1`. Do not put admin keys
 in Unity scenes/prefabs, release assets or client builds for untrusted users.
 
 For a controlled development LAN with a self-signed HTTPS certificate only:
@@ -129,12 +137,17 @@ export GS_HUB_VERIFY_TLS=0  # explicit opt-in before launching Unity
 
 For custom C# use `ServerProfile.VerifyTls = false` (object initializer).
 This changes only the specific HTTP client; it does not change Unity's or the
-OS's global TLS policy, permit HTTP, or disable content signatures. The Unity
-Console warns when this option is used. A TLS bypass permits server impersonation
-and interception of API keys, prompts, images and job responses even when model
-signatures are still verified. Prefer installing your private CA. Support depends
-on the runtime HTTP handler; desktop Unity must be tested, Unity XR/IL2CPP is not
-verified.
+OS's global TLS policy, permit HTTP, or change the configured signature policy.
+The Unity Console warns when unauthenticated transport is selected. A TLS bypass
+permits server impersonation and interception of API keys, prompts, images and
+job responses even with Required signatures. Optional and Disabled cannot
+guarantee content origin in that case. The runtime HTTP handler must actually
+support the platform trust store and per-client callback; verify desktop Unity.
+On Quest/Android, system roots and user-added roots are different; the default
+Android application trust configuration does not automatically trust user-added
+CAs on modern Android. No new trust-anchor override or bundled CA is supplied.
+Verify the actual device trust store before disabling Hub signatures. Unity
+XR/IL2CPP is not verified.
 
 Launch Unity from that environment. Choose Hub Objects, Text to 3D (Hub) or
 Image to 3D (Hub) under GaussianSplat > Samples, then Play. Discovery refreshes
@@ -152,8 +165,12 @@ var model = await hub.CreateAsync(objectId, gaussianShader, ct: ct);
 ```
 
 `objectId` is a Guid from the verified Object catalogue; `ct` is a cancellation
-token. Generation APIs use the same `HubGeneration` and `HubObjects` Core
-classes as StereoKit. See the repository's [sample source](https://github.com/takago/GaussianSplat-DotNet/tree/v0.2.6/samples).
+token. To display a result returned by this client's `Objects.WaitAsync` or
+`Objects.DownloadAsync`, call `hub.DisplayDownloadedAsync(file, shader, ct: ct)`;
+the legacy static `GaussianHubClient.DisplayAsync` remains signature-required.
+Do not pass a fabricated or independently downloaded file to the convenience API.
+Generation APIs use the same `HubGeneration` and `HubObjects` Core
+classes as StereoKit. See the repository's [sample source](https://github.com/takago/GaussianSplat-DotNet/tree/v0.2.7/samples).
 The Editor, UPM package import, Hub live requests and Quest regression are
 manual tests, separate from `make unity-test` (CPU and mock package checks).
 

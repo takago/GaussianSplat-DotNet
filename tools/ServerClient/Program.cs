@@ -3,6 +3,7 @@ using GaussianSplat.Core.Remote;
 try {
     if(args.Length<2){Console.WriteLine("ServerClient PROFILE_JSON CACHE [test|scene|object] [UUID] [PROFILE_INDEX]");return 2;}
     var profiles=ServerProfiles.Load(args[0]);int index=args.Length>=5?int.Parse(args[4]):0;
+    if(profiles[index].TransportWarning() is string warning)Console.Error.WriteLine("WARNING: "+warning);
     using var c=new RemoteClient(profiles[index],args[1]);using var cancel=new CancellationTokenSource();Console.CancelKeyPress+=(s,e)=>{e.Cancel=true;cancel.Cancel();};var ct=cancel.Token;
     string kind=args.Length>=3?args[2]:"test";
     Console.WriteLine(await c.TestConnectionAsync(ct));if(kind=="test")return 0;

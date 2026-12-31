@@ -10,10 +10,10 @@ public sealed class HubObjects {
     public Task<RemotePage> ListAsync(string query="",int offset=0,CancellationToken ct=default)=>remote.ListAsync("object",query,offset,ct);
     public async Task<RemoteDownload> DownloadAsync(Guid id,CancellationToken ct=default,Action<RemoteProgress>? progress=null,string? expectedFormat=null) {
         var manifest=await remote.DetailAsync("object",id,ct).ConfigureAwait(false);
-        if(manifest.Trust!="Verified")throw new InvalidDataException("Hub Object requires a verified signature.");
-        if(expectedFormat!=null&&manifest.Format!=expectedFormat)throw new InvalidDataException("Job result format differs from signed manifest.");
+        if(!remote.AcceptsManifestTrust(manifest.Trust))throw new InvalidDataException("Hub Object does not satisfy the signature policy.");
+        if(expectedFormat!=null&&manifest.Format!=expectedFormat)throw new InvalidDataException("Job result format differs from manifest.");
         var file=await remote.DownloadAsync(manifest,progress,ct).ConfigureAwait(false);
-        if(file.Manifest.Trust!="Verified")throw new InvalidDataException("Verified signature required after re-fetch.");
+        if(!remote.AcceptsManifestTrust(file.Manifest.Trust))throw new InvalidDataException("Signature policy not satisfied after re-fetch.");
         return file;
     }
     public async Task<RemoteDownload> WaitAsync(Guid jobId,Action<string> report,CancellationToken ct=default,Action<RemoteProgress>? progress=null,string? expectedFormat=null) {

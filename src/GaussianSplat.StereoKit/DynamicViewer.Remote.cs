@@ -73,7 +73,7 @@ public sealed partial class DynamicViewer
         UI.Label(editPem.Length>0?"Trusted public key installed":"No trusted public key");
         UI.Label("Import PEM via servers.json");
         if(editPem.Length>0&&UI.Button("Remove trusted key"))editPem="";
-        if(!editTls||editHttp)UI.Label("Unsafe transport: API key may leak");
+        if(Edited().TransportWarning() is string warning)UI.Label(warning);
         if(UI.Button("Test settings"))StartRemote(async(c,ct)=>new(await c.TestConnectionAsync(ct)),Edited());
         if(UI.Button("Save settings"))SaveServer(false);if(!editNew){UI.SameLine();if(UI.Button("Save as new"))SaveServer(true);}
         if(UI.Button("Cancel settings")){remoteSettings=false;remoteStatus="";}
@@ -92,7 +92,7 @@ public sealed partial class DynamicViewer
         else if(UI.Button("Add server"))EditServer(null);
         if(UI.Button("Import servers.json (replace)"))ImportServers();
         if(CurrentServer is { } current){
-            UI.Label(current.VerifyTls&&!current.AllowInsecureHttp?"TLS verification ON":"Check transport security");
+            UI.Label(current.TransportWarning()??"TLS verification ON");
             if(UI.Button("Test connection"))StartRemote(async(c,ct)=>new(await c.TestConnectionAsync(ct)));
             if(remoteSelected is { } selected){
                 UI.Label(ShortName(selected.Name,30));UI.Label($"{selected.Format.ToUpperInvariant()} | {selected.GaussianCount:N0} | {selected.Trust}");
