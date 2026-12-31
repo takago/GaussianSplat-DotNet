@@ -6,9 +6,10 @@ plane approximation, not exact volumetric clipping. Existing default materials
 retain the original per-splat alpha.
 
 - Unity URP: GaussianSplat > Samples > Gaussian Summoning. Local bundled robot
-  or verified Hub Object; replay without a generation request.
+  or verified Hub Object; text/image generation while the circle rotates;
+  resume by job UUID and replay without a generation request.
 - StereoKit desktop Simulator/PC XR: new StereoKit.Summoning sample, local or
-  Hub UUID, replay and normal hand grabbing after appearance.
+  Hub UUID, text/image generation or job resume, replay and normal hand grabbing after appearance.
 - No change to Hub API, TLS, signature verification or credentials. The Quest
   Viewer APK is unchanged in scope apart from shader/version; the new sample
   is not yet integrated into that APK. Unity XR and Quest performance unverified.

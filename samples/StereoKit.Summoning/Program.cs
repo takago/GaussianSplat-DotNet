@@ -6,33 +6,69 @@ using System.Diagnostics;
 using N=System.Numerics;
 
 // Desktop Simulator or PC OpenXR. The Android Viewer APK does not host this sample yet.
-if(args.Length<4 || args.Length>6 || args[0] is not ("local" or "hub")) {
-    Console.Error.WriteLine("Summoning local MODEL|hub UUID CIRCLE.glb ASSETS [BUDGET] [--xr]");return 2;
-}
-bool xr=args.Skip(4).Contains("--xr");
-string[] budgetArgs=args.Skip(4).Where(a=>a!="--xr").ToArray();
-if(budgetArgs.Length>1 || (budgetArgs.Length==1 && !int.TryParse(budgetArgs[0],out _))) return 2;
+if(args.Length==0) { Usage(); return 2; }
+string mode=args[0];
+int required=mode switch {"local" or "hub" or "resume"=>4,"text"=>7,"image"=>6,_=>-1};
+if(required<0 || args.Length<required || args.Length>required+2) { Usage();return 2; }
+string[] options=args.Skip(required).ToArray();
+bool xr=options.Contains("--xr");
+string[] budgetArgs=options.Where(a=>a!="--xr").ToArray();
+if(options.Count(a=>a=="--xr")>1 || budgetArgs.Length>1 || (budgetArgs.Length==1 && !int.TryParse(budgetArgs[0],out _))) return 2;
 int budget=budgetArgs.Length==0?50_000:int.Parse(budgetArgs[0]);
 if(budget<1 || budget>FixedObjectLoader.MaxRenderRecords) return 2;
-if(!SK.Initialize(new SKSettings {appName="Gaussian Summoning",assetsFolder=Path.GetFullPath(args[3]),mode=xr?AppMode.XR:AppMode.Simulator}))return 1;
+string circlePath=args[required-2],assetsPath=args[required-1];
+Guid remoteId=Guid.Empty;
+if(mode!="local" && (!Guid.TryParse(args[1],out remoteId)||remoteId==Guid.Empty)) { Usage();return 2; }
+if(!SK.Initialize(new SKSettings {appName="Gaussian Summoning",assetsFolder=Path.GetFullPath(assetsPath),mode=xr?AppMode.XR:AppMode.Simulator}))return 1;
 using var cancel=new CancellationTokenSource();
 Task<(GltfScene scene,GltfPlayer player)>? work=null;
 GaussianRenderer? circle=null,target=null;
 try {
     var shader=Shader.FromFile("gaussian.hlsl.sks")??Shader.FromFile("gaussian.sks")??throw new InvalidOperationException("Run make build.");
-    var cs=GltfScene.Load(args[2],50_000);var cp=cs.CreatePlayer(1.55f);cp.Evaluate(cs.Clips.Length>0?0:-1,0);
+    var cs=GltfScene.Load(circlePath,50_000);var cp=cs.CreatePlayer(1.55f);cp.Evaluate(cs.Clips.Length>0?0:-1,0);
     circle=new GaussianRenderer(cs.Model,shader,cs.ColorSpace=="srgb_rec709_display",scene:cs,player:cp){AsyncSort=false};
-    string status="Loading Object...";
+    string status="Loading Object..."; string jobLabel="";
+    void Report(string s) { Volatile.Write(ref status,s); Console.WriteLine(s); }
     work=Task.Run(async ()=> {
         string path=args[1]; int? expected=null;
-        if(args[0]=="hub") {
-            var profile=ServerProfile.FromHubEnvironment("Summoning");
+        if(mode!="local") {
+            var profile=ServerProfile.FromHubEnvironment("Summoning",mode is "text" or "image" or "resume");
             if(profile.TransportWarning() is string warning)Console.Error.WriteLine(warning);
             string cache=Environment.GetEnvironmentVariable("GS_HUB_CACHE")??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),".cache","gaussiansplat-samples");
             using var remote=new RemoteClient(profile,cache);
-            var info=await remote.TestConnectionAsync(cancel.Token); Volatile.Write(ref status,info);
-            var manifest=await remote.DetailAsync("object",Guid.Parse(args[1]),cancel.Token);
-            var file=await remote.DownloadAsync(manifest,ct:cancel.Token);path=file.Path;expected=file.Manifest.GaussianCount;
+            Report(await remote.TestConnectionAsync(cancel.Token));
+            var objects=new HubObjects(remote);
+            RemoteDownload file;
+            if(mode=="hub") file=await objects.DownloadAsync(remoteId,cancel.Token);
+            else {
+                var jobs=objects.Jobs;
+                Guid job=remoteId; string? format=null;
+                if(mode=="text" || mode=="image") {
+                    string model=mode=="text"?args[2]:"idol";
+                    var choice=await jobs.ResolveAsync(remoteId,model,cancel.Token,Report);
+                    if(!choice.Supported || !choice.Available || choice.Kind!="object") throw new InvalidDataException("Expected available Object generator.");
+                    string name=HubGeneration.MakeName(args[mode=="text"?3:2],Environment.GetEnvironmentVariable("GS_HUB_APPEND_TIMESTAMP")!="0");
+                    format=choice.Format;
+                    if(mode=="text") {
+                        Report(choice.Mock?"Submitting mock generation...":"Submitting text generation...");
+                        job=await jobs.Submit(choice,name,args[4],cancel.Token);
+                    } else {
+                        string photo=args[3];
+                        string media=Path.GetExtension(photo).ToLowerInvariant() switch {".png"=>"image/png",".jpg" or ".jpeg"=>"image/jpeg",_=>throw new ArgumentException("Choose JPEG or PNG.")};
+                        byte[] image;
+                        using(var stream=File.OpenRead(photo)) {
+                            if(stream.Length<=0 || stream.Length>32*1024*1024)throw new InvalidDataException("Invalid image size.");
+                            image=new byte[(int)stream.Length]; await stream.ReadExactlyAsync(image,cancel.Token);
+                            if(stream.ReadByte()!=-1)throw new InvalidDataException("Image changed during reading.");
+                        }
+                        Report(choice.Mock?"Submitting mock generation...":"Submitting image generation...");
+                        job=await jobs.SubmitImage(choice,name,image,media,cancel.Token);
+                    }
+                }
+                Volatile.Write(ref jobLabel,$"Job ID: {job:D}"); Console.WriteLine($"Job ID: {job:D}");
+                file=await objects.WaitAsync(job,Report,cancel.Token,p=>Volatile.Write(ref status,$"Downloading {p.Received:N0}/{p.Total:N0}"),format);
+            }
+            path=file.Path;expected=file.Manifest.GaussianCount; Report("Verified Object; decoding...");
         }
         bool glb=ViewerRenderPolicy.IsGlb(path);
         var scene=glb?GltfScene.Load(path,budget):FixedObjectLoader.ToScene(FixedObjectLoader.Load(path,budget,token:cancel.Token));
@@ -71,7 +107,8 @@ try {
             circle.Draw(Matrix.TRS(anchor,Quat.Identity,1));
         }
         UI.WindowBegin("Summoning",ref panel,new Vec2(.32f,0));UI.Label(Volatile.Read(ref status));
-        if(target==null && UI.Button("Cancel load"))cancel.Cancel();
+        var jobText=Volatile.Read(ref jobLabel); if(jobText.Length>0) UI.Label(jobText);
+        if(target==null && UI.Button("Cancel local wait"))cancel.Cancel();
         if(complete && !rising && player!=null && target!=null && UI.Button("Replay")) {
             player.Evaluate(player.Scene.Clips.Length>0?0:-1,0);target.SetPose(player);
             var b=player.Bounds();minY=b.Min.Y;maxY=b.Max.Y;grab.Reset();
@@ -81,8 +118,16 @@ try {
     })) {}
     return cancel.IsCancellationRequested?130:0;
 } catch(OperationCanceledException){return 130;}
-catch(Exception e){Console.Error.WriteLine("Summoning failed: "+e.GetType().Name+". Check model, shader and Hub settings.");return 1;}
+catch(Exception e){Console.Error.WriteLine("Summoning failed: "+HubGeneration.DescribeFailure(e)+" Check model, shader and Hub settings.");return 1;}
 finally {
     cancel.Cancel();try{work?.GetAwaiter().GetResult();}catch{}
     try{target?.CompleteSort();circle?.CompleteSort();}finally{SK.Shutdown();}
+}
+
+static void Usage() {
+    Console.Error.WriteLine("Summoning local MODEL CIRCLE.glb ASSETS [BUDGET] [--xr]\n"+
+        "Summoning hub OBJECT_UUID CIRCLE.glb ASSETS [BUDGET] [--xr]\n"+
+        "Summoning text SERVICE_UUID MODEL NAME PROMPT CIRCLE.glb ASSETS [BUDGET] [--xr]\n"+
+        "Summoning image SERVICE_UUID NAME PHOTO.jpg CIRCLE.glb ASSETS [BUDGET] [--xr]\n"+
+        "Summoning resume JOB_UUID CIRCLE.glb ASSETS [BUDGET] [--xr]");
 }

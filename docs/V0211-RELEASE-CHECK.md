@@ -10,7 +10,12 @@ Android versionCode 37; no new Quest app integration.
 - [ ] Test local robot and Hub SPZ/GLB on StereoKit Simulator/PC XR and Unity URP.
   Check rise starts invisible, plane stays fixed, lower edge does not visibly leak,
   bottom rests on plane, circle fades, GLB animation resumes; replay works.
-- [ ] Cancel failed download/loading; confirm previous Unity Object remains and no generation is submitted.
+- [ ] Cancel failed download/loading; confirm previous Unity Object remains and no generation is submitted by catalogue/replay operations.
+- [ ] On both backends, generate from text (Idol or GaussianArt) and a JPEG/PNG
+  (Idol), check the circle rotates during generation/download, the verified
+  result rises, and exactly one job is submitted. Check job UUID logging and
+  resume without new POST, cancellation, unavailable generator, failed job,
+  invalid image and ambiguous submission. Replay must not contact generation APIs.
 - [ ] Check rotated/scaled root placement, translucent edges, ordinary rendering
   with appearance disabled, and performance at 50k/100k/200k Gaussians.
 - [ ] Check previous Hub Objects, TextTo3D, ImageTo3D, reload, local animation and Scene.

@@ -14,6 +14,13 @@ Import only the matching Examples sample. Choose **GaussianSplat > Samples >
 Gaussian Summoning**, then Play. First click **Summon bundled robot (no Hub)**.
 For remote content, configure **GaussianSplat > Hub Settings**, then Search Hub
 Objects and click a result. Replay displayed Object repeats the effect.
+Use the **Text** or **Image** tab, refresh generators, select a service and model,
+enter an Object name and prompt or local JPEG/PNG path, then explicitly press
+Generate & summon. The circle rotates while the job runs. The image is sent only
+on submission. No direct LLM credentials are used. The Job UUID can be copied
+and resumed on the same Hub, without a second POST. Cancel stops the local wait,
+not the server job. If submission is ambiguous, inspect Hub history before retry.
+
 The sample uses the saved profile for the entire component lifetime. Configure
 quality and timing on the sample component before entering Play. The final
 Object is a normal GaussianSplatPlayer GameObject, usable with ordinary Transform.
@@ -39,6 +46,29 @@ dotnet run -c Release --project samples/StereoKit.Summoning -- \
     hub YOUR_OBJECT_UUID "$CIRCLE" "$ASSETS" 50000
 ```
 
+List actual service UUIDs and model names first:
+
+```sh
+dotnet run -c Release --project samples/StereoKit.TextTo3D -- list
+```
+
+To generate and summon (replace SERVICE_UUID with the selected service's UUID):
+
+```sh
+dotnet run -c Release --project samples/StereoKit.Summoning -- \
+    text SERVICE_UUID idol "Red dragon" "A small red dragon" "$CIRCLE" "$ASSETS" 50000
+
+dotnet run -c Release --project samples/StereoKit.Summoning -- \
+    image SERVICE_UUID "Photo Object" /path/to/photo.png "$CIRCLE" "$ASSETS" 50000
+
+dotnet run -c Release --project samples/StereoKit.Summoning -- \
+    resume JOB_UUID "$CIRCLE" "$ASSETS" 50000
+```
+
+For text, select an available Object generator such as `idol`,
+`gaussianart-static` or `gaussianart-animated` as returned by discovery.
+Image requires Idol. Generation is explicitly requested once; cancellation
+stops local waiting, not the server job. Copy the job ID for resume.
 Replay repeats the animation; normal hand grabbing is enabled after completion.
 The new sample is a desktop executable, not integrated into the Quest Viewer APK.
 
