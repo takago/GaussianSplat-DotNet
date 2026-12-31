@@ -1,4 +1,4 @@
-# Gaussian Summoning (v0.2.11 preview)
+# Gaussian Summoning (v0.2.12 preview)
 
 The bundled `magic-circle.glb` rotates while a verified Object loads. Once loaded,
 the Object rises through a fixed world-space plane for 3 seconds. The circle
@@ -9,7 +9,7 @@ No separate particle system or magic-circle service is required.
 ## Unity 6 URP
 
 Install the UPM package (maintainer: the local Git URL printed by `publish.sh
-prepare`; public release: `https://github.com/takago/GaussianSplat-DotNet.git#upm-v0.2.11`).
+prepare`; public release: `https://github.com/takago/GaussianSplat-DotNet.git#upm-v0.2.12`).
 Import only the matching Examples sample. Choose **GaussianSplat > Samples >
 Gaussian Summoning**, then Play. First click **Summon bundled robot (no Hub)**.
 For remote content, configure **GaussianSplat > Hub Settings**, then Search Hub
