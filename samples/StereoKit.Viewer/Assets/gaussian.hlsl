@@ -17,6 +17,12 @@
 //--splat_near_sigma = 0.0
 //--splat_min_opacity = 0.0
 //--splat_scale = 1.0
+//--splat_opacity = 1.0
+//--splat_clip_enabled = 0.0
+//--splat_clip_x = 0.0
+//--splat_clip_y = 1.0
+//--splat_clip_z = 0.0
+//--splat_clip_d = 0.0
 float splat_texel;
 float splat_pixel_x;
 float splat_pixel_y;
@@ -32,6 +38,12 @@ float splat_alpha_cutoff;
 float splat_tight_bounds;
 float splat_static_path;
 float splat_project_fast;
+float splat_opacity;
+float splat_clip_enabled;
+float splat_clip_x;
+float splat_clip_y;
+float splat_clip_z;
+float splat_clip_d;
 Texture2D splat_data : register(t0);
 SamplerState splat_data_s : register(s0);
 Texture2D node_palette : register(t1);
@@ -47,6 +59,7 @@ struct VertexOut {
     float4 position : SV_POSITION;
     float2 gaussian : TEXCOORD0;
     float4 color : COLOR0;
+    float plane_distance : TEXCOORD1;
     uint view_id : SV_RenderTargetArrayIndex;
 };
 
@@ -58,6 +71,7 @@ float2 projectAxis(float3 axis, float4 centerClip, float4x4 world, float4x4 view
 
 VertexOut vs(VertexIn input, uint instance : SV_InstanceID) {
     VertexOut o;
+    o.plane_distance=1.0;
     o.view_id = instance % sk_view_count;
     uint id = instance / sk_view_count;
     // Static SPLAT/PLY models use an identity node palette. The experimental
@@ -105,6 +119,7 @@ VertexOut vs(VertexIn input, uint instance : SV_InstanceID) {
         if(clipPos.w<=splat_near_sigma*length(dw)) {o.position=float4(2,2,2,1);return o;}
     }
     o.color=splat_data.SampleLevel(splat_data_s,addr+3*stepUV,0)*sk_inst[id].color;
+    o.color.a*=splat_opacity;
     float2 u,v,w;
     if (splat_project_fast>0.5) {
         // Form the two model-space perspective-Jacobian rows once.
@@ -177,10 +192,21 @@ VertexOut vs(VertexIn input, uint instance : SV_InstanceID) {
     float l11=sqrt(max(yy-l10*l10,1e-12));
     o.gaussian=input.gaussian*(radius/3.0);
     float2 offset=float2(l00*o.gaussian.x,l10*o.gaussian.x+l11*o.gaussian.y);
+    if(splat_clip_enabled>0.5) {
+        float3 n=float3(splat_clip_x,splat_clip_y,splat_clip_z);
+        float3 d=float3(dot(mul(float4(a,0),world).xyz,n),
+                        dot(mul(float4(b,0),world).xyz,n),
+                        dot(mul(float4(c,0),world).xyz,n));
+        float2 q=float2(dot(float3(u.x,v.x,w.x),d),dot(float3(u.y,v.y,w.y),d));
+        float k0=q.x/l00, k1=(q.y-l10*k0)/l11;
+        float centerDistance=dot(mul(float4(pa.w,pb.w,pc.w,1),world).xyz,n)+splat_clip_d;
+        o.plane_distance=centerDistance+dot(float2(k0,k1),o.gaussian);
+    }
     o.position.xy += offset * clipPos.w;
     return o;
 }
 float4 ps(VertexOut input) : SV_TARGET {
+    clip(input.plane_distance);
     float radius2=dot(input.gaussian,input.gaussian);
     clip(splat_radius*splat_radius-radius2);
     float alpha=min(0.99,input.color.a*exp(-0.5*radius2));

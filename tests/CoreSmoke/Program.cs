@@ -4,6 +4,18 @@ using GaussianSplat.Core;
 
 static void Check(bool ok,string name) { if(!ok) throw new Exception("FAIL: "+name); Console.WriteLine("PASS: "+name); }
 static bool Near(float a,float b)=>Math.Abs(a-b)<1e-5f;
+var summon0=GaussianSummoning.Evaluate(0,-.2f,.8f);
+var summon1=GaussianSummoning.Evaluate(1.5,-.2f,.8f);
+var summon2=GaussianSummoning.Evaluate(3,-.2f,.8f);
+var summon3=GaussianSummoning.Evaluate(4,-.2f,.8f);
+Check(summon0.Clip && summon0.OffsetY<-.8f && Near(summon0.CircleOpacity,1),"summon begins below plane");
+Check(summon1.Clip && summon1.OffsetY>summon0.OffsetY && summon1.OffsetY<summon2.OffsetY,"summon monotonic rise");
+Check(!summon2.Clip && Near(summon2.OffsetY,.2f) && !summon2.Complete,"summon rests on plane");
+Check(summon3.Complete && Near(summon3.CircleOpacity,0),"summon fade completion");
+var appearance=new GaussianAppearance(.5f,new Vector4(0,2,0,-4));
+Check(appearance.ClipEnabled && Near(appearance.Plane.Y,1) && Near(appearance.Plane.W,-2) && Near(appearance.Opacity,.5f),"world plane normalization");
+Check(!GaussianAppearance.Normal.ClipEnabled && Near(GaussianAppearance.Normal.Opacity,1),"normal appearance unchanged");
+try { _=new GaussianAppearance(1,new Vector4(0,0,0,1)); throw new Exception("Accepted zero plane"); } catch(ArgumentException) {}
 string[] fields={"x","y","z","f_dc_0","f_dc_1","f_dc_2","opacity","scale_0","scale_1","scale_2","rot_0","rot_1","rot_2","rot_3","f_rest_0"};
 string Header(string format)=>"ply\nformat "+format+" 1.0\nelement vertex 2\n"+string.Concat(fields.Select(x=>"property float "+x+"\n"))+"end_header\n";
 float[] row1={0,0,-2,0,0,0,0,0,MathF.Log(2),MathF.Log(.5f),1,0,0,0,123};

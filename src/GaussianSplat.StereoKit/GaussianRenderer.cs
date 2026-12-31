@@ -44,6 +44,19 @@ public sealed class GaussianRenderer
         SetQuality(quality.Radius,quality.AlphaCutoff,quality.TightBounds);
         SetProjection(width,height,quality.Variance,quality.MaxSigmaPixels,quality.MinOpacity,quality.Scale,quality.Guard);
     }
+    /// <summary>Frame-thread only; use the matching rebuilt shader. Does not reselect or upload Gaussians.</summary>
+    public void SetAppearance(GaussianAppearance appearance) {
+        var p=appearance.Plane;
+        material.SetFloat("splat_opacity",appearance.Opacity);
+        material.SetFloat("splat_clip_enabled",appearance.ClipEnabled?1:0);
+        if(appearance.ClipEnabled) {
+            material.SetFloat("splat_clip_x",p.X);material.SetFloat("splat_clip_y",p.Y);
+            material.SetFloat("splat_clip_z",p.Z);material.SetFloat("splat_clip_d",p.W);
+        }
+        if(MathF.Abs(material.GetFloat("splat_opacity")-appearance.Opacity)>1e-6f ||
+           MathF.Abs(material.GetFloat("splat_clip_enabled")-(appearance.ClipEnabled?1:0))>1e-6f)
+            throw new InvalidOperationException("Appearance shader parameters missing. Run make build.");
+    }
     private static Vec3 SKVec(Vector3 v)=>new(v.X,v.Y,v.Z);
     private static Color Axis(Vector3 v,float p)=>new(v.X,v.Y,v.Z,p);
     private static float Linear(float c)=>c<=.04045f?c/12.92f:MathF.Pow((c+.055f)/1.055f,2.4f);

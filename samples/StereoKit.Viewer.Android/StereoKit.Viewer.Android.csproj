@@ -4,7 +4,7 @@
     <AssemblyName>GaussianSplat.Viewer.Android</AssemblyName>
     <RuntimeIdentifier>android-arm64</RuntimeIdentifier><SupportedOSPlatformVersion>29</SupportedOSPlatformVersion>
     <ApplicationId>jp.takago.gaussiansplat.viewer</ApplicationId><ApplicationTitle>GaussianSplat Viewer</ApplicationTitle>
-    <ApplicationVersion>36</ApplicationVersion><ApplicationDisplayVersion>0.2.10</ApplicationDisplayVersion>
+    <ApplicationVersion>37</ApplicationVersion><ApplicationDisplayVersion>0.2.11</ApplicationDisplayVersion>
     <AndroidManifest>Properties/AndroidManifest.xml</AndroidManifest>
     <AndroidPackageFormats>apk</AndroidPackageFormats><PublishTrimmed>false</PublishTrimmed><RunAOTCompilation>false</RunAOTCompilation>
     <SKOpenXRLoader>Standard</SKOpenXRLoader><AndroidEnableMarshalMethods>false</AndroidEnableMarshalMethods>

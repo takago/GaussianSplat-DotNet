@@ -1,6 +1,6 @@
 # Developer samples / 開発者向けサンプル集
 
-GaussianSplat-DotNet v0.2.10 provides shared Gaussian data processing, StereoKit rendering and Unity 6 URP Object rendering. Viewer applications are optional reference hosts. Use .NET 10 and StereoKit 0.3.11 for the .NET samples; see [Unity integration](../docs/UNITY.md) for the separate UPM/source install.
+GaussianSplat-DotNet v0.2.11 provides shared Gaussian data processing, StereoKit rendering and Unity 6 URP Object rendering. Viewer applications are optional reference hosts. Use .NET 10 and StereoKit 0.3.11 for the .NET samples; see [Unity integration](../docs/UNITY.md) for the separate UPM/source install.
 
 Viewerは総合応用例です．C#の最小コードからHub経由の生成までのサンプルを用意しています．
 
@@ -217,3 +217,7 @@ may omit expired models entirely, in which case service status is shown instead.
 The examples append local timestamps by default; Unity has an opt-out checkbox,
 StereoKit uses `GS_HUB_APPEND_TIMESTAMP=0`. Core Submit methods preserve exact names.
 No automatic job retries.
+
+## Gaussian Summoning
+
+See [summoning sample](../docs/SUMMONING.md) for the local/Hub rise and fade preview.

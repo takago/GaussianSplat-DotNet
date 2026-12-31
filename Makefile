@@ -165,6 +165,7 @@ unity-test: spz-test
 	@d=$${DOTNET:-dotnet}; if ! command -v "$$d" >/dev/null; then d="$$HOME/.dotnet/dotnet"; fi; "$$d" run -c Release --project tests/UnityHubSmoke
 	python3 tools/check-unity-install.py
 	python3 tools/check-unity-package.py
+	python3 tools/check-summoning-math.py
 	python3 tools/check-upm-git-tree.py
 
 unity-package:

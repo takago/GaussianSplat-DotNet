@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../GaussianSplat.Core/GaussianModel.cs" Link="Shared/GaussianModel.cs" />
+    <Compile Include="../GaussianSplat.Core/GaussianAppearance.cs" Link="Shared/GaussianAppearance.cs" />
     <Compile Include="../GaussianSplat.Core/ModelNormalization.cs" Link="Shared/ModelNormalization.cs" />
     <Compile Include="../GaussianSplat.Core/GltfLoader.cs" Link="Shared/GltfLoader.cs" />
     <Compile Include="../GaussianSplat.Core/GltfScene.cs" Link="Shared/GltfScene.cs" />
