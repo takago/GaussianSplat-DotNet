@@ -1,8 +1,8 @@
-# GaussianSplat-DotNet v0.2.9
+# GaussianSplat-DotNet v0.2.10
 
 StereoKit（Linux・Meta Quest）とUnity 6 URP（PC）に対応する3D Gaussian Splatting描画ライブラリです．Pure C#のモデル処理・CPUソート・Object選別・GLBアニメーション・Hub通信を共有し，描画バックエンドは独立しています．
 
-[English](README.md) | [Quest APKダウンロード](https://github.com/takago/GaussianSplat-DotNet/releases/download/v0.2.9/GaussianSplat-Viewer-v0.2.9-arm64.apk) | [リリース情報](https://github.com/takago/GaussianSplat-DotNet/releases/tag/v0.2.9) | [ライブラリ利用方法](docs/LIBRARY.md)
+[English](README.md) | [Quest APKダウンロード](https://github.com/takago/GaussianSplat-DotNet/releases/download/v0.2.10/GaussianSplat-Viewer-v0.2.10-arm64.apk) | [リリース情報](https://github.com/takago/GaussianSplat-DotNet/releases/tag/v0.2.10) | [ライブラリ利用方法](docs/LIBRARY.md)
 
 
 ## 開発者向けC#サンプル
@@ -23,7 +23,7 @@ Viewerはライブラリの総合応用例です．[C#サンプル集](samples/R
 Unity 6のUniversal 3D（URP）プロジェクトを作成します．Package Managerの「＋」から「Install package from git URL」を選び，次のURLを入力します．
 
 ```text
-https://github.com/takago/GaussianSplat-DotNet.git#upm-v0.2.9
+https://github.com/takago/GaussianSplat-DotNet.git#upm-v0.2.10
 ```
 
 ExamplesをImportします．Hubを使う場合は **GaussianSplat > Hub Settings** からHTTPS URL・APIキーを登録し，接続テストと保存を行います．環境変数は不要です．tgzやローカルビルドも利用できます（[Unity導入ガイド](docs/UNITY.md)）．`GaussianSplat > Samples > Robot animation` を選択してPlayします．同じメニューにHub Objects，Text to 3D，Image to 3Dもあります．既存のソース導入済みプロジェクトは `bash samples/Unity.Animation/install.sh --update /path/to/project` で更新し，UPMと混在させないでください．
@@ -47,17 +47,17 @@ SPZ／PLY／SPLATや対応GLBを読み込み，通常のGameObjectとして操�
 
 ## Questで使う
 
-Questの開発者モードを有効にし，PCにADBを用意します．USBで接続し，[公開済みAPK](https://github.com/takago/GaussianSplat-DotNet/releases/download/v0.2.9/GaussianSplat-Viewer-v0.2.9-arm64.apk)をダウンロードしてインストールします．
+Questの開発者モードを有効にし，PCにADBを用意します．USBで接続し，[公開済みAPK](https://github.com/takago/GaussianSplat-DotNet/releases/download/v0.2.10/GaussianSplat-Viewer-v0.2.10-arm64.apk)をダウンロードしてインストールします．
 
 ```sh
 adb devices
-adb install -r GaussianSplat-Viewer-v0.2.9-arm64.apk
+adb install -r GaussianSplat-Viewer-v0.2.10-arm64.apk
 ```
 
 既存アプリの更新には同じ署名鍵が必要です．ソースからAPKを作る場合は.NET 10 SDKのAndroid workload，Android SDK／JDKを用意します．ビルド・モデル転送スクリプトを使うため，リポジトリを取得します．
 
 ```sh
-git clone --branch v0.2.9 https://github.com/takago/GaussianSplat-DotNet.git
+git clone --branch v0.2.10 https://github.com/takago/GaussianSplat-DotNet.git
 cd GaussianSplat-DotNet
 ```
 
@@ -83,7 +83,7 @@ Questのアプリアイコンからも同じ統合Viewerが起動します．`Se
 .NET 10 SDK，make，bash，Python 3，NumPy，グラフィックスドライバを用意します．
 
 ```sh
-git clone --branch v0.2.9 https://github.com/takago/GaussianSplat-DotNet.git
+git clone --branch v0.2.10 https://github.com/takago/GaussianSplat-DotNet.git
 cd GaussianSplat-DotNet
 make build
 ./run.sh /path/to/model.spz --dynamic --max 100000 --radius 2

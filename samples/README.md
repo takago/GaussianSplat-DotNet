@@ -1,6 +1,6 @@
 # Developer samples / 開発者向けサンプル集
 
-GaussianSplat-DotNet v0.2.9 provides shared Gaussian data processing, StereoKit rendering and Unity 6 URP Object rendering. Viewer applications are optional reference hosts. Use .NET 10 and StereoKit 0.3.11 for the .NET samples; see [Unity integration](../docs/UNITY.md) for the separate UPM/source install.
+GaussianSplat-DotNet v0.2.10 provides shared Gaussian data processing, StereoKit rendering and Unity 6 URP Object rendering. Viewer applications are optional reference hosts. Use .NET 10 and StereoKit 0.3.11 for the .NET samples; see [Unity integration](../docs/UNITY.md) for the separate UPM/source install.
 
 Viewerは総合応用例です．C#の最小コードからHub経由の生成までのサンプルを用意しています．
 

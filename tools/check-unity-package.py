@@ -35,10 +35,10 @@ with tempfile.TemporaryDirectory(prefix='gaussian-upm-test-') as tmp:
     def run(ok=True):
         r = subprocess.run([sys.executable, str(repo/'tools/unity-package.py'), '--no-build'], capture_output=True, text=True)
         assert (r.returncode == 0) == ok, r.stdout+r.stderr
-    run(); output = repo/'dist/jp.takago.gaussiansplat-0.2.9.tgz'; original = output.read_bytes()
+    run(); output = repo/'dist/jp.takago.gaussiansplat-0.2.10.tgz'; original = output.read_bytes()
     with tarfile.open(output) as tf:
         names = set(tf.getnames()); manifest = json.load(tf.extractfile('package/package.json'))
-        assert manifest['version'] == '0.2.9' and manifest['name'] == 'jp.takago.gaussiansplat'
+        assert manifest['version'] == '0.2.10' and manifest['name'] == 'jp.takago.gaussiansplat'
         assert manifest['samples'][0]['path'] == 'Samples~/Examples'
         assert 'package/Samples~/Examples/Runtime/GaussianLoadBudgetControls.cs' in names
         assert 'package/Editor/GaussianHubSettingsWindow.cs' in names

@@ -31,12 +31,6 @@ Android versionCode 35. Do not reuse earlier attestations.
 - [ ] Test Robot animation, Hub Objects, Text to 3D and Image to 3D (including
   actual Unity HTTPS transport with the CA), Linux StereoKit and Quest regression.
   Test source installer update and versioned Git UPM update separately.
-- [ ] In Hub Objects, Text to 3D and Image to 3D, select each preset and Custom
-  (1..1,048,576); reject invalid numbers. Load SPZ and animated GLB, compare actual
-  retained/source counts, then change quality and Reload displayed Object. Reload
-  uses the displayed content UUID and verified download/cache, never submits a job.
-  Confirm failure/cancellation leaves the previous model and its settings intact,
-  and the pinned Hub is unchanged. Check small models are not padded to the budget.
 - [ ] Review exact dependency and sample licenses. Only after actual tests:
 
   ```sh

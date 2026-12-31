@@ -1,6 +1,6 @@
-# GaussianSplat-DotNet v0.2.9 — Unity Hub Settings and model load quality
+# GaussianSplat-DotNet v0.2.10 — Unity Hub Settings and model load quality
 
-Based on [v0.2.8](https://github.com/takago/GaussianSplat-DotNet/releases/tag/v0.2.8).
+Based on [v0.2.9](https://github.com/takago/GaussianSplat-DotNet/releases/tag/v0.2.9).
 
 - New Unity Editor window: GaussianSplat > Hub Settings. Register multiple
   servers, choose the active server, test a connection, and import StereoKit
@@ -15,8 +15,8 @@ Based on [v0.2.8](https://github.com/takago/GaussianSplat-DotNet/releases/tag/v0
 - Hub sample quality presets and Custom Gaussian budgets are available in Play
   mode, with displayed/source counts and verified model reload without new jobs.
 - Git UPM installation and automatic publication remain standard:
-  `https://github.com/takago/GaussianSplat-DotNet.git#upm-v0.2.9`.
+  `https://github.com/takago/GaussianSplat-DotNet.git#upm-v0.2.10`.
 - No changes to the rendering engine, Hub server or network protocol. Android
-  application ID is unchanged; versionCode 35.
+  application ID is unchanged; versionCode 36.
 
-See [release checklist](docs/V029-RELEASE-CHECK.md) and [Unity guide](docs/UNITY.md).
+See [release checklist](docs/V0210-RELEASE-CHECK.md) and [Unity guide](docs/UNITY.md).

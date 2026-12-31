@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# v0.2.9 release: build/verify locally, then explicitly publish. No force push.
+# v0.2.10 release: build/verify locally, then explicitly publish. No force push.
 set -Eeuo pipefail
 repo=takago/GaussianSplat-DotNet
-tag=v0.2.9
+tag=v0.2.10
 upm_tag=upm-$tag
 base=
-expected_main=7a69976fac417bb33bf2d1034c77b084ba71353f
-apk=dist/GaussianSplat-Viewer-v0.2.9-arm64.apk
-upm=dist/jp.takago.gaussiansplat-0.2.9.tgz
-notices=dist/GaussianSplat-Viewer-v0.2.9-NOTICES.zip
-state=test-logs/release-v0.2.9.state
+expected_main=d68958b36b6d99dd6a5f1fc73d803c7282d955ba
+apk=dist/GaussianSplat-Viewer-v0.2.10-arm64.apk
+upm=dist/jp.takago.gaussiansplat-0.2.10.tgz
+notices=dist/GaussianSplat-Viewer-v0.2.10-NOTICES.zip
+state=test-logs/release-v0.2.10.state
 fail(){ printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 usage(){ cat <<'HELP'
   bash publish.sh --check-origin
@@ -29,7 +29,7 @@ with_apk=false; with_upm=false; device_verified=false; unity_verified=false; lic
 case "$mode" in
   prepare|--check-origin) [[ $# == 0 ]] || fail 'Unexpected arguments';;
   publish) for arg in "$@"; do case "$arg" in --with-apk) [[ $with_apk == false ]] || fail 'Duplicate flag'; with_apk=true;; --with-upm) [[ $with_upm == false ]] || fail 'Duplicate flag'; with_upm=true;; --unity-verified) [[ $unity_verified == false ]] || fail 'Duplicate flag'; unity_verified=true;; --licenses-reviewed) [[ $licenses_reviewed == false ]] || fail 'Duplicate flag'; licenses_reviewed=true;; --device-verified) [[ $device_verified == false ]] || fail 'Duplicate flag'; device_verified=true;; *) fail 'Unknown option';; esac; done
-    [[ $device_verified == true && $unity_verified == true ]] || fail 'Complete docs/V029-RELEASE-CHECK.md and pass --device-verified --unity-verified'
+    [[ $device_verified == true && $unity_verified == true ]] || fail 'Complete docs/V0210-RELEASE-CHECK.md and pass --device-verified --unity-verified'
     [[ $licenses_reviewed == true ]] || fail 'Git UPM contains binaries; review exact dependency and asset licenses and pass --licenses-reviewed';;
   *) usage; exit 2;;
 esac
@@ -53,23 +53,23 @@ if [[ $mode == --check-origin ]]; then
   git ls-remote --exit-code "$(git remote get-url --push origin)" refs/heads/main >/dev/null
   echo 'Origin connectivity: PASS'; exit 0
 fi
-base=$(git rev-parse --verify 'refs/tags/v0.2.8^{commit}') || fail 'Missing v0.2.8 base tag'
-[[ $base == "$expected_main" ]] || fail 'v0.2.8 tag differs from verified release base'
+base=$(git rev-parse --verify 'refs/tags/v0.2.9^{commit}') || fail 'Missing v0.2.9 base tag'
+[[ $base == "$expected_main" ]] || fail 'v0.2.9 tag differs from verified release base'
 check_tree(){
   [[ -n $(git branch --show-current) ]] || fail 'Expected a named branch'
   for x in rebase-apply rebase-merge MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD; do [[ ! -e $(git rev-parse --git-path "$x") ]] || fail 'Finish pending Git operation'; done
   [[ -z $(git status --porcelain) ]] || fail 'Commit/review working-tree changes before release'
-  [[ $(git rev-parse 'refs/tags/v0.2.8^{commit}') == "$base" ]] || fail 'Unexpected v0.2.8 tag'
-  git merge-base --is-ancestor "$base" HEAD || fail 'HEAD not based on v0.2.8'
+  [[ $(git rev-parse 'refs/tags/v0.2.9^{commit}') == "$base" ]] || fail 'Unexpected v0.2.9 tag'
+  git merge-base --is-ancestor "$base" HEAD || fail 'HEAD not based on v0.2.9'
   git diff --check "$base" HEAD
   python3 - <<'PY'
 import xml.etree.ElementTree as E, subprocess, sys, json
-assert E.parse('Directory.Build.props').findtext('.//Version')=='0.2.9'
+assert E.parse('Directory.Build.props').findtext('.//Version')=='0.2.10'
 p=E.parse('samples/StereoKit.Viewer.Android/StereoKit.Viewer.Android.csproj')
-assert p.findtext('.//ApplicationDisplayVersion')=='0.2.9' and int(p.findtext('.//ApplicationVersion'))==35
+assert p.findtext('.//ApplicationDisplayVersion')=='0.2.10' and int(p.findtext('.//ApplicationVersion'))==36
 assert p.findtext('.//ApplicationId')=='jp.takago.gaussiansplat.viewer'
 upm=json.load(open('src/GaussianSplat.Unity/UPM/package.json'))
-assert upm['name']=='jp.takago.gaussiansplat' and upm['version']=='0.2.9'
+assert upm['name']=='jp.takago.gaussiansplat' and upm['version']=='0.2.10'
 files=subprocess.check_output(['git','ls-files','-z']).decode().split('\0')
 for name in ('magic-circle.glb','magic-circle-namuamidabutsu.glb'):
     if 'samples/GLB/'+name not in files: sys.exit('Missing tracked sample: '+name)
@@ -116,7 +116,7 @@ if [[ $mode == prepare ]]; then
   printf 'Prepared locally; nothing pushed.\nCommit: %s\nAPK: %s\nSHA256: %s\nUPM: %s\nSHA256: %s\nAPK notices: %s\nSHA256: %s\n' "$head" "$apk" "$hash" "$upm" "$upm_hash" "$notices" "$notices_hash"
   echo 'Review REVIEW.txt inside the notices ZIP and UPM supplemental notices before --licenses-reviewed.'
   echo "Local Unity Git URL: ${preview_url}#upm"
-  echo 'Install this APK and test this exact UPM Git preview; complete docs/V029-RELEASE-CHECK.md before publishing.'
+  echo 'Install this APK and test this exact UPM Git preview; complete docs/V0210-RELEASE-CHECK.md before publishing.'
   echo 'Publish: bash publish.sh publish --with-apk --with-upm --device-verified --unity-verified --licenses-reviewed'
   exit 0
 fi

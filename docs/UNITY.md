@@ -1,6 +1,6 @@
 # Unity 6 URP integration / Unityへの組み込み
 
-GaussianSplat-DotNet v0.2.9: local static Object models (SPZ v4 without
+GaussianSplat-DotNet v0.2.10: local static Object models (SPZ v4 without
 extensions, PLY, SPLAT), Gaussian GLB node animation, initial-pose authoring
 preview, asynchronous model replacement, Hub Object retrieval with signature policy,
 TextTo3D and ImageTo3D. The shared .NET Standard 2.1 compatibility assembly
@@ -20,7 +20,7 @@ StereoKit's existing Linux/Quest Scene support is independent and retained.
    from git URL. Enter the versioned URL (Git must be installed on PATH):
 
    ```text
-   https://github.com/takago/GaussianSplat-DotNet.git#upm-v0.2.9
+   https://github.com/takago/GaussianSplat-DotNet.git#upm-v0.2.10
    ```
 
    The dedicated UPM tag is published with the matching source release. Use the
@@ -40,15 +40,15 @@ may break compilation. The UPM package is a new installation route, not a
 GUID-preserving migration of old scenes. Keep the source-install route below
 for a project that already uses it. Use a new disposable project to test UPM.
 The package is distributed through Git, not a Unity registry. For offline use,
-get the optional `jp.takago.gaussiansplat-0.2.9.tgz` release asset, or build it:
+get the optional `jp.takago.gaussiansplat-0.2.10.tgz` release asset, or build it:
 
 ```sh
-git clone --branch v0.2.9 https://github.com/takago/GaussianSplat-DotNet.git
+git clone --branch v0.2.10 https://github.com/takago/GaussianSplat-DotNet.git
 cd GaussianSplat-DotNet
 make unity-package
 ```
 
-The archive is `dist/jp.takago.gaussiansplat-0.2.9.tgz`. Local tarball installation
+The archive is `dist/jp.takago.gaussiansplat-0.2.10.tgz`. Local tarball installation
 may be restricted by Editor package security policy; use the Git URL normally.
 For maintainer acceptance before publication, `bash publish.sh prepare` prints a
 local Git URL pointing to the same prepared package files. Test that URL in a
@@ -121,7 +121,7 @@ Save commits the selected profile and list. The input file is not changed.
 
 Hub Objects, Text to 3D and Image to 3D include load-time quality presets,
 Custom Gaussian limits and Reload displayed Object. See the
-[load quality guide](https://github.com/takago/GaussianSplat-DotNet/blob/v0.2.9/docs/UNITY-HUB-BUDGET.md).
+[load quality guide](https://github.com/takago/GaussianSplat-DotNet/blob/v0.2.10/docs/UNITY-HUB-BUDGET.md).
 
 New GUI profiles default to TLS verification ON and content signatures Disabled
 (explicit HTTPS-only trust plus SHA-256, no signing key needed). Under Advanced
@@ -216,7 +216,7 @@ token. To display a result returned by this client's `Objects.WaitAsync` or
 the legacy static `GaussianHubClient.DisplayAsync` remains signature-required.
 Do not pass a fabricated or independently downloaded file to the convenience API.
 Generation APIs use the same `HubGeneration` and `HubObjects` Core
-classes as StereoKit. See the repository's [sample source](https://github.com/takago/GaussianSplat-DotNet/tree/v0.2.9/samples).
+classes as StereoKit. See the repository's [sample source](https://github.com/takago/GaussianSplat-DotNet/tree/v0.2.10/samples).
 The Editor, UPM package import, Hub live requests and Quest regression are
 manual tests, separate from `make unity-test` (CPU and mock package checks).
 
@@ -224,7 +224,7 @@ manual tests, separate from `make unity-test` (CPU and mock package checks).
 
 既存のdev版を利用している場合は `install.sh --update` を使い，UPMを重ねて
 導入しないでください．新しいURPプロジェクトではPackage ManagerのGit URL
-インストール機能から `https://github.com/takago/GaussianSplat-DotNet.git#upm-v0.2.9`
+インストール機能から `https://github.com/takago/GaussianSplat-DotNet.git#upm-v0.2.10`
 を指定し，ExamplesをImportします．
 UnityではObject・GLBアニメーション・Hub経由の生成を対象とし，Scene向け
 動的選別やQuest・多視点型ディスプレイの実機検証は今後の課題です．
