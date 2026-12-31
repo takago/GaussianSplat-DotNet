@@ -35,11 +35,13 @@ with tempfile.TemporaryDirectory(prefix='gaussian-upm-test-') as tmp:
     def run(ok=True):
         r = subprocess.run([sys.executable, str(repo/'tools/unity-package.py'), '--no-build'], capture_output=True, text=True)
         assert (r.returncode == 0) == ok, r.stdout+r.stderr
-    run(); output = repo/'dist/jp.takago.gaussiansplat-0.2.8.tgz'; original = output.read_bytes()
+    run(); output = repo/'dist/jp.takago.gaussiansplat-0.2.9.tgz'; original = output.read_bytes()
     with tarfile.open(output) as tf:
         names = set(tf.getnames()); manifest = json.load(tf.extractfile('package/package.json'))
-        assert manifest['version'] == '0.2.8' and manifest['name'] == 'jp.takago.gaussiansplat'
+        assert manifest['version'] == '0.2.9' and manifest['name'] == 'jp.takago.gaussiansplat'
         assert manifest['samples'][0]['path'] == 'Samples~/Examples'
+        assert 'package/Editor/GaussianHubSettingsWindow.cs' in names
+        assert 'package/Editor/GaussianHubSettingsWindow.cs.meta' in names
         assert manifest['dependencies']['com.unity.nuget.newtonsoft-json'] == '3.2.2'
         for path in ('Runtime/GaussianSplat.Unity.asmdef', 'Editor/GaussianSplat.Unity.Editor.asmdef', 'Runtime/GaussianSplatPlayer.cs', 'Runtime/GaussianHubClient.cs', 'Shaders/GaussianAnisotropicURP.shader', 'Samples~/Examples/Runtime/GaussianGenerationExample.cs', 'Samples~/Examples/Runtime/GaussianCameraCapture.cs', 'Samples~/Examples/Editor/GaussianAnimationSample.cs', 'Samples~/Examples/Models/robot-animated.glb', 'LICENSE.md', 'CHANGELOG.md'):
             assert 'package/'+path in names, path

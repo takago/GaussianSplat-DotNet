@@ -55,6 +55,7 @@ try {
     // Actual signed Python Hub fixture; tests Unity-compatible code under .NET, not the Unity runtime.
     var fixture=JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"server-fixture.json")))!;
     var actualProfile=new ServerProfile{Url="https://test.invalid",Signature=SignaturePolicy.Required,PublicKeyPem=fixture["publicKeyPem"]!.GetValue<string>()};
+    HubProfileStoreSmoke.Run(root,actualProfile);
     var envelope=fixture["envelope"]!;Guid fixtureId=Guid.Parse(envelope["manifest"]!["id"]!.GetValue<string>());
     using(var real=new RemoteClient(actualProfile,root,new FakeHandler(_=>Json(envelope.ToJsonString())))) {
         var m=await real.DetailAsync("scene",fixtureId);Check(m.Trust=="Verified","Python Hub ES256 fixture / managed crypto");

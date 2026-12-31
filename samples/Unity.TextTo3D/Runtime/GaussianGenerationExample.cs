@@ -26,6 +26,7 @@ namespace GaussianSplat.Unity.Samples
         private Texture2D imagePreview;
         private string submittedName = "";
         private GaussianSplatPlayer current;
+        [NonSerialized] private ServerProfile sessionProfile; // generator choices and job UUIDs belong to this Hub
         private CancellationTokenSource request;
         private WebCamTexture camera;
         private bool cameraReady;
@@ -36,9 +37,12 @@ namespace GaussianSplat.Unity.Samples
         {
             if(request != null) return;
             var work = new CancellationTokenSource(); request = work;
-            try { using(var hub = GaussianHubClient.FromEnvironment()) await action(hub,work.Token); }
+            try {
+                sessionProfile ??= GaussianHubClient.ResolveProfile();
+                using(var hub = GaussianHubClient.FromProfile(sessionProfile)) await action(hub,work.Token);
+            }
             catch(OperationCanceledException) { status="Wait cancelled. A submitted Hub job may still be running. Resume by job ID."; }
-            catch(Exception e) { status="Operation failed: "+HubGeneration.DescribeFailure(e); }
+            catch(Exception e) { status="Operation failed: "+HubGeneration.DescribeFailure(e)+". Check GaussianSplat > Hub Settings."; }
             finally { request=null;work.Dispose(); }
         }
         private void Start() => ListGenerators();
@@ -158,6 +162,7 @@ namespace GaussianSplat.Unity.Samples
         {
             GUILayout.BeginArea(new Rect(12,12,400,Mathf.Max(150,Screen.height-24)),GUI.skin.box);
             GUILayout.Label(imageMode?"Image to 3D (Hub)":"Text to 3D (Hub)");
+            GUILayout.Label(sessionProfile == null ? "Hub: saved settings / environment" : "Hub: " + sessionProfile.Name);
             GUILayout.Label(status,new GUIStyle(GUI.skin.label){wordWrap=true});
             scroll=GUILayout.BeginScrollView(scroll);
             GUI.enabled=request==null;

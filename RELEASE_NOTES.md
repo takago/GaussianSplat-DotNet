@@ -1,17 +1,20 @@
-# GaussianSplat-DotNet v0.2.8 — Git URL installation for Unity
+# GaussianSplat-DotNet v0.2.9 — Unity Hub Settings
 
-Based on [v0.2.7](https://github.com/takago/GaussianSplat-DotNet/releases/tag/v0.2.7).
+Based on [v0.2.8](https://github.com/takago/GaussianSplat-DotNet/releases/tag/v0.2.8).
 
-- Unity Package Manager can install the versioned Git package from
-  `https://github.com/takago/GaussianSplat-DotNet.git#upm-v0.2.8`.
-- The dedicated `upm` branch contains the exact prepared UPM files, compiled
-  compatibility DLL, dependencies, notices, shader and examples. No binaries
-  are added to main. The source and UPM refs are pushed atomically without force.
-- `publish.sh prepare` prints a local Git URL for testing before publication.
-- The tgz remains available with `--with-upm`; Git publication is automatic.
-- No changes to rendering, Hub API, authentication or TLS policy. Android
-  application ID is unchanged; versionCode 34.
+- New Unity Editor window: GaussianSplat > Hub Settings. Register multiple
+  servers, choose the active server, test a connection, and import StereoKit
+  servers.json. API keys are masked and stored outside the project in a local
+  user-private plaintext file (Unix directory 0700, file 0600).
+- Hub Objects, Text to 3D and Image to 3D use the saved active profile, falling
+  back to the existing environment convention if no profiles are saved. Each
+  sample keeps its selected server for its current component lifetime.
+- TLS checks remain enabled by default; new GUI profiles explicitly default
+  to Disabled content signatures for verified HTTPS. Other signature policies
+  remain available. No automatic TLS bypass or signature fallback.
+- Git UPM installation and automatic publication remain standard:
+  `https://github.com/takago/GaussianSplat-DotNet.git#upm-v0.2.9`.
+- No changes to the rendering engine, Hub server or network protocol. Android
+  application ID is unchanged; versionCode 35.
 
-See [release checklist](docs/V028-RELEASE-CHECK.md) and
-[Unity guide](docs/UNITY.md). Actual Unity/Quest tests and license review are
-required before publication.
+See [release checklist](docs/V029-RELEASE-CHECK.md) and [Unity guide](docs/UNITY.md).

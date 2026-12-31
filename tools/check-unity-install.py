@@ -58,6 +58,7 @@ printf fake-bc > "$out/BouncyCastle.Cryptography.dll"
     assert (asset/'Plugins/BouncyCastle.Cryptography.dll').read_bytes() == b'fake-bc'
     assert (asset/'Runtime/GaussianHubExample.cs').is_file()
     assert (asset/'Runtime/GaussianGenerationExample.cs').is_file()
+    assert (asset/'Editor/GaussianHubSettingsWindow.cs').is_file()
     assert (asset/'Runtime/GaussianCameraCapture.cs').is_file()
     duplicate = project/'Assets/System.Runtime.CompilerServices.Unsafe.dll'
     duplicate.write_bytes(b'other dependency'); run('--update',ok=False)

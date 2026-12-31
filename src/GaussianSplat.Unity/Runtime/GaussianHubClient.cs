@@ -60,10 +60,12 @@ namespace GaussianSplat.Unity
             model.loadOnEnable = false;
             return model;
         }
-        // Desktop developer convenience. Secrets come from process environment, not Unity serialization.
-        public static GaussianHubClient FromEnvironment()
+        // The user-local store is shared by desktop Unity projects; explicit environment API remains available.
+        public static ServerProfile ResolveProfile() => HubProfileStore.Resolve(HubProfileStore.DefaultPath());
+        public static GaussianHubClient FromSettings() => FromProfile(ResolveProfile());
+        public static GaussianHubClient FromEnvironment() => FromProfile(ServerProfile.FromHubEnvironment("Unity Hub"));
+        public static GaussianHubClient FromProfile(ServerProfile profile)
         {
-            var profile = ServerProfile.FromHubEnvironment("Unity Hub");
             string cache = Environment.GetEnvironmentVariable("GS_HUB_CACHE") ?? Path.Combine(Application.persistentDataPath, "server-cache");
             Directory.CreateDirectory(cache);
             return new GaussianHubClient(profile, cache);

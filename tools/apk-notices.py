@@ -15,8 +15,8 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT = ROOT / 'samples/StereoKit.Viewer.Android'
-APK = ROOT / 'dist/GaussianSplat-Viewer-v0.2.8-arm64.apk'
-OUT = ROOT / 'dist/GaussianSplat-Viewer-v0.2.8-NOTICES.zip'
+APK = ROOT / 'dist/GaussianSplat-Viewer-v0.2.9-arm64.apk'
+OUT = ROOT / 'dist/GaussianSplat-Viewer-v0.2.9-NOTICES.zip'
 PINNED = {'stereokit': '0.3.11', 'zstdsharp.port': '0.9.1'}
 COMMON = ('ZstdSharp.Port-0.9.1-LICENSE.txt', 'Zstandard-1.6.0-LICENSE.txt',
           'Unsafe-6.1.0-LICENSE.txt', 'Apache-2.0-LICENSE.txt')

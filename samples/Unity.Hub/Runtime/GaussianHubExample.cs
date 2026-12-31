@@ -15,13 +15,17 @@ namespace GaussianSplat.Unity.Samples
         private RemoteManifest[] items = Array.Empty<RemoteManifest>();
         private CancellationTokenSource work;
         private GaussianSplatPlayer current;
+        [NonSerialized] private ServerProfile sessionProfile; // pin catalogue and subsequent loads to one Hub
         private async void Run(Func<GaussianHubClient,CancellationToken,Task> action)
         {
             if (work != null) return;
             var request = new CancellationTokenSource(); work = request;
-            try { using (var hub = GaussianHubClient.FromEnvironment()) await action(hub, request.Token); }
+            try {
+                sessionProfile ??= GaussianHubClient.ResolveProfile();
+                using (var hub = GaussianHubClient.FromProfile(sessionProfile)) await action(hub, request.Token);
+            }
             catch (OperationCanceledException) { status = "Cancelled"; }
-            catch (Exception e) { status = "Hub operation failed: " + e.GetType().Name; }
+            catch (Exception e) { status = "Hub operation failed: " + e.GetType().Name + ". Check GaussianSplat > Hub Settings."; }
             finally { work = null; request.Dispose(); }
         }
         private void Search(int start) => Run(async (hub,ct) => {
@@ -39,6 +43,7 @@ namespace GaussianSplat.Unity.Samples
         private void OnGUI()
         {
             GUILayout.BeginArea(new Rect(12,12,360,420),GUI.skin.box);
+            GUILayout.Label(sessionProfile == null ? "Hub: saved settings / environment" : "Hub: " + sessionProfile.Name);
             GUILayout.Label(status); GUI.enabled = work == null;
             query = GUILayout.TextField(query,200);
             if (GUILayout.Button("Search Objects")) Search(0);
