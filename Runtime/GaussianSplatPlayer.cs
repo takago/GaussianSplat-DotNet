@@ -30,6 +30,8 @@ namespace GaussianSplat.Unity
         private GltfScene scene;
         private GltfPlayer player;
         private GaussianSplatMesh backend;
+        private GaussianAppearance appearance = GaussianAppearance.Normal;
+        private bool customAppearance;
         private double seconds;
         private int clip = -1;
         private bool playing, runtimeStarted;
@@ -37,6 +39,21 @@ namespace GaussianSplat.Unity
         // A cancelled decode may still be finishing. Limit CPU preparation to one per component.
         private readonly SemaphoreSlim decodeGate = new SemaphoreSlim(1, 1);
 
+        /// <summary>Local bounds of the current pose (3 sigma). Valid after successful load.</summary>
+        public Bounds LocalBounds
+        {
+            get {
+                if (player == null) throw new InvalidOperationException("Load a model first.");
+                var (lo,hi)=player.Bounds();
+                var min=new Vector3(lo.X,lo.Y,-hi.Z); var max=new Vector3(hi.X,hi.Y,-lo.Z);
+                return new Bounds((min+max)*.5f,max-min);
+            }
+        }
+        /// <summary>Set per-object opacity and world-space clip plane. May be set before loading.</summary>
+        public void SetAppearance(GaussianAppearance value)
+        {
+            backend?.SetAppearance(value); appearance=value; customAppearance=true;
+        }
         public int Count => scene == null ? 0 : scene.Model.Splats.Length;
         public int SourceCount => scene == null ? 0 : scene.Model.SourceCount;
         public int ClipCount => scene == null ? 0 : scene.Clips.Length;
@@ -117,7 +134,7 @@ namespace GaussianSplat.Unity
         private void Install(string path, (GltfScene Scene, GltfPlayer Player) prepared, Shader shader, bool preview)
         {
             var nextBackend = new GaussianSplatMesh(transform, prepared.Scene, shader, preview);
-            try { nextBackend.SetPose(prepared.Player, radius); }
+            try { nextBackend.SetPose(prepared.Player, radius); if(customAppearance) nextBackend.SetAppearance(appearance); }
             catch { nextBackend.Dispose(); throw; }
             // Commit only after successful GPU preparation; the old animation remains alive until then.
             ReleaseModel();

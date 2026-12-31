@@ -102,6 +102,16 @@ namespace GaussianSplat.Unity.Samples
             Selection.activeGameObject = obj;
             EditorSceneManager.MarkSceneDirty(obj.scene);
         }
+        [MenuItem("GaussianSplat/Samples/Gaussian Summoning")]
+        private static void Summoning()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+            var shader=Shader.Find("GaussianSplat/Unity/AnisotropicURP");
+            if (shader==null || !shader.isSupported || !EnsureBundledModels() || !CreateScene()) return;
+            var obj=new GameObject("Gaussian Summoning");
+            obj.AddComponent<GaussianSummoningExample>().gaussianShader=shader;
+            Selection.activeGameObject=obj; EditorSceneManager.MarkSceneDirty(obj.scene);
+        }
         [MenuItem("GaussianSplat/Samples/Hub Objects")]
         private static void HubObjects()
         {

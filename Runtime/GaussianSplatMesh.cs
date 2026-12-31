@@ -95,6 +95,15 @@ namespace GaussianSplat.Unity
             indices[i] = b; indices[i+1] = b+1; indices[i+2] = b+2;
             indices[i+3] = b; indices[i+4] = b+2; indices[i+5] = b+3;
         }
+        public void SetAppearance(GaussianAppearance appearance)
+        {
+            if (!material.HasProperty("_Opacity") || !material.HasProperty("_ClipEnabled") || !material.HasProperty("_ClipPlane"))
+                throw new InvalidOperationException("Appearance requires the matching Gaussian URP shader.");
+            var p=appearance.Plane;
+            material.SetFloat("_Opacity",appearance.Opacity);
+            material.SetFloat("_ClipEnabled",appearance.ClipEnabled?1:0);
+            material.SetVector("_ClipPlane",new Vector4(p.X,p.Y,p.Z,p.W));
+        }
         public void SetRadius(float radius)
         {
             if (float.IsNaN(radius) || float.IsInfinity(radius)) radius = 3;
