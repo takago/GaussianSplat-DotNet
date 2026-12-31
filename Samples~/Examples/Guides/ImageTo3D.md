@@ -31,7 +31,7 @@ not implemented by this desktop sample. Desktop Camera/ImageTo3D worked in devel
 Unity C# (main thread; a started WebCamTexture and available Idol `choice`):
 
 ```csharp
-using var hub = GaussianHubClient.FromEnvironment();
+using var hub = GaussianHubClient.FromSettings();
 byte[] image = GaussianCameraCapture.CaptureJpeg(camera);
 var name = HubGeneration.MakeName("Photo Object");
 var jobId = await hub.Jobs.SubmitImage(choice, name, image, "image/jpeg", ct);

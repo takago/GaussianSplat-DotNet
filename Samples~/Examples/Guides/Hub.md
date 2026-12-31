@@ -3,9 +3,11 @@
 From a trusted HTTPS Hub, search Objects, apply the signature policy and verify SHA-256,
 cache verified bytes, and load SPZ/GLB without stopping Unity. Scene rendering is not included.
 
-Install/update with `samples/Unity.Animation/install.sh --update /path/to/UnityProject`.
-Use the same environment as the StereoKit samples (`GS_HUB_URL`, `GS_API_KEY`,
-optional `GS_HUB_SIGNATURE`, `GS_HUB_PUBLIC_KEY` and `GS_HUB_CACHE`).
+Install the versioned Git UPM package or update the source installation with
+`samples/Unity.Animation/install.sh --update /path/to/UnityProject`.
+Use GaussianSplat > Hub Settings to add, test and save a Hub. The environment
+(`GS_HUB_URL`, `GS_API_KEY`, optional `GS_HUB_SIGNATURE`, `GS_HUB_PUBLIC_KEY`
+and `GS_HUB_CACHE`) is still available when no profiles are saved.
 TLS validation defaults to ON. An unsigned Hub needs no signing key;
 a signed manifest needs a trusted key unless signature checks are explicitly disabled.
 Only explicitly enabled loopback HTTP is allowed
@@ -18,7 +20,7 @@ result. The displayed model is replaced only after the new model is verified/dec
 C# (Unity main thread, runtime):
 
 ```csharp
-using var hub = GaussianHubClient.FromEnvironment();
+using var hub = GaussianHubClient.FromSettings();
 var model = await hub.CreateAsync(objectId, gaussianShader);
 model.transform.position = new UnityEngine.Vector3(0, 0, 1);
 ```
