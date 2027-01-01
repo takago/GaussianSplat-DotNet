@@ -91,3 +91,38 @@ Signature defaults Optional; signed assets still require a trusted PEM unless
 Disabled is explicitly selected. SHA-256 remains enabled. Use the Hub URL
 without /v1, the LLM base URL with /v1 where applicable. API keys are plaintext
 in the private file (0600 on Linux/macOS); do not share it or embed in builds.
+
+## dev7: optional VoiceEngine v0.4.0 (StereoKit desktop preview)
+
+From repository root, download the pinned release packages (not NuGet.org):
+
+```sh
+mkdir -p samples/External/voiceengine-packages
+gh release download v0.4.0 --repo takago/VoiceEngine-DotNet \
+  --pattern 'VoiceEngine.Core.0.4.0.nupkg' \
+  --pattern 'VoiceEngine.StereoKit.0.4.0.nupkg' \
+  --dir samples/External/voiceengine-packages
+make build
+ASSETS="$PWD/samples/StereoKit.Viewer/bin/Release/net10.0/Assets"
+dotnet run -c Release -p:AIWorldVoice=true --project samples/StereoKit.AIWorld -- \
+  samples/GLB/robot-animated.glb samples/GLB/magic-circle.glb "$ASSETS"
+```
+
+Normal builds without AIWorldVoice=true retain text mode and do not require
+VoiceEngine packages. Voice settings share settings.json with llm and hub.
+Use the actual Realtime WSS URL (not the Chat Completions URL), model, API key,
+optional voice, language and transcription model. Gateway extensions default on
+for the lab gateway; turn off for standard Realtime providers. Save explicitly.
+Start voice explicitly enables microphone capture. Stop releases audio/session;
+mute and interrupt are provided. Initial mode is half duplex; no recording is
+saved by this sample. Voice and text use the same WorldTools and registry but
+separate model histories; text input is paused while voice is active. Voice tool
+positions use the most recent frame-thread head pose. Voice service must support
+Realtime function calling and audio output. A generation grant allows one
+attempt (including an ambiguous failure); press Allow next generation when idle
+for another. This is intentionally stricter than text mode because the adapter
+has no stable user-turn identifier. No automatic retry. Disconnect/interrupt may
+leave a Hub job running; inspect Hub history. Realtime response timeout is 600s,
+not a guarantee that a longer Hub job can complete during the session.
+
+This is Linux/StereoKit first; Unity and Quest voice integration are not included.

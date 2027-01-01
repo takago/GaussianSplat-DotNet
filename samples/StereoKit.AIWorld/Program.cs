@@ -20,6 +20,10 @@ hubSettings.Generator=model;hubSettings.Service=service==Guid.Empty?"":service.T
 if(!SK.Initialize(new SKSettings{appName="Gaussian AI World",assetsFolder=Path.GetFullPath(args[2]),mode=args.Contains("--xr")?AppMode.XR:AppMode.Simulator}))return 1;
 using var cancel=new CancellationTokenSource();RemoteClient? remote=null;WorldBackend? backend=null;WorldDialogue? dialogue=null;
 var tasks=new List<Task>();
+#if AIWORLD_VOICE
+VoiceWorldSession? voiceSession=null;
+Task? voiceStopping=null;
+#endif
 try{
     var registry=new WorldRegistry(4);
     string hubProgress="";
@@ -31,7 +35,8 @@ try{
     backend=new WorldBackend(registry,shader,args[1],50000,!hub);
     var world=new WorldOperations(registry,content,backend);
     var tools=new WorldTools(world,canGenerate,Console.WriteLine);
-    var settings=preferences.Llm;var transcript=new DialogueTranscript();int historyIndex=-1;int historyPage=0;
+    var settings=preferences.Llm;
+    var voiceSettings=preferences.Voice; bool showVoice=false; string voiceStatus="";var transcript=new DialogueTranscript();int historyIndex=-1;int historyPage=0;
     bool showSettings=false,showHubSettings=false;Pose chatPanel=default;string connectionStatus=loadStatus,hubConnectionStatus=loadStatus;Task<string>? probing=null,hubProbe=null;
 
     string status="Ready",query="",prompt="A red dragon",chat="",answer="",chatStatus=""; Task<string>? chatting=null; CancellationTokenSource? chatCancel=null;
@@ -47,13 +52,52 @@ try{
         if(!placed){var h=Input.Head;ground=h.position.y-1.6f;panel=new Pose(h.position+h.Forward*.65f,h.orientation);chatPanel=new Pose(h.position+h.Forward*.65f+h.orientation*new Vec3(-.43f,0,0),h.orientation);placed=true;if(initialContent!=Guid.Empty&&hub)Run(()=>world.SummonAsync(initialContent,"Recovered Object",Spawn(),1,cancel.Token));}
         backend.Step(info.displayWidth,info.displayHeight);
         foreach(var task in tasks.ToArray())if(task.IsCompleted){if(task.IsFaulted){var error=task.Exception!.InnerException!;status=error is WorldStageException?error.Message:error.GetType().Name;Console.WriteLine(status);}else if(task.IsCanceled)status="Cancelled";else status="Operation completed";tasks.Remove(task);}
-        UI.WindowBegin("AI World Dialogue fix1",ref chatPanel,new Vec2(.40f,0));
+        UI.WindowBegin("AI World Dialogue dev7",ref chatPanel,new Vec2(.40f,0));
         if(chatting!=null&&chatting.IsCompleted){answer=chatting.IsCanceled?"Cancelled; inspect world state.":chatting.IsFaulted?chatting.Exception!.GetBaseException().Message:chatting.Result;transcript.Add("AI",answer);historyIndex=transcript.Count-1;historyPage=0;chatting=null;chatCancel?.Dispose();chatCancel=null;}
-        if(dialogue!=null){UI.Label("LLM dialogue");UI.Input("chat",ref chat,new Vec2(.35f,0));
+        bool voiceActive=false;
+#if AIWORLD_VOICE
+        voiceActive=voiceSession!=null||(voiceStopping!=null&&!voiceStopping.IsCompleted);
+        if(voiceSession!=null){
+            try{voiceSession.Tick(Capture(),Input.Head.position);
+                if(voiceSession.Connection.IsFaulted||voiceSession.Connection.IsCanceled||voiceSession.Disconnected){voiceStatus=voiceSession.Connection.Exception?.GetBaseException().GetType().Name??voiceSession.Status;voiceStopping=voiceSession.Stop();tasks.Add(voiceStopping);voiceSession=null;}
+            }catch(Exception e){voiceStatus=e.GetType().Name;voiceStopping=voiceSession?.Stop();if(voiceStopping!=null)tasks.Add(voiceStopping);voiceSession=null;}
+        }
+#endif
+        if(dialogue!=null&&!voiceActive){UI.Label("LLM dialogue");UI.Input("chat",ref chat,new Vec2(.35f,0));
             if(chatting==null){if(UI.Button("Send")&&!string.IsNullOrWhiteSpace(chat)){chatCancel=CancellationTokenSource.CreateLinkedTokenSource(cancel.Token);var input=chat;transcript.Add("You",input);historyIndex=transcript.Count-1;historyPage=0;chat="";chatting=dialogue.SendAsync(input,Capture(),x=>Volatile.Write(ref chatStatus,x),id=>Console.WriteLine("Job ID: "+id),chatCancel.Token);tasks.Add(chatting);}}
             else if(UI.Button("Cancel dialogue"))chatCancel?.Cancel();
             UI.Label(Volatile.Read(ref chatStatus));
-        }else UI.Label("LLM disabled. Open settings. "+chatStatus);
+        }else UI.Label(voiceActive?"Text dialogue paused during voice session.":"LLM disabled. Open settings. "+chatStatus);
+        if(UI.Button("Voice settings"))showVoice=!showVoice;
+        if(showVoice&&!voiceActive){
+            UI.Label("Realtime WSS URL");var previousVoiceUrl=voiceSettings.Url;UI.Input("voice-url",ref voiceSettings.Url,new Vec2(.35f,0));if(previousVoiceUrl!=voiceSettings.Url)voiceSettings.ApiKey="";
+            UI.Label("Realtime model");UI.Input("voice-model",ref voiceSettings.Model,new Vec2(.35f,0));
+            UI.Label("Realtime API key");UI.Input("voice-key",ref voiceSettings.ApiKey,new Vec2(.35f,0),TextContext.Password);
+            UI.Label("Voice (optional)");UI.Input("voice-name",ref voiceSettings.Voice,new Vec2(.35f,0));
+            UI.Label("Transcription language");UI.Input("voice-lang",ref voiceSettings.Language,new Vec2(.35f,0));
+            UI.Label("Transcription model");UI.Input("voice-stt",ref voiceSettings.TranscriptionModel,new Vec2(.35f,0));
+            if(UI.Button("Verify voice TLS: "+(voiceSettings.VerifyTls?"ON":"OFF (unsafe)")))voiceSettings.VerifyTls=!voiceSettings.VerifyTls;
+            if(UI.Button("Gateway extensions: "+(voiceSettings.GatewayExtensions?"ON":"OFF")))voiceSettings.GatewayExtensions=!voiceSettings.GatewayExtensions;
+            if(UI.Button("Save voice settings + key")){try{SaveSettings();voiceStatus="Saved privately";}catch(Exception e){voiceStatus=e.GetType().Name;}}
+        }
+#if AIWORLD_VOICE
+        if(!voiceActive&&chatting==null&&UI.Button("Start voice (microphone ON)")){
+            try{voiceSession=new VoiceWorldSession(voiceSettings,tools,Capture());voiceStatus="Connecting";voiceActive=true;}catch(Exception e){voiceStatus=e.GetType().Name;}
+        }
+        if(voiceSession!=null){
+            UI.Label("Voice: "+voiceSession.Status);
+            if(UI.Button(voiceSession.Muted?"Unmute microphone":"Mute microphone"))voiceSession.Muted=!voiceSession.Muted;
+            if(UI.Button("Interrupt voice"))voiceSession.Interrupt();
+            if(!voiceSession.GenerationAvailable&&voiceSession.Idle&&UI.Button("Allow next generation"))voiceSession.Arm();
+            UI.Label("Generation grant: "+(voiceSession.GenerationAvailable?"one available":"used"));
+            string Tail(string value)=>value.Length>240?value.Substring(value.Length-240):value;
+            UI.Label("Voice You: "+Tail(voiceSession.UserText));UI.Label("Voice AI: "+Tail(voiceSession.AssistantText));
+            if(UI.Button("Stop voice")){voiceStopping=voiceSession.Stop();tasks.Add(voiceStopping);voiceSession=null;voiceStatus="Stopped; check Hub jobs if interrupted.";}
+        }
+#else
+        if(showVoice)UI.Label("Voice adapter not built. See README for AIWorldVoice=true.");
+#endif
+        UI.Label(voiceStatus);
         if(transcript.Count>0){
             if(UI.Button("Older")){historyIndex=Math.Max(0,historyIndex-1);historyPage=0;}UI.SameLine();if(UI.Button("Newer")){historyIndex=Math.Min(transcript.Count-1,historyIndex+1);historyPage=0;}
             var line=transcript.At(historyIndex);int pages=Math.Max(1,(line.Length+239)/240);historyPage=Math.Min(historyPage,pages-1);
@@ -68,7 +112,7 @@ try{
             UI.Label("API key (saved locally on Save)");UI.Input("llm-key",ref settings.Key,new Vec2(.35f,0),TextContext.Password);
             UI.Label("Reasoning effort");UI.Input("llm-effort",ref settings.Effort,new Vec2(.35f,0));
             if(UI.Button("Verify LLM TLS: "+(settings.VerifyTls?"ON":"OFF (unsafe)")))settings.VerifyTls=!settings.VerifyTls;
-            if(chatting==null&&probing==null){
+            if(chatting==null&&probing==null&&!voiceActive){
                 if(UI.Button("Apply LLM (new conversation)")){try{var next=settings.Connect(tools);dialogue?.Dispose();dialogue=next;transcript.Clear();historyIndex=-1;chatStatus="Ready";connectionStatus="Applied";}catch(Exception e){connectionStatus=e.GetType().Name;}}
                 if(UI.Button("Save settings + key")){try{SaveSettings();connectionStatus="Saved locally (includes API key)";}catch(Exception e){connectionStatus=e.GetType().Name;}}
                 if(UI.Button("Test draft LLM")){probing=TestDraft();tasks.Add(probing);}
@@ -115,4 +159,8 @@ try{
         UI.WindowEnd();
     })){}
     return 0;
-}finally{cancel.Cancel();backend?.Stop();try{Task.WhenAll(tasks).GetAwaiter().GetResult();}catch{}dialogue?.Dispose();remote?.Dispose();SK.Shutdown();}
+}finally{cancel.Cancel();
+#if AIWORLD_VOICE
+    if(voiceSession!=null){try{tasks.Add(voiceSession.Stop());}catch{}}
+#endif
+    backend?.Stop();try{Task.WhenAll(tasks).GetAwaiter().GetResult();}catch{}dialogue?.Dispose();remote?.Dispose();SK.Shutdown();}

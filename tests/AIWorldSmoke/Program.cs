@@ -111,13 +111,17 @@ try{
     var both=WorldSettings.LoadSaved(unified);Check(both.Llm.Key=="old-key"&&both.Llm.Effort=="low","Legacy migration");
     both.Hub=new HubSettings{Url="https://hub.invalid",ApiKey="hub-key",SignatureMode="disabled",Generator="auto"};
     Check(both.Hub.Profile().Signature==GaussianSplat.Core.Remote.SignaturePolicy.Disabled,"Explicit signature mode");
+    both.Voice=new VoiceSettings{Url="wss://voice.invalid/v1/realtime",Model="voice-model",ApiKey="voice-key"};
     both.Save(unified);Check(!File.Exists(legacy),"Legacy removed after successful save");
     var loaded=WorldSettings.LoadSaved(unified);Check(loaded.Llm.Key=="old-key"&&loaded.Hub.ApiKey=="hub-key"&&loaded.Hub.VerifyTls&&loaded.Llm.VerifyTls,"Unified roundtrip");
     using(var settingsJson=JsonDocument.Parse(File.ReadAllText(unified))){Check(settingsJson.RootElement.GetProperty("llm").GetProperty("reasoningEffort").GetString()=="low"&&settingsJson.RootElement.GetProperty("hub").GetProperty("apiKey").GetString()=="hub-key","Unified JSON names");}
+    Check(loaded.Voice.ApiKey=="voice-key"&&loaded.Voice.VerifyTls,"Voice settings roundtrip");
+    var permit=new VoiceGenerationPermit();Check(permit.TryConsume()&&!permit.TryConsume(),"Single voice generation grant");permit.Arm();Check(permit.TryConsume(),"Explicit grant reset");
     loaded.Hub.SignatureMode="required";await Throws<System.IO.InvalidDataException>(()=>{_=loaded.Hub.Profile();return Task.CompletedTask;});
     loaded.Hub.SignatureMode="optional";loaded.Hub.ApiKey="";loaded.Save(unified);Check(WorldSettings.LoadSaved(unified).Hub.ApiKey=="","Clear Hub key");
     if(OperatingSystem.IsLinux())Check(File.GetUnixFileMode(unified)==(UnixFileMode.UserRead|UnixFileMode.UserWrite),"Unified private file");
 }finally{Directory.Delete(Path.GetDirectoryName(unified)!,true);}
+Console.WriteLine("PASS: AIWorld voice settings and generation grant");
 Console.WriteLine("PASS: AIWorld unified settings, migration and Hub profile");
 var transcript=new DialogueTranscript();for(int i=0;i<45;i++)transcript.Add("You",i.ToString());Check(transcript.Count==40&&transcript.At(0)=="You: 5","Bounded transcript");transcript.Clear();Check(transcript.Count==0,"Clear transcript");
 using(var probe=new WorldDialogue(new WorldTools(world,false),"https://llm.invalid/v1","example","test",handler:new ProbeMock())){Check((await probe.TestConnectionAsync(default)).Contains("HTTP 200"),"Read-only probe");}

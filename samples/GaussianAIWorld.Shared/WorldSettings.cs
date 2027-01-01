@@ -23,13 +23,14 @@ public sealed class WorldSettings
 {
     public DialogueSettings Llm=new DialogueSettings();
     public HubSettings Hub=new HubSettings();
+    public VoiceSettings Voice=new VoiceSettings();
     static readonly JsonSerializerSettings JsonSettings=new JsonSerializerSettings{ContractResolver=new CamelCasePropertyNamesContractResolver(),Formatting=Formatting.Indented};
     public static WorldSettings LoadSaved(string path)
     {
         if(!File.Exists(path))return new WorldSettings{Llm=DialogueSettings.LoadSaved(Path.Combine(Path.GetDirectoryName(path)!,"llm.json"))};
         if(new FileInfo(path).Length>32768)throw new InvalidDataException("Settings too large.");
         var value=JsonConvert.DeserializeObject<WorldSettings>(File.ReadAllText(path),JsonSettings)??throw new InvalidDataException("Invalid settings.");
-        if(value.Llm==null||value.Hub==null)throw new InvalidDataException("Invalid settings sections.");
+        if(value.Llm==null||value.Hub==null||value.Voice==null)throw new InvalidDataException("Invalid settings sections.");
         return value;
     }
     public static WorldSettings Load(string path)
@@ -42,6 +43,7 @@ public sealed class WorldSettings
     public void Save(string path)
     {
         if(!string.IsNullOrWhiteSpace(Llm.Url))Llm.Validate();
+        if(!string.IsNullOrWhiteSpace(Voice.Url))Voice.Validate();
         DialogueSettings.WritePrivate(path,JsonConvert.SerializeObject(this,JsonSettings));
         // The unified file is now authoritative; remove the obsolete plaintext copy.
         var legacy=Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!,"llm.json");
