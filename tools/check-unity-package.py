@@ -39,10 +39,10 @@ with tempfile.TemporaryDirectory(prefix='gaussian-upm-test-') as tmp:
     def run(ok=True, *args):
         r = subprocess.run([sys.executable, str(repo/'tools/unity-package.py'), '--no-build', *args], capture_output=True, text=True)
         assert (r.returncode == 0) == ok, r.stdout+r.stderr
-    run(); output = repo/'dist/jp.takago.gaussiansplat-0.2.13.tgz'; original = output.read_bytes()
+    run(); output = repo/'dist/jp.takago.gaussiansplat-0.3.0-preview1.tgz'; original = output.read_bytes()
     with tarfile.open(output) as tf:
         names = set(tf.getnames()); manifest = json.load(tf.extractfile('package/package.json'))
-        assert manifest['version'] == '0.2.13' and manifest['name'] == 'jp.takago.gaussiansplat'
+        assert manifest['version'] == '0.3.0-preview1' and manifest['name'] == 'jp.takago.gaussiansplat'
         assert manifest['samples'][0]['path'] == 'Samples~/Examples'
         assert 'package/Samples~/Examples/Runtime/GaussianSummoningExample.cs' in names
         assert 'package/Samples~/Examples/Runtime/GaussianLoadBudgetControls.cs' in names
@@ -70,9 +70,9 @@ with tempfile.TemporaryDirectory(prefix='gaussian-upm-test-') as tmp:
     supplemental.write_bytes(license_text)
     lock=core/'obj/project.assets.json'; old=lock.read_text(); lock.write_text(old.replace('ZstdSharp.Port/0.9.1','ZstdSharp.Port/0.9.2'))
     run(ok=False); assert output.read_bytes() == original; lock.write_text(old)
-    # New variants are separate artifacts; neither replaces the stable package.
-    run(True,'--aiworld-preview')
-    preview=repo/'dist/jp.takago.gaussiansplat-0.2.14-dev16.tgz'
+    # Compatibility flag produces the identical full preview.
+    run(True,'--aiworld-preview'); assert output.read_bytes() == original
+    preview=repo/'dist/jp.takago.gaussiansplat-0.3.0-preview1.tgz'
     with tarfile.open(preview) as tf:
         names=set(tf.getnames());assert 'package/Runtime/World/GaussianWorldController.cs' in names
         assert 'package/Runtime/Plugins/GaussianAIWorld.Shared.dll' in names
@@ -90,7 +90,7 @@ with tempfile.TemporaryDirectory(prefix='gaussian-upm-test-') as tmp:
         add(prefix+'manifest.json',json.dumps({'dlls':{n:hashlib.sha256(b).hexdigest() for n,b in blobs.items()}}).encode())
         for n,b in blobs.items():add(prefix+n,b)
     run(True,'--aiworld-preview','--voice-package',str(voice))
-    voiced=repo/'dist/jp.takago.gaussiansplat-0.2.14-dev16-voice.tgz'
+    voiced=repo/'dist/jp.takago.gaussiansplat-0.3.0-preview1-voice.tgz'
     with tarfile.open(voiced) as tf:
         names=set(tf.getnames());manifest=json.load(tf.extractfile('package/package.json'))
         assert manifest['dependencies']['jp.takago.voiceengine']=='0.4.0'
@@ -99,6 +99,6 @@ with tempfile.TemporaryDirectory(prefix='gaussian-upm-test-') as tmp:
         assert not any(n.endswith('/System.Runtime.CompilerServices.Unsafe.dll') or n.endswith('/VoiceEngine.Core.dll') for n in names)
         assert not any('SRDisplayUnityPlugin' in n for n in names)
     assert output.read_bytes()==original
-    run(False,'--voice-package',str(voice))
+    run(True,'--voice-package',str(voice)); assert output.read_bytes()==original
     next(packages.rglob('*.nuspec')).unlink(); run(ok=False); assert output.read_bytes() == original
-print('PASS: stable/preview/voice mock UPM layout, DLL allowlist, VoiceEngine hash manifest, dependency notices, stable GUIDs, reproducible archive, failed builds preserve old package')
+print('PASS: preview/voice mock UPM layout, DLL allowlist, VoiceEngine hash manifest, dependency notices, stable GUIDs, reproducible archive, failed builds preserve old package')

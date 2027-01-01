@@ -1,5 +1,7 @@
 # Dev16 candidate — see [DEV16.ja.md](DEV16.ja.md) for current API, UPM, voice and SRD setup.
 
+**v0.3.0-preview1:** for new projects use the full UPM, import Examples, install bundled models and attach `GaussianAIWorldExample`. See [API guide](API.ja.md) and [preview/voice guide](DEV16.ja.md). The historical dev sections below describe legacy source installations and are not the new UPM installation procedure. Unity voice and SRD remain experimental.
+
 # Gaussian AI World — desktop Unity 6 URP (dev12)
 
 **Current dev12 API and installation guide:** [API.ja.md](API.ja.md). The reusable `GaussianWorldController` is independent of the optional `GaussianWorldPanel`; existing `GaussianAIWorldExample` scenes remain supported. The older notes below are historical; use the dev12 guide for the current UI and API.

@@ -1,4 +1,4 @@
-# Gaussian AI World — v0.2.14-dev16 開発候補
+# Gaussian AI World — v0.3.0-preview1 プレビュー
 
 ## 目的
 
@@ -8,7 +8,7 @@ Unity/StereoKit で共通の `WorldOperations` と `WorldRegistry` を再利用�
 
 ## 既存の dev12 プロジェクトを更新する（まずはこちらで回帰試験）
 
-Unity を終了し，dev12 に開発パッチを適用してから実行．
+Unity を終了し，プレビューのソースを準備してから実行．
 
 ```bash
 bash samples/Unity.AIWorld/install.sh --update "$PROJECT"
@@ -18,13 +18,13 @@ dotnet build -c Release samples/GaussianAIWorld.Hub.Unity
 
 これは既存 v0.2.13 レンダラと GUID を維持する更新方法．旧 `AIWorldTestSetup.cs` が削除済み Inspector フィールドを参照しないこと．音声と UPM Runtime の試験は次の新規プロジェクトで行う．
 
-## 新規 UPM プロジェクト（dev16 プレビュー）
+## 新規 UPM プロジェクト（通常版）
 
 ```bash
-python3 tools/unity-package.py --aiworld-preview
+make unity-package
 ```
 
-生成予定：`dist/jp.takago.gaussiansplat-0.2.14-dev16.tgz`．Unity 6 URP の新規プロジェクトで Add package from tarball を使用．通常の `make unity-package` は既存 v0.2.13 のビルド契約を維持する．正式リリース操作はしない．プレビューパッケージでは controller と既存共通 DLL が Runtime に入り，旧ソースインストールのスクリプト/DLL と同時に導入してはいけない．既存シーンの GUID 移行は未検証なので，旧プロジェクトでは上記ソース更新を継続する．Examples を Import し，`GaussianSplat/Samples/Install bundled models` で robot と flat circle を StreamingAssets に配置する．
+生成予定：`dist/jp.takago.gaussiansplat-0.3.0-preview1.tgz`．Unity 6 URP の新規プロジェクトで Add package from tarball を使用．公開後は `https://github.com/takago/GaussianSplat-DotNet.git#upm-v0.3.0-preview1` でも導入できる．安定版のタグは維持する．プレビューパッケージでは controller と既存共通 DLL が Runtime に入り，旧ソースインストールのスクリプト/DLL と同時に導入してはいけない．既存シーンの GUID 移行は未検証なので，旧プロジェクトでは上記ソース更新を継続する．Examples を Import し，`GaussianSplat/Samples/Install bundled models` で robot と flat circle を StreamingAssets に配置する．
 
 ## 普通のアプリから利用する
 
@@ -48,7 +48,7 @@ python3 tools/unity-package.py --aiworld-preview \
   --voice-package "$HOME/Downloads/jp.takago.voiceengine-0.4.0.tgz"
 ```
 
-生成予定：`dist/jp.takago.gaussiansplat-0.2.14-dev16-voice.tgz`．VoiceEngine と既存 GaussianSplat がともに Unsafe DLL を同梱するため，この候補では VoiceEngine に依存し GaussianSplat 側の Unsafe DLL を省く．入力 VoiceEngine の名前/バージョンと対象 DLL の内蔵ハッシュを確認するが，Unity でのアセンブリ互換性は未検証．公式 VoiceEngine UPM を先にローカル tarball から追加し，続いて音声対応 GaussianSplat UPM を追加する．旧 renderer，通常版プレビュー，旧 AI World source install，MotionAI の VoiceEngine 同梱版などを同時にインポートしない．VRM アプリでの VoiceEngine DLL の単一化は別途確認する．
+生成予定：`dist/jp.takago.gaussiansplat-0.3.0-preview1-voice.tgz`．VoiceEngine と既存 GaussianSplat がともに Unsafe DLL を同梱するため，この候補では VoiceEngine に依存し GaussianSplat 側の Unsafe DLL を省く．入力 VoiceEngine の名前/バージョンと対象 DLL の内蔵ハッシュを確認するが，Unity でのアセンブリ互換性は未検証．公式 VoiceEngine UPM を先にローカル tarball から追加し，続いて音声対応 GaussianSplat UPM を追加する．旧 renderer，通常版プレビュー，旧 AI World source install，MotionAI の VoiceEngine 同梱版などを同時にインポートしない．VRM アプリでの VoiceEngine DLL の単一化は別途確認する．
 
 Examples と Voice Dialogue サンプルを Import．既存の GaussianAIWorldExample と同じ GameObject に `GaussianVoiceDialogue` を追加し，専用 AudioSource を指定（未指定時は生成）．既存カメラに AudioListener が一つあることを確認．Play で右側の Voice settings に Realtime WSS URL，Model，API key 等を設定．TLS 検証を既定 ON とする．Start voice を押すまでマイクは開始しない．半二重は StereoKit の既存動作に合わせた初期方式．テキスト対話と音声対話はデモでは同時操作しない．
 
@@ -72,4 +72,4 @@ VoiceEngine へは空文字列または指定されたモデル名を渡し，Ga
 - SRD の Windows 実機で両眼別ソート，非対称投影，透明合成，SDK callback 順序，表示サイズを確認．
 - 生成物に SDK，認証情報，外部モデル，非公開データを含めない．
 
-これは実機受入前の候補であり，v0.3.0 の公開や正式タグではない．
+本版はプレビューであり，Unity音声・SRD実機の受入は未完了．通常版UPMの実環境導入を確認した後に公開する．音声版はローカル実験用で，通常版と同時に導入しない．

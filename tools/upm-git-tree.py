@@ -92,8 +92,8 @@ def main():
     p.add_argument('source_commit')
     p.add_argument('--parent')
     args = p.parse_args()
-    if not re.fullmatch(r'v\d+\.\d+\.\d+', args.tag):
-        p.error('Expected regular release tag vX.Y.Z')
+    if not re.fullmatch(r'v\d+\.\d+\.\d+(?:-preview[1-9]\d*)?', args.tag):
+        p.error('Expected vX.Y.Z or vX.Y.Z-previewN')
     if not re.fullmatch(r'[0-9a-f]{40}', args.source_commit):
         p.error('Expected full source commit SHA')
     if args.parent and not re.fullmatch(r'[0-9a-f]{40}', args.parent):

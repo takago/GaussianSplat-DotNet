@@ -1,11 +1,14 @@
 # Developer samples / 開発者向けサンプル集
 
-GaussianSplat-DotNet v0.2.13 provides shared Gaussian data processing, StereoKit rendering and Unity 6 URP Object rendering. Viewer applications are optional reference hosts. Use .NET 10 and StereoKit 0.3.11 for the .NET samples; see [Unity integration](../docs/UNITY.md) for the separate UPM/source install.
+GaussianSplat-DotNet v0.3.0-preview1 provides shared Gaussian data processing, StereoKit rendering and Unity 6 URP Object rendering. Viewer applications are optional reference hosts. Use .NET 10 and StereoKit 0.3.11 for the .NET samples; see [Unity integration](../docs/UNITY.md) for the separate UPM/source install.
 
 Viewerは総合応用例です．C#の最小コードからHub経由の生成までのサンプルを用意しています．
 
 | Sample | Purpose / 目的 |
 |---|---|
+| [StereoKit.AIWorld](StereoKit.AIWorld/README.md) | Text and voice-controlled 3D world / AI対話・生成 |
+| [Unity.AIWorld](Unity.AIWorld/API.ja.md) | World APIs and desktop dialogue / 共通API・対話 |
+| [Unity.SRD](Unity.SRD/README.md) | Sony SRD example (hardware unverified) / 空間再現ディスプレイ |
 | [Core.Basic](Core.Basic/Program.cs) | CPU loading, center bounds, RGBA, covariance, grayscale / 読み込み・解析・加工 |
 | [StereoKit.Object](StereoKit.Object/Program.cs) | Adaptive fixed selection and direct grab / Object描画・操作 |
 | [StereoKit.Scene](StereoKit.Scene/Program.cs) | Adaptive scene selection, prefetch, reference-camera placement / Scene描画 |

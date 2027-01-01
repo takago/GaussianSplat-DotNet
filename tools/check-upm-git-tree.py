@@ -88,6 +88,14 @@ printf '%s\n' "$upm_commit"
     assert b'package.json' not in git('ls-tree','--name-only',source)
     assert b'README.md' in git('ls-tree','--name-only',third)
     assert git('show',third+':README.md')==files['README.md']
+    # Preview publication only creates two tags, not stable main/upm branch updates.
+    archive(mutate=lambda es:[(n,v.replace(b'0.2.8',b'0.3.0-preview1') if n=='package.json' else v) for n,v in es])
+    preview=subprocess.check_output([sys.executable,str(helper),str(arc),'v0.3.0-preview1',source],cwd=repo,text=True).strip()
+    before=git('ls-remote',str(remote),'refs/heads/main','refs/heads/upm')
+    git('push','--atomic',str(remote),source+':refs/tags/v0.3.0-preview1',preview+':refs/tags/upm-v0.3.0-preview1')
+    assert git('ls-remote',str(remote),'refs/heads/main','refs/heads/upm')==before
+    assert git('ls-remote',str(remote),'refs/tags/upm-v0.3.0-preview1').split()[0].decode()==preview
+    archive()
     for bad in ('../escape', '.git/config', 'servers.json', '.env', 'PACKAGE.JSON', 'package.json'):
         archive([(bad,b'bad')]); run(ok=False)
     archive([('link',None)]); run(ok=False)

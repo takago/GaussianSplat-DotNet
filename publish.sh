@@ -1,38 +1,45 @@
 #!/usr/bin/env bash
-# v0.2.13 release: build/verify locally, then explicitly publish. No force push.
+# Preview releases are tag-only; never update the stable main/upm branches.
 set -Eeuo pipefail
 repo=takago/GaussianSplat-DotNet
-tag=v0.2.13
+tag=v0.3.0-preview1
 upm_tag=upm-$tag
-base=
-expected_main=37376f688894bad829c10ba01ac3664c685608c1
-apk=dist/GaussianSplat-Viewer-v0.2.13-arm64.apk
-upm=dist/jp.takago.gaussiansplat-0.2.13.tgz
-notices=dist/GaussianSplat-Viewer-v0.2.13-NOTICES.zip
-state=test-logs/release-v0.2.13.state
+apk=dist/GaussianSplat-Viewer-$tag-arm64.apk
+upm=dist/jp.takago.gaussiansplat-${tag#v}.tgz
+notices=dist/GaussianSplat-Viewer-$tag-NOTICES.zip
+state=test-logs/release-$tag.state
 fail(){ printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 usage(){ cat <<'HELP'
   bash publish.sh --check-origin
-  bash publish.sh prepare
-  bash publish.sh publish --with-apk --with-upm --device-verified --unity-verified --licenses-reviewed
-  # Git UPM is always published; --with-upm also attaches the tgz.
+  bash publish.sh prepare [--with-apk]
+  bash publish.sh publish --unity-verified --licenses-reviewed [--with-apk --device-verified]
+  # --with-upm is accepted for compatibility; the normal UPM is always attached.
 prepare: run release checks, official SPZ parity (activate reference venv),
-         and build APK + APK notices + local UPM; record HEAD and hashes, no push.
-publish: after manual device and Unity regression and documentation/license review,
-         push main, source tag, upm branch and UPM tag atomically, then create GitHub release.
-         Never force push or overwrite an existing release.
+         build UPM (and optional Quest Viewer APK + notices), record HEAD and hashes.
+publish: after testing the exact UPM and reviewing licenses, publish two immutable
+         tags and a GitHub prerelease. Stable main/upm refs are not updated.
+         Voice/SRD remain experimental; no claim of their acceptance is required.
 HELP
 }
 mode=${1:-help}; case "$mode" in help|-h|--help) usage; exit 0;; esac
 shift
-with_apk=false; with_upm=false; device_verified=false; unity_verified=false; licenses_reviewed=false
+with_apk=false; device_verified=false; unity_verified=false; licenses_reviewed=false
 case "$mode" in
-  prepare|--check-origin) [[ $# == 0 ]] || fail 'Unexpected arguments';;
-  publish) for arg in "$@"; do case "$arg" in --with-apk) [[ $with_apk == false ]] || fail 'Duplicate flag'; with_apk=true;; --with-upm) [[ $with_upm == false ]] || fail 'Duplicate flag'; with_upm=true;; --unity-verified) [[ $unity_verified == false ]] || fail 'Duplicate flag'; unity_verified=true;; --licenses-reviewed) [[ $licenses_reviewed == false ]] || fail 'Duplicate flag'; licenses_reviewed=true;; --device-verified) [[ $device_verified == false ]] || fail 'Duplicate flag'; device_verified=true;; *) fail 'Unknown option';; esac; done
-    [[ $device_verified == true && $unity_verified == true ]] || fail 'Complete docs/V0213-RELEASE-CHECK.md and pass --device-verified --unity-verified'
-    [[ $licenses_reviewed == true ]] || fail 'Git UPM contains binaries; review exact dependency and asset licenses and pass --licenses-reviewed';;
+  --check-origin) [[ $# == 0 ]] || fail 'Unexpected arguments';;
+  prepare|publish) for arg in "$@"; do case "$arg" in
+    --with-apk) with_apk=true;;
+    --with-upm) :;;
+    --unity-verified) [[ $mode == publish ]] || fail 'Verification flags are for publish'; unity_verified=true;;
+    --device-verified) [[ $mode == publish ]] || fail 'Verification flags are for publish'; device_verified=true;;
+    --licenses-reviewed) [[ $mode == publish ]] || fail 'Verification flags are for publish'; licenses_reviewed=true;;
+    *) fail 'Unknown option';;
+  esac; done;;
   *) usage; exit 2;;
 esac
+if [[ $mode == publish ]]; then
+  [[ $unity_verified == true && $licenses_reviewed == true ]] || fail 'Test exact normal UPM and review licenses before publish'
+  [[ $with_apk == false || $device_verified == true ]] || fail 'Verify exact optional Quest Viewer APK before publish'
+fi
 for cmd in git python3 sha256sum; do command -v "$cmd" >/dev/null || fail "$cmd required"; done
 [[ $(git rev-parse --show-toplevel 2>/dev/null) == "$(pwd -P)" ]] || fail 'Run from repository root'
 check_origin(){
@@ -53,25 +60,26 @@ if [[ $mode == --check-origin ]]; then
   git ls-remote --exit-code "$(git remote get-url --push origin)" refs/heads/main >/dev/null
   echo 'Origin connectivity: PASS'; exit 0
 fi
-base=$(git rev-parse --verify 'refs/tags/v0.2.12^{commit}') || fail 'Missing v0.2.12 base tag'
-[[ $base == "$expected_main" ]] || fail 'v0.2.12 tag differs from verified release base'
+base=$(git rev-parse --verify 'refs/tags/v0.2.13^{commit}') || fail 'Missing v0.2.13 base tag; fetch the official tag'
 check_tree(){
   [[ -n $(git branch --show-current) ]] || fail 'Expected a named branch'
   for x in rebase-apply rebase-merge MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD; do [[ ! -e $(git rev-parse --git-path "$x") ]] || fail 'Finish pending Git operation'; done
   [[ -z $(git status --porcelain) ]] || fail 'Commit/review working-tree changes before release'
-  [[ $(git rev-parse 'refs/tags/v0.2.12^{commit}') == "$base" ]] || fail 'Unexpected v0.2.12 tag'
-  git merge-base --is-ancestor "$base" HEAD || fail 'HEAD not based on v0.2.12'
+  [[ $(git rev-parse 'refs/tags/v0.2.13^{commit}') == "$base" ]] || fail 'Unexpected v0.2.13 tag'
+  git merge-base --is-ancestor "$base" HEAD || fail 'HEAD not based on v0.2.13'
   git diff --check "$base" HEAD
   python3 - <<'PY'
 import xml.etree.ElementTree as E, subprocess, sys, json
-assert E.parse('Directory.Build.props').findtext('.//Version')=='0.2.13'
+assert E.parse('Directory.Build.props').findtext('.//Version')=='0.3.0-preview1'
+for name in ('GaussianAIWorld.Shared', 'GaussianAIWorld.Hub.Unity'):
+    assert E.parse(f'samples/{name}/{name}.csproj').findtext('.//Version')=='0.3.0-preview1'
 p=E.parse('samples/StereoKit.Viewer.Android/StereoKit.Viewer.Android.csproj')
-assert p.findtext('.//ApplicationDisplayVersion')=='0.2.13' and int(p.findtext('.//ApplicationVersion'))==39
+assert p.findtext('.//ApplicationDisplayVersion')=='0.3.0-preview1' and int(p.findtext('.//ApplicationVersion'))==40
 assert p.findtext('.//ApplicationId')=='jp.takago.gaussiansplat.viewer'
 upm=json.load(open('src/GaussianSplat.Unity/UPM/package.json'))
-assert upm['name']=='jp.takago.gaussiansplat' and upm['version']=='0.2.13'
+assert upm['name']=='jp.takago.gaussiansplat' and upm['version']=='0.3.0-preview1'
 files=subprocess.check_output(['git','ls-files','-z']).decode().split('\0')
-for name in ('magic-circle.glb','magic-circle-namuamidabutsu.glb'):
+for name in ('magic-circle.glb','magic-circle-namuamidabutsu.glb','summoning-circle-flat.glb'):
     if 'samples/GLB/'+name not in files: sys.exit('Missing tracked sample: '+name)
 if any(f.startswith(('samples/GaussianArt.Core/','samples/GaussianArt/','tests/GaussianArtSmoke/')) for f in files): sys.exit('Old generator still tracked')
 for f in files:
@@ -85,23 +93,26 @@ PY
 }
 check_tree
 head=$(git rev-parse HEAD)
+artifacts=("$upm")
+if [[ $with_apk == true ]]; then artifacts+=("$apk" "$notices"); fi
+record(){
+  printf '%s\n%s\n' "$head" "$with_apk"
+  sha256sum "${artifacts[@]}"
+}
 if [[ $mode == prepare ]]; then
   mkdir -p test-logs
   rm -f -- "$state"
   make release-check
-  # Independent oracle; activate the pinned reference venv before prepare.
   bash tools/spz-reference.sh
   make build
-  make quest-apk
-  python3 tools/apk-notices.py
   make unity-package
-  [[ -s $apk && -s $upm && -s $notices ]] || fail 'Missing APK, notices or UPM package'
+  if [[ $with_apk == true ]]; then
+    make quest-apk
+    python3 tools/apk-notices.py
+  fi
+  for asset in "${artifacts[@]}"; do [[ -s $asset ]] || fail "Missing asset: $asset"; done
   check_tree
   [[ $(git rev-parse HEAD) == "$head" ]] || fail 'HEAD changed during prepare'
-  hash=$(sha256sum "$apk" | cut -d' ' -f1)
-  upm_hash=$(sha256sum "$upm" | cut -d' ' -f1)
-  notices_hash=$(sha256sum "$notices" | cut -d' ' -f1)
-  # Local Git URL for testing the exact prepared package without remote writes.
   root=$(pwd -P)
   preview=$(mktemp -d "$root/test-logs/upm-preview.XXXXXX.git")
   git init --bare --quiet "$preview"
@@ -111,46 +122,41 @@ if [[ $mode == prepare ]]; then
   git -C "$preview" update-ref refs/heads/upm "$preview_commit"
   git -C "$preview" symbolic-ref HEAD refs/heads/upm
   preview_url=$(python3 -c 'from pathlib import Path; import sys; print(Path(sys.argv[1]).as_uri())' "$preview")
-  printf '%s\n%s\n%s\n%s\n' "$head" "$hash" "$upm_hash" "$notices_hash" > "$state.tmp"
-  mv "$state.tmp" "$state"
-  printf 'Prepared locally; nothing pushed.\nCommit: %s\nAPK: %s\nSHA256: %s\nUPM: %s\nSHA256: %s\nAPK notices: %s\nSHA256: %s\n' "$head" "$apk" "$hash" "$upm" "$upm_hash" "$notices" "$notices_hash"
-  echo 'Review REVIEW.txt inside the notices ZIP and UPM supplemental notices before --licenses-reviewed.'
+  record > "$state.tmp"; mv "$state.tmp" "$state"
+  echo 'Prepared locally; nothing pushed.'; cat "$state"
   echo "Local Unity Git URL: ${preview_url}#upm"
-  echo 'Install this APK and test this exact UPM Git preview; complete docs/V0213-RELEASE-CHECK.md before publishing.'
-  echo 'Publish: bash publish.sh publish --with-apk --with-upm --device-verified --unity-verified --licenses-reviewed'
+  echo 'See docs/V030-PREVIEW1-RELEASE-CHECK.md. Test the exact normal UPM; optional APK must be device-tested.'
   exit 0
 fi
 command -v gh >/dev/null || fail 'GitHub CLI required'
-[[ -f $state && -s $apk && -s $upm && -s $notices ]] || fail 'Run prepare first'
-mapfile -t prepared < "$state"
-[[ ${#prepared[@]} == 4 && ${prepared[0]} == "$head" && ${prepared[1]} == "$(sha256sum "$apk" | cut -d' ' -f1)" && ${prepared[2]} == "$(sha256sum "$upm" | cut -d' ' -f1)" && ${prepared[3]} == "$(sha256sum "$notices" | cut -d' ' -f1)" ]] || fail 'HEAD/APK/UPM/notices differs from prepared state; prepare again'
-# Verify both the authenticated repository and remote main; do not override SSH settings.
+[[ -f $state ]] || fail 'Run prepare first'
+for asset in "${artifacts[@]}"; do [[ -s $asset ]] || fail "Missing asset: $asset"; done
+[[ $(record) == "$(cat "$state")" ]] || fail 'HEAD, options or artifact hashes changed; prepare again'
 [[ $(gh api "repos/$repo" --jq .full_name) == "$repo" ]] || fail 'GitHub repository verification failed'
 if gh release view "$tag" --repo "$repo" >/dev/null 2>&1; then fail 'Release already exists; nothing overwritten'; fi
-if git show-ref --verify --quiet "refs/tags/$tag"; then fail 'Local release tag already exists; inspect manually'; fi
-remote_tag=$(git ls-remote origin "refs/tags/$tag")
-[[ -z $remote_tag ]] || fail 'Remote tag already exists; inspect manually'
 push_url=$(git remote get-url --push origin)
-remote_tag=$(git ls-remote "$push_url" "refs/tags/$tag")
-[[ -z $remote_tag ]] || fail 'Push endpoint tag already exists; inspect manually'
-git fetch origin refs/heads/main
-remote_main=$(git rev-parse FETCH_HEAD)
-[[ $remote_main == "$expected_main" ]] || fail 'Remote main changed since release setup; reconcile before publishing'
-git merge-base --is-ancestor "$remote_main" "$head" || fail 'Remote main has divergent commits; reconcile manually'
-[[ $(git ls-remote --exit-code "$push_url" refs/heads/main | cut -f1) == "$remote_main" ]] || fail 'Fetch/push main differs'
+for ref in "$tag" "$upm_tag"; do
+  if git show-ref --verify --quiet "refs/tags/$ref"; then fail "Local tag exists: $ref"; fi
+  [[ -z $(git ls-remote origin "refs/tags/$ref") ]] || fail "Remote tag exists: $ref"
+  [[ -z $(git ls-remote "$push_url" "refs/tags/$ref") ]] || fail "Push endpoint tag exists: $ref"
+done
+# Confirm official stable base tag on both endpoints; do not move stable branches.
+remote_base=$(git ls-remote origin 'refs/tags/v0.2.13' 'refs/tags/v0.2.13^{}')
+[[ -n $remote_base && $remote_base == "$(git ls-remote "$push_url" 'refs/tags/v0.2.13' 'refs/tags/v0.2.13^{}')" ]] || fail 'Stable tag differs between endpoints'
+peeled=$(awk '$2=="refs/tags/v0.2.13^{}"{print $1}' <<< "$remote_base")
+if [[ -z $peeled ]]; then peeled=$(awk '$2=="refs/tags/v0.2.13"{print $1}' <<< "$remote_base"); fi
+[[ $peeled == "$base" ]] || fail 'Local stable tag differs from official tag'
 check_tree
-[[ $(git rev-parse HEAD) == "$head" ]] || fail 'HEAD changed'
-source tools/publish-upm.sh
-prepare_upm_commit
-# Both annotated tags are immutable; no checkout, force-push or tag overwrite.
+[[ $(git rev-parse HEAD) == "$head" && $(record) == "$(cat "$state")" ]] || fail 'HEAD or artifacts changed'
+# Standalone UPM commit: identical archive bytes, no stable branch updates.
+upm_commit=$(python3 tools/upm-git-tree.py "$upm" "$tag" "$head")
+[[ $upm_commit =~ ^[0-9a-f]{40}$ ]] || fail 'Invalid UPM commit'
 git tag -a "$tag" "$head" -m "GaussianSplat-DotNet $tag"
 git tag -a "$upm_tag" "$upm_commit" -m "GaussianSplat-DotNet UPM $tag"
-if ! git push --atomic origin "${head}:refs/heads/main" "refs/tags/$tag:refs/tags/$tag" "${upm_commit}:refs/heads/upm" "refs/tags/$upm_tag:refs/tags/$upm_tag"; then
-  fail 'Atomic push failed or status unknown; local tags retained. Inspect all four remote refs before retry.'
+if ! git push --atomic origin "refs/tags/$tag:refs/tags/$tag" "refs/tags/$upm_tag:refs/tags/$upm_tag"; then
+  fail 'Atomic tag push failed or status unknown; local tags retained. Inspect both remote refs before retry.'
 fi
-assets=(); if [[ $with_apk == true ]]; then assets+=("$apk" "$notices"); fi
-if [[ $with_upm == true ]]; then assets+=("$upm"); fi
-if ! gh release create "$tag" "${assets[@]}" --repo "$repo" --verify-tag --title "$tag" --notes-file RELEASE_NOTES.md; then
-  fail 'Main/source tag and UPM branch/tag were pushed, but release creation failed or status unknown. Inspect gh release view and create manually if absent; do not rerun push blindly.'
+if ! gh release create "$tag" "${artifacts[@]}" --repo "$repo" --verify-tag --prerelease --title "$tag" --notes-file RELEASE_NOTES.md; then
+  fail 'Tags pushed but release creation failed/status unknown; inspect gh release view and create manually if absent.'
 fi
-printf 'Published: https://github.com/%s/releases/tag/%s\nUnity Git URL: https://github.com/%s.git#%s\nLocal development branch retained.\n' "$repo" "$tag" "$repo" "$upm_tag"
+printf 'Published preview: https://github.com/%s/releases/tag/%s\nUnity Git URL: https://github.com/%s.git#%s\nStable main/upm branches unchanged.\n' "$repo" "$tag" "$repo" "$upm_tag"

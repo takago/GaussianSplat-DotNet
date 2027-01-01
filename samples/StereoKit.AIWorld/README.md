@@ -1,5 +1,7 @@
 # Gaussian AI World — StereoKit desktop
 
+**v0.3.0-preview1:** Linux desktop basic and voice dialogue tested by maintainer before release packaging. AI World is not an Android APK. The historical dev notes below document the evolution; see the latest voice section for current options. `--no-effects` disables the optional summoning effect.
+
 ```sh
 make build  # first time or after shader changes
 dotnet run -c Release --project samples/StereoKit.AIWorld

@@ -1,3 +1,19 @@
+# GaussianSplat-DotNet v0.3.0-preview1
+
+Pre-release based on dev16-fix2 (v0.2.13 stable baseline). Existing stable main/upm branches and tags are retained. This preview does not claim production or SRD acceptance.
+
+- Reusable World APIs: async Hub generation, verified content retrieval, placement, instance management, move/rotate/scale/remove and events for existing Unity applications; shared operations used by StereoKit.
+- Optional LLM tool adapter, independent voice session and sample GUI; effects can be disabled. Bare Unity controllers do not require LLM, voice or magic circles. Desktop Object budget defaults to 200k with static-model reload; StereoKit AI World retains 50k.
+- StereoKit Linux AI World basic and voice dialogue and Unity desktop non-voice source installation confirmed by maintainer; exhaustive voice tool coverage and new UPM acceptance require separate testing.
+- Full normal UPM: World runtime, Examples, AI World guide and SRD local sample. Git tag `upm-v0.3.0-preview1` and `jp.takago.gaussiansplat-0.3.0-preview1.tgz`. The optional voice UPM is a local experimental build with VoiceEngine 0.4.0; Unity voice and SRD stereo output have not been verified. No Sony SDK is redistributed.
+- Optional transcription model in settings; legacy gateway extension flag removed from World settings. VoiceEngine 0.4.0 retains legacy wire behavior; model selection on the wire requires an updated VoiceEngine.
+- TLS verification by default, SHA-256 and model validation retained; Hub v0.7.10 REST APIs. No JWS content signature revival.
+- Quest Viewer remains independent of AI World. Optional preview Viewer APK uses Android versionCode 40; stable v0.2.13 APK remains available.
+
+See [acceptance and publication checklist](docs/V030-PREVIEW1-RELEASE-CHECK.md). Do not mix preview UPM with legacy AI World source installation.
+
+---
+
 # GaussianSplat-DotNet v0.2.13
 
 Based on v0.2.12.

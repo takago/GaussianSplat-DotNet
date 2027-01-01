@@ -180,3 +180,8 @@ apk-notices:
 apk-notices-test:
 	python3 tools/check-apk-notices.py
 release-check: apk-notices-test
+
+.PHONY: aiworld-test
+aiworld-test:
+	@d=$${DOTNET:-dotnet}; if ! command -v "$$d" >/dev/null; then d="$$HOME/.dotnet/dotnet"; fi; "$$d" run -c Release --project tests/AIWorldSmoke
+release-check: aiworld-test

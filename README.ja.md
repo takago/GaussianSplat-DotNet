@@ -1,9 +1,21 @@
-# GaussianSplat-DotNet v0.2.13
+# GaussianSplat-DotNet v0.3.0-preview1
 
 StereoKit（Linux・Meta Quest）とUnity 6 URP（PC）に対応する3D Gaussian Splatting描画ライブラリです．Pure C#のモデル処理・CPUソート・Object選別・GLBアニメーション・Hub通信を共有し，描画バックエンドは独立しています．
 
-[English](README.md) | [Quest APKダウンロード](https://github.com/takago/GaussianSplat-DotNet/releases/download/v0.2.13/GaussianSplat-Viewer-v0.2.13-arm64.apk) | [リリース情報](https://github.com/takago/GaussianSplat-DotNet/releases/tag/v0.2.13) | [ライブラリ利用方法](docs/LIBRARY.md)
+[English](README.md) | [安定版Quest APK](https://github.com/takago/GaussianSplat-DotNet/releases/download/v0.2.13/GaussianSplat-Viewer-v0.2.13-arm64.apk) | [リリース情報](https://github.com/takago/GaussianSplat-DotNet/releases/tag/v0.3.0-preview1) | [ライブラリ利用方法](docs/LIBRARY.md)
 
+
+## プレビュー版の新機能
+
+安定版は [v0.2.13](https://github.com/takago/GaussianSplat-DotNet/releases/tag/v0.2.13) のまま維持します．本プレビューでは，独自のアプリケーションから3DGSの生成・取得・配置・操作を呼び出せるAI World APIを追加しました．LLM，Function Calling，音声，GUI，魔法陣演出は任意です．Hub v0.7.10以降のREST APIを利用します．
+
+| サンプル | 対象 | リリース準備前の確認状況 |
+|---|---|---|
+| [StereoKit.AIWorld](samples/StereoKit.AIWorld/README.md) | Linux PC | 基本動作・音声対話を開発者が確認 |
+| [Unity.AIWorld](samples/Unity.AIWorld/API.ja.md) | Unity 6 URP PC | 音声以外のソース導入版を確認 |
+| [Unity.SRD](samples/Unity.SRD/README.md) | Sony SRD・Windows | 実験用・実機未検証 |
+
+Unityの音声対話とSRDの立体描画は未検証です．AI WorldのQuest APK化は未完了であり，既存Quest Viewerとは区別します．通常版UPMにはWorld APIとSRDローカルサンプルを含みます．音声対応UPMはVoiceEngine 0.4.0を用いる別の実験用ビルドです．[導入手順](samples/Unity.AIWorld/DEV16.ja.md)と[公開チェックリスト](docs/V030-PREVIEW1-RELEASE-CHECK.md)を参照してください．
 
 ## 開発者向けC#サンプル
 
@@ -23,7 +35,7 @@ Viewerはライブラリの総合応用例です．[C#サンプル集](samples/R
 Unity 6のUniversal 3D（URP）プロジェクトを作成します．Package Managerの「＋」から「Install package from git URL」を選び，次のURLを入力します．
 
 ```text
-https://github.com/takago/GaussianSplat-DotNet.git#upm-v0.2.13
+https://github.com/takago/GaussianSplat-DotNet.git#upm-v0.3.0-preview1
 ```
 
 ExamplesをImportします．Hubを使う場合は **GaussianSplat > Hub Settings** からHTTPS URL・APIキーを登録し，接続テストと保存を行います．環境変数は不要です．tgzやローカルビルドも利用できます（[Unity導入ガイド](docs/UNITY.md)）．`GaussianSplat > Samples > Robot animation` を選択してPlayします．同じメニューにHub Objects，Text to 3D，Image to 3Dもあります．既存のソース導入済みプロジェクトは `bash samples/Unity.Animation/install.sh --update /path/to/project` で更新し，UPMと混在させないでください．
@@ -37,6 +49,19 @@ await model.LoadAsync(otherPath);
 
 SPZ／PLY／SPLATや対応GLBを読み込み，通常のGameObjectとして操作できます．`Destroy(model.gameObject)` で削除します．[Unity組み込みガイド](docs/UNITY.md)に完全なC#例・設定・制約を記載しています．生成は[GaussianSplat-Hub](https://github.com/takago/GaussianSplat-Hub) v0.7.10以降を経由し，マニフェスト・ハッシュ・モデル形式検査後に描画します．Unity版はPCが対象で，Quest・IL2CPP・多視点型ディスプレイは未検証です．
 
+## 既存Unityアプリケーションへの組み込み
+
+新規URPプロジェクトにプレビューUPMを導入し，GameObjectに `GaussianWorldController` を追加してGaussian Shaderを設定します．Hub設定には任意の `GaussianWorldPanel` またはAwakeでの `WorldSettings` の設定を利用します．`IsReady` を確認し，メインスレッドのasyncメソッドから呼び出します．
+
+```csharp
+var cat = await world.GenerateAndSummonAsync("Cat", "かわいい白猫",
+    new Vector3(0, 0, 2), generator: "idol");
+world.ScaleObject(cat.InstanceId, 0.5f);
+await world.RemoveObjectAsync(cat.InstanceId);
+```
+
+[APIガイド](samples/Unity.AIWorld/API.ja.md)に初期化・名前空間・例外処理・外部ツール登録方法を記載しています．すぐにテキスト対話を試すには `GaussianAIWorldExample` を追加します．新UPMと旧AI Worldのソース導入は混在させないでください．既存のソース導入済みAI Worldではレンダラを維持し，専用 `install.sh --update` で更新できます．
+
 ## StereoKit版の特徴
 
 - Scene（背景）とObject（物体）を分けて管理し，同時描画できます（合計最大4個）．
@@ -47,7 +72,7 @@ SPZ／PLY／SPLATや対応GLBを読み込み，通常のGameObjectとして操�
 
 ## Questで使う
 
-Questの開発者モードを有効にし，PCにADBを用意します．USBで接続し，[公開済みAPK](https://github.com/takago/GaussianSplat-DotNet/releases/download/v0.2.13/GaussianSplat-Viewer-v0.2.13-arm64.apk)をダウンロードしてインストールします．
+Questの開発者モードを有効にし，PCにADBを用意します．USBで接続し，[安定版v0.2.13 APK](https://github.com/takago/GaussianSplat-DotNet/releases/download/v0.2.13/GaussianSplat-Viewer-v0.2.13-arm64.apk)をダウンロードしてインストールします．
 
 ```sh
 adb devices
@@ -57,7 +82,7 @@ adb install -r GaussianSplat-Viewer-v0.2.13-arm64.apk
 既存アプリの更新には同じ署名鍵が必要です．ソースからAPKを作る場合は.NET 10 SDKのAndroid workload，Android SDK／JDKを用意します．ビルド・モデル転送スクリプトを使うため，リポジトリを取得します．
 
 ```sh
-git clone --branch v0.2.13 https://github.com/takago/GaussianSplat-DotNet.git
+git clone --branch v0.3.0-preview1 https://github.com/takago/GaussianSplat-DotNet.git
 cd GaussianSplat-DotNet
 ```
 
@@ -83,7 +108,7 @@ Questのアプリアイコンからも同じ統合Viewerが起動します．`Se
 .NET 10 SDK，make，bash，Python 3，NumPy，グラフィックスドライバを用意します．
 
 ```sh
-git clone --branch v0.2.13 https://github.com/takago/GaussianSplat-DotNet.git
+git clone --branch v0.3.0-preview1 https://github.com/takago/GaussianSplat-DotNet.git
 cd GaussianSplat-DotNet
 make build
 ./run.sh /path/to/model.spz --dynamic --max 100000 --radius 2
@@ -191,6 +216,6 @@ See [summoning sample](docs/SUMMONING.md) for Unity and StereoKit.
 
 Text-to-3DGSの画像生成経路では `refine_prompt` を省略し，Hub側の既定動作に委ねます．Hub v0.7.7以降はHub LLMが割り当てられている場合に自動リファインします．旧Hubの既定動作は変更されません．画像アップロードとGaussianArtは従来どおりです．比較実験はHubのWebUIまたはREST APIで行えます．
 
-### AI World 開発候補 (dev16)
+### AI World プレビュー
 
-[Unity API・音声・UPM](samples/Unity.AIWorld/DEV16.ja.md) と [Unity.SRD](samples/Unity.SRD/README.md)．実機受入前の候補．
+[Unity API・音声・UPM](samples/Unity.AIWorld/DEV16.ja.md) と [Unity.SRD](samples/Unity.SRD/README.md)．Unity音声とSRDは実機受入前です．

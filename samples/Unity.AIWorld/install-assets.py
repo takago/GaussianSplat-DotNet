@@ -57,6 +57,14 @@ source = (assets/'GaussianSplatDotNet'/'Runtime'/'GaussianSplatPlayer.cs').is_fi
 upm = 'jp.takago.gaussiansplat' in deps or (project/'Packages'/'jp.takago.gaussiansplat').is_dir()
 if source == upm:
     fail('Install exactly one base renderer (v0.2.13 UPM or source installer).')
+# Full preview UPM already contains World scripts and DLLs.
+if upm:
+    dependency = str(deps.get('jp.takago.gaussiansplat', ''))
+    if '0.3.0' in dependency or '0.2.14-dev16' in dependency:
+        fail('Full preview UPM already includes AI World; do not source-install it.')
+    for package in (project/'Packages'/'jp.takago.gaussiansplat', *(project/'Library'/'PackageCache').glob('jp.takago.gaussiansplat@*')):
+        if (package/'Runtime'/'World'/'GaussianWorldController.cs').is_file():
+            fail('Full preview UPM already includes AI World; use a separate legacy project.')
 # Detect duplicate sample files in active project-owned folders. Do not modify package cache.
 for root in (assets, project/'Packages'):
     for name in files:

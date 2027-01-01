@@ -80,6 +80,10 @@ done
         sentinel = t/'sentinel'; sentinel.write_bytes(b'outside'); script.unlink(); script.symlink_to(sentinel)
         run(p, '--update', ok=False); assert sentinel.read_bytes() == b'outside'; script.unlink()
         # Missing flat asset should not require the legacy magic circle at all.
+    p, models = project('full preview UPM', True)
+    manifest=p/'Packages/manifest.json'; deps=json.loads(manifest.read_text());deps['dependencies']['jp.takago.gaussiansplat']='https://github.com/takago/GaussianSplat-DotNet.git#upm-v0.3.0-preview1';manifest.write_text(json.dumps(deps))
+    assert 'Full preview UPM' in run(p,ok=False)
+    assert not (p/'Assets/GaussianAIWorldDev2').exists()
     p, models = project('missing old circle', True)
     (models/'magic-circle.glb').unlink(); run(p)
     p, models = project('duplicate base renderer', True)

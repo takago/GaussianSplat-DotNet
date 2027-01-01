@@ -19,7 +19,7 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 UNITY = ROOT / 'src/GaussianSplat.Unity'
 CORE = ROOT / 'src/GaussianSplat.Unity.Core'
-AIWORLD_VERSION = '0.2.14-dev16'
+AIWORLD_VERSION = ET.parse(ROOT / 'Directory.Build.props').findtext('.//Version')
 VOICE_VERSION = '0.4.0'
 VOICE_NAME = 'jp.takago.voiceengine'
 UNSAFE = 'System.Runtime.CompilerServices.Unsafe.dll'
@@ -142,7 +142,7 @@ def stage(package, aiworld=False, voice=False):
         raise SystemExit('Unity manifest version differs from .NET version')
     if aiworld:
         manifest['version'] = AIWORLD_VERSION + ('-voice' if voice else '')
-        manifest['description'] += ' Development preview with optional World and tool APIs.'
+        manifest['description'] += ' Preview with optional World and tool APIs.'
         manifest['documentationUrl'] = 'https://github.com/takago/GaussianSplat-DotNet'
         if voice:
             # VoiceEngine supplies the single Unsafe assembly. Do not ship two versions.
@@ -229,23 +229,21 @@ def archive(package, output):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--no-build', action='store_true', help='Use an already-built compatibility assembly (developer test only).')
-    parser.add_argument('--aiworld-preview', action='store_true', help='Build the opt-in dev16 package, not the stable v0.2.13 artifact.')
+    parser.add_argument('--aiworld-preview', action='store_true', help='Compatibility flag; World APIs are included by default.')
     parser.add_argument('--voice-package', type=Path, help='Official VoiceEngine v0.4.0 tgz. Build a preview using its Unsafe DLL instead of duplicating it.')
     args = parser.parse_args()
     if args.voice_package:
-        if not args.aiworld_preview: parser.error('--voice-package requires --aiworld-preview')
         check_voice_package(args.voice_package)
     if not args.no_build:
         dotnet = os.environ.get('DOTNET', 'dotnet')
         if not shutil.which(dotnet):
             dotnet = str(Path.home() / '.dotnet/dotnet')
         subprocess.run([dotnet, 'build', '-c', 'Release', str(CORE / 'GaussianSplat.Unity.Core.csproj')], cwd=ROOT, check=True)
-        if args.aiworld_preview:
-            subprocess.run([dotnet,'build','-c','Release',str(ROOT/'samples/GaussianAIWorld.Hub.Unity/GaussianAIWorld.Hub.Unity.csproj')],cwd=ROOT,check=True)
+        subprocess.run([dotnet,'build','-c','Release',str(ROOT/'samples/GaussianAIWorld.Hub.Unity/GaussianAIWorld.Hub.Unity.csproj')],cwd=ROOT,check=True)
     dist = ROOT / 'dist'; dist.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='unity-package-', dir=dist) as tmp:
         package = Path(tmp) / 'package'; package.mkdir()
-        manifest = stage(package, args.aiworld_preview, bool(args.voice_package))
+        manifest = stage(package, True, bool(args.voice_package))
         output = dist / f"{manifest['name']}-{manifest['version']}.tgz"
         temp = Path(tmp) / 'output.tgz'
         archive(package, temp)
