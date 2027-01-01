@@ -48,7 +48,7 @@ public sealed class GaussianWorldPanel : MonoBehaviour
         float width=Mathf.Min(panelWidth,Mathf.Max(100,Screen.width-24));
         GUILayout.BeginArea(new Rect(12,12,width,collapsed?42:Mathf.Max(80,Screen.height-24)),GUI.skin.box);
         try{
-            GUILayout.BeginHorizontal();GUILayout.Label("Gaussian AI World  /  v0.3.0-preview1");
+            GUILayout.BeginHorizontal();GUILayout.Label("Gaussian AI World  /  v0.3.0");
             if(GUILayout.Button(collapsed?"Show":"Hide",GUILayout.Width(58)))collapsed=!collapsed;
             GUILayout.EndHorizontal();if(collapsed)return;
             if(controller==null){Label("Assign a GaussianWorldController.");return;}

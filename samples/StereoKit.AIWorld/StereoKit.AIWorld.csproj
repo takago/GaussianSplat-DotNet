@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><OutputType>Exe</OutputType><Version>0.2.14-dev10</Version></PropertyGroup>
+  <PropertyGroup><OutputType>Exe</OutputType><Version>0.3.0</Version></PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/GaussianSplat.StereoKit/GaussianSplat.StereoKit.csproj" />
     <ProjectReference Include="../GaussianAIWorld.Hub/GaussianAIWorld.Hub.csproj" />
@@ -18,7 +18,7 @@
     <RestoreAdditionalProjectSources>$(RestoreAdditionalProjectSources);$(MSBuildProjectDirectory)/../../samples/External/voiceengine-packages</RestoreAdditionalProjectSources>
   </PropertyGroup>
   <ItemGroup Condition="'$(AIWorldVoice)' == 'true'">
-    <PackageReference Include="VoiceEngine.Core" Version="0.4.0" />
-    <PackageReference Include="VoiceEngine.StereoKit" Version="0.4.0" />
+    <PackageReference Include="VoiceEngine.Core" Version="0.4.1" />
+    <PackageReference Include="VoiceEngine.StereoKit" Version="0.4.1" />
   </ItemGroup>
 </Project>

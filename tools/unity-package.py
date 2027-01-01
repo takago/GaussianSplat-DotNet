@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 UNITY = ROOT / 'src/GaussianSplat.Unity'
 CORE = ROOT / 'src/GaussianSplat.Unity.Core'
 AIWORLD_VERSION = ET.parse(ROOT / 'Directory.Build.props').findtext('.//Version')
-VOICE_VERSION = '0.4.0'
+VOICE_VERSION = '0.4.1'
 VOICE_NAME = 'jp.takago.voiceengine'
 UNSAFE = 'System.Runtime.CompilerServices.Unsafe.dll'
 AIWORLD_DLLS = ('GaussianAIWorld.Shared', 'GaussianAIWorld.Hub.Unity')
@@ -125,7 +125,7 @@ def check_voice_package(path):
             return tar.extractfile(matches[0]).read()
         info = json.loads(member('package.json', 64 * 1024))
         if (info.get('name'), info.get('version')) != (VOICE_NAME, VOICE_VERSION):
-            raise SystemExit('Expected official VoiceEngine 0.4.0 UPM archive.')
+            raise SystemExit('Expected official VoiceEngine 0.4.1 UPM archive.')
         folder = 'Runtime/Plugins/VoiceEngine/'
         lock = json.loads(member(folder + 'manifest.json', 1024 * 1024))
         for dll in ('VoiceEngine.Core.dll', 'System.Text.Json.dll', UNSAFE):
@@ -142,7 +142,7 @@ def stage(package, aiworld=False, voice=False):
         raise SystemExit('Unity manifest version differs from .NET version')
     if aiworld:
         manifest['version'] = AIWORLD_VERSION + ('-voice' if voice else '')
-        manifest['description'] += ' Preview with optional World and tool APIs.'
+        manifest['description'] += ' Includes optional World and tool APIs.'
         manifest['documentationUrl'] = 'https://github.com/takago/GaussianSplat-DotNet'
         if voice:
             # VoiceEngine supplies the single Unsafe assembly. Do not ship two versions.
@@ -231,7 +231,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--no-build', action='store_true', help='Use an already-built compatibility assembly (developer test only).')
     parser.add_argument('--aiworld-preview', action='store_true', help='Compatibility flag; World APIs are included by default.')
-    parser.add_argument('--voice-package', type=Path, help='Official VoiceEngine v0.4.0 tgz. Build a preview using its Unsafe DLL instead of duplicating it.')
+    parser.add_argument('--voice-package', type=Path, help='Official VoiceEngine v0.4.1 tgz. Build an experimental voice variant using its Unsafe DLL instead of duplicating it.')
     args = parser.parse_args()
     if args.voice_package:
         check_voice_package(args.voice_package)

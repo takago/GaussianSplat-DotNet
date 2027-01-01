@@ -1,6 +1,6 @@
 # Gaussian AI World — StereoKit desktop
 
-**v0.3.0-preview1:** Linux desktop basic and voice dialogue tested by maintainer before release packaging. AI World is not an Android APK. The historical dev notes below document the evolution; see the latest voice section for current options. `--no-effects` disables the optional summoning effect.
+**v0.3.0:** Linux desktop basic and voice dialogue tested by maintainer with VoiceEngine v0.4.0 before release packaging; regression with v0.4.1 is a release gate. AI World is not an Android APK. The historical dev notes below document the evolution; see the latest voice section for current options. `--no-effects` disables the optional summoning effect.
 
 ```sh
 make build  # first time or after shader changes
@@ -98,15 +98,15 @@ Hub v0.7.10 uses manifest-only responses. SHA-256 remains enabled. Use the Hub U
 without /v1, the LLM base URL with /v1 where applicable. API keys are plaintext
 in the private file (0600 on Linux/macOS); do not share it or embed in builds.
 
-## dev7: optional VoiceEngine v0.4.0 (StereoKit desktop preview)
+## Optional VoiceEngine v0.4.1 (StereoKit desktop)
 
 From repository root, download the pinned release packages (not NuGet.org):
 
 ```sh
 mkdir -p samples/External/voiceengine-packages
-gh release download v0.4.0 --repo takago/VoiceEngine-DotNet \
-  --pattern 'VoiceEngine.Core.0.4.0.nupkg' \
-  --pattern 'VoiceEngine.StereoKit.0.4.0.nupkg' \
+gh release download v0.4.1 --repo takago/VoiceEngine-DotNet \
+  --pattern 'VoiceEngine.Core.0.4.1.nupkg' \
+  --pattern 'VoiceEngine.StereoKit.0.4.1.nupkg' \
   --dir samples/External/voiceengine-packages
 make build
 dotnet run -c Release -p:AIWorldVoice=true --project samples/StereoKit.AIWorld
@@ -119,10 +119,9 @@ optional voice, language and transcription model (blank means no explicit model
 selection). The obsolete Gateway extensions setting is ignored when loading old
 settings and removed when saving. Existing nonempty transcription model values
 are preserved; clear the field to request the default. Save explicitly.
-The pinned VoiceEngine v0.4.0 still uses its own legacy protocol defaults and does
-not transmit a selected transcription model when its internal extensions are on.
-Actual optional model selection and standard protocol operation require the
-updated VoiceEngine; this change only prepares the AI World configuration.
+VoiceEngine v0.4.1 sends an explicit transcription model only when nonempty.
+With OpenAI-Compat-Gateway v1.6.0 or later, blank selects the server profile default.
+Legacy gateway extension fields are not used; test the actual connection and interruptions.
 Start voice explicitly enables microphone capture. Stop releases audio/session;
 mute and interrupt are provided. Initial mode is half duplex; no recording is
 saved by this sample. Voice and text use the same WorldTools and registry but

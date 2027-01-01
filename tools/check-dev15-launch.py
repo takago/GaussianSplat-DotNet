@@ -8,10 +8,10 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 root=Path(__file__).resolve().parents[1]
-assert ET.parse(root/'Directory.Build.props').findtext('.//Version')=='0.3.0-preview1'
+assert ET.parse(root/'Directory.Build.props').findtext('.//Version')=='0.3.0'
 project=ET.parse(root/'samples/StereoKit.Viewer.Android/StereoKit.Viewer.Android.csproj')
 assert project.findtext('.//ApplicationVersion')=='40'
-assert project.findtext('.//ApplicationDisplayVersion')=='0.3.0-preview1'
+assert project.findtext('.//ApplicationDisplayVersion')=='0.3.0'
 with tempfile.TemporaryDirectory() as td:
     adb=Path(td)/'adb';adb.write_text('#!/bin/sh\nprintf "%s\\n" "$*"\n');adb.chmod(0o755)
     env=dict(os.environ,ADB=str(adb))
@@ -28,4 +28,4 @@ with tempfile.TemporaryDirectory() as td:
     for mode in ('Weight2','ScreenArea','CenterFirst90','RoundedRect','AdaptiveRoundedRect'):
         q=launch('scene-start',mode,'100000','2','0.75')
         assert q['scene_selection']==mode and q['max_gaussians']=='100000' and q['live_scale']=='0.75'
-print('PASS: v0.3.0-preview1 version and default/legacy/explicit launch contracts (mock ADB)')
+print('PASS: v0.3.0 version and default/legacy/explicit launch contracts (mock ADB)')

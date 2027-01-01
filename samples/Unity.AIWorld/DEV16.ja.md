@@ -1,4 +1,4 @@
-# Gaussian AI World — v0.3.0-preview1 プレビュー
+# Gaussian AI World — v0.3.0 導入ガイド
 
 ## 目的
 
@@ -24,7 +24,7 @@ dotnet build -c Release samples/GaussianAIWorld.Hub.Unity
 make unity-package
 ```
 
-生成予定：`dist/jp.takago.gaussiansplat-0.3.0-preview1.tgz`．Unity 6 URP の新規プロジェクトで Add package from tarball を使用．公開後は `https://github.com/takago/GaussianSplat-DotNet.git#upm-v0.3.0-preview1` でも導入できる．安定版のタグは維持する．プレビューパッケージでは controller と既存共通 DLL が Runtime に入り，旧ソースインストールのスクリプト/DLL と同時に導入してはいけない．既存シーンの GUID 移行は未検証なので，旧プロジェクトでは上記ソース更新を継続する．Examples を Import し，`GaussianSplat/Samples/Install bundled models` で robot と flat circle を StreamingAssets に配置する．
+生成予定：`dist/jp.takago.gaussiansplat-0.3.0.tgz`．Unity 6 URP の新規プロジェクトで Add package from tarball を使用．公開後は `https://github.com/takago/GaussianSplat-DotNet.git#upm-v0.3.0` でも導入できる．安定版のタグは維持する．プレビューパッケージでは controller と既存共通 DLL が Runtime に入り，旧ソースインストールのスクリプト/DLL と同時に導入してはいけない．既存シーンの GUID 移行は未検証なので，旧プロジェクトでは上記ソース更新を継続する．Examples を Import し，`GaussianSplat/Samples/Install bundled models` で robot と flat circle を StreamingAssets に配置する．
 
 ## 普通のアプリから利用する
 
@@ -41,14 +41,14 @@ await world.RemoveObjectAsync(cat.InstanceId);
 
 ## 音声対応 UPM（オプション）
 
-VoiceEngine-DotNet v0.4.0 の公式 `jp.takago.voiceengine-0.4.0.tgz` を用意．
+VoiceEngine-DotNet v0.4.1 の公式 `jp.takago.voiceengine-0.4.1.tgz` を用意．
 
 ```bash
 python3 tools/unity-package.py --aiworld-preview \
-  --voice-package "$HOME/Downloads/jp.takago.voiceengine-0.4.0.tgz"
+  --voice-package "$HOME/Downloads/jp.takago.voiceengine-0.4.1.tgz"
 ```
 
-生成予定：`dist/jp.takago.gaussiansplat-0.3.0-preview1-voice.tgz`．VoiceEngine と既存 GaussianSplat がともに Unsafe DLL を同梱するため，この候補では VoiceEngine に依存し GaussianSplat 側の Unsafe DLL を省く．入力 VoiceEngine の名前/バージョンと対象 DLL の内蔵ハッシュを確認するが，Unity でのアセンブリ互換性は未検証．公式 VoiceEngine UPM を先にローカル tarball から追加し，続いて音声対応 GaussianSplat UPM を追加する．旧 renderer，通常版プレビュー，旧 AI World source install，MotionAI の VoiceEngine 同梱版などを同時にインポートしない．VRM アプリでの VoiceEngine DLL の単一化は別途確認する．
+生成予定：`dist/jp.takago.gaussiansplat-0.3.0-voice.tgz`．VoiceEngine と既存 GaussianSplat がともに Unsafe DLL を同梱するため，この候補では VoiceEngine に依存し GaussianSplat 側の Unsafe DLL を省く．入力 VoiceEngine の名前/バージョンと対象 DLL の内蔵ハッシュを確認するが，Unity でのアセンブリ互換性は未検証．公式 VoiceEngine UPM を先にローカル tarball から追加し，続いて音声対応 GaussianSplat UPM を追加する．旧 renderer，通常版UPM，旧 AI World source install，MotionAI の VoiceEngine 同梱版などを同時にインポートしない．VRM アプリでの VoiceEngine DLL の単一化は別途確認する．
 
 Examples と Voice Dialogue サンプルを Import．既存の GaussianAIWorldExample と同じ GameObject に `GaussianVoiceDialogue` を追加し，専用 AudioSource を指定（未指定時は生成）．既存カメラに AudioListener が一つあることを確認．Play で右側の Voice settings に Realtime WSS URL，Model，API key 等を設定．TLS 検証を既定 ON とする．Start voice を押すまでマイクは開始しない．半二重は StereoKit の既存動作に合わせた初期方式．テキスト対話と音声対話はデモでは同時操作しない．
 
@@ -56,7 +56,7 @@ Examples と Voice Dialogue サンプルを Import．既存の GaussianAIWorldEx
 
 Unity と StereoKit の Voice settings では `Transcription model (blank: default)` を任意指定できる．空欄はモデル指定なしとして扱い，settings.json の `voice.transcriptionModel` を省略する．旧設定の `gatewayExtensions` は読み込み時に無視され，再保存時に削除される．既存の `whisper-1` などの明示値は保持するため，既定動作に戻す場合は空欄にして保存する．
 
-VoiceEngine へは空文字列または指定されたモデル名を渡し，Gateway 固有のフラグは渡さない．ただし現時点の固定依存 v0.4.0 には内部の旧仕様が残る（既定の拡張モードではモデル名を送信しない）．実際の API 送信での省略・モデル指定は改修後の VoiceEngine に依存する．依存バージョンとパッケージ生成設定は新リリース確認後に更新する．旧版で保存した拡張フラグが false でも新設定には引き継がれない点に注意．
+VoiceEngine v0.4.1 を固定依存とする．空欄の場合は音声認識モデルの指定を送信せず，明示値は送信する．Gateway 固有の拡張フラグは渡さない．Gateway のプロファイル既定値を使用するには OpenAI-Compat-Gateway v1.6.0 以降を使用する．旧版で保存した拡張フラグは引き継がれない．実際の接続と割り込みは回帰試験で確認する．
 
 独自の音声/VRMアプリでは `GaussianVoiceDialogue` は不要．既存 RealtimeEngine に対してメインスレッドで `GaussianVoiceTools.Register(engine, world, permit)` を接続前に呼ぶ．他の VRM 等のツールも同じエンジンに登録可能（ツール名衝突は呼び出し側で避ける）．既存の `VoiceGenerationPermit` を使い，生成は最初の1回と，アイドル時の明示的な再許可1回ずつ．音声のみの無制限生成は実装していない．音声生成ツールの応答は生成完了を待つため，生成中の連続音声対話は保証しない．中断はローカル待機をキャンセルしても Hub ジョブを取り消さない．Hub 履歴を確認してから再生成する．Gateway の障害MCPサーバは無効化した状態で試験する．
 
@@ -72,4 +72,4 @@ VoiceEngine へは空文字列または指定されたモデル名を渡し，Ga
 - SRD の Windows 実機で両眼別ソート，非対称投影，透明合成，SDK callback 順序，表示サイズを確認．
 - 生成物に SDK，認証情報，外部モデル，非公開データを含めない．
 
-本版はプレビューであり，Unity音声・SRD実機の受入は未完了．通常版UPMの実環境導入を確認した後に公開する．音声版はローカル実験用で，通常版と同時に導入しない．
+v0.3.0の通常版と実験用機能を区別する．Unity音声・SRD実機の受入は未完了．通常版UPMとStereoKit音声（v0.4.1）の実環境導入を確認した後に公開する．音声版はローカル実験用で，通常版と同時に導入しない．

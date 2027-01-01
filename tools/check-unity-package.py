@@ -39,10 +39,10 @@ with tempfile.TemporaryDirectory(prefix='gaussian-upm-test-') as tmp:
     def run(ok=True, *args):
         r = subprocess.run([sys.executable, str(repo/'tools/unity-package.py'), '--no-build', *args], capture_output=True, text=True)
         assert (r.returncode == 0) == ok, r.stdout+r.stderr
-    run(); output = repo/'dist/jp.takago.gaussiansplat-0.3.0-preview1.tgz'; original = output.read_bytes()
+    run(); output = repo/'dist/jp.takago.gaussiansplat-0.3.0.tgz'; original = output.read_bytes()
     with tarfile.open(output) as tf:
         names = set(tf.getnames()); manifest = json.load(tf.extractfile('package/package.json'))
-        assert manifest['version'] == '0.3.0-preview1' and manifest['name'] == 'jp.takago.gaussiansplat'
+        assert manifest['version'] == '0.3.0' and manifest['name'] == 'jp.takago.gaussiansplat'
         assert manifest['samples'][0]['path'] == 'Samples~/Examples'
         assert 'package/Samples~/Examples/Runtime/GaussianSummoningExample.cs' in names
         assert tf.extractfile('package/Samples~/Examples/Models/README.md').read() == (repo/'samples/GLB/README.md').read_bytes()
@@ -74,7 +74,7 @@ with tempfile.TemporaryDirectory(prefix='gaussian-upm-test-') as tmp:
     run(ok=False); assert output.read_bytes() == original; lock.write_text(old)
     # Compatibility flag produces the identical full preview.
     run(True,'--aiworld-preview'); assert output.read_bytes() == original
-    preview=repo/'dist/jp.takago.gaussiansplat-0.3.0-preview1.tgz'
+    preview=repo/'dist/jp.takago.gaussiansplat-0.3.0.tgz'
     with tarfile.open(preview) as tf:
         names=set(tf.getnames());assert 'package/Runtime/World/GaussianWorldController.cs' in names
         assert 'package/Runtime/Plugins/GaussianAIWorld.Shared.dll' in names
@@ -87,15 +87,15 @@ with tempfile.TemporaryDirectory(prefix='gaussian-upm-test-') as tmp:
     with tarfile.open(voice,'w:gz') as tf:
         def add(n,b):
             i=tarfile.TarInfo('package/'+n);i.size=len(b);tf.addfile(i,io.BytesIO(b))
-        add('package.json',json.dumps({'name':'jp.takago.voiceengine','version':'0.4.0'}).encode())
+        add('package.json',json.dumps({'name':'jp.takago.voiceengine','version':'0.4.1'}).encode())
         prefix='Runtime/Plugins/VoiceEngine/'
         add(prefix+'manifest.json',json.dumps({'dlls':{n:hashlib.sha256(b).hexdigest() for n,b in blobs.items()}}).encode())
         for n,b in blobs.items():add(prefix+n,b)
     run(True,'--aiworld-preview','--voice-package',str(voice))
-    voiced=repo/'dist/jp.takago.gaussiansplat-0.3.0-preview1-voice.tgz'
+    voiced=repo/'dist/jp.takago.gaussiansplat-0.3.0-voice.tgz'
     with tarfile.open(voiced) as tf:
         names=set(tf.getnames());manifest=json.load(tf.extractfile('package/package.json'))
-        assert manifest['dependencies']['jp.takago.voiceengine']=='0.4.0'
+        assert manifest['dependencies']['jp.takago.voiceengine']=='0.4.1'
         assert 'package/Samples~/Voice/Runtime/GaussianVoiceDialogue.cs' in names
         assert 'package/Samples~/SRDVoice/Runtime/SRDVoiceDemo.cs' in names
         assert not any(n.endswith('/System.Runtime.CompilerServices.Unsafe.dll') or n.endswith('/VoiceEngine.Core.dll') for n in names)
