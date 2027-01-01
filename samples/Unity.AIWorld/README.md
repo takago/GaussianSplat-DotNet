@@ -55,3 +55,27 @@ unchanged. See StereoKit dev6-fix1 for precedence and security notes.
 For a prior AI World installation, close Unity and back up the project;
 replace only the AI World sample script and its two DLLs (see install.sh),
 not the base UPM package. Unity runtime testing remains pending.
+
+## dev11 — Linux desktop acceptance candidate
+
+Base: `v0.2.14-dev10-fix1` archive (commit `dbfadc4727a393236b95218dad687fc55373e93b`). The renderer package remains v0.2.13; do not import the compatibility DLL from this sample build over the installed renderer. No VoiceEngine, Gateway, Hub, signing or StereoKit runtime changes in this step.
+
+Close the Editor. For an existing AI World installation, use:
+
+```sh
+bash samples/Unity.AIWorld/install.sh --update /path/to/UnityProject
+```
+
+For a first AI World installation, omit `--update`. Install exactly one base GaussianSplat renderer first (UPM v0.2.13 or source installation), with its robot asset and URP. The script builds the two AI World DLLs, adds `summoning-circle-flat.glb`, preserves `.meta` GUIDs and unrelated files, and stores a backup outside Assets in `.aiworld-backup.*` on update. Existing flat-circle assets are not overwritten. It does not edit the manifest, copy the renderer DLL or remove the old circle asset. If an install fails while copying files, restore from the backup before reopening Unity. `DOTNET` may select the SDK executable; otherwise PATH or `~/.dotnet/dotnet` is used.
+
+### Linux PC acceptance checklist (not yet Editor-tested)
+
+1. Run `dotnet run -c Release --project tests/AIWorldSmoke`, `dotnet build -c Release samples/GaussianAIWorld.Hub.Unity`, and `python3 tools/check-aiworld-unity-install.py` from the repository root. The Python test uses a mock SDK, not a real compile.
+2. Open Unity 6000.7.1f1 with URP. Ensure there are no Console compile errors. Add `GaussianAIWorldExample` to an empty GameObject (or reuse the existing component), assign the Gaussian shader if needed, and tag the camera MainCamera. Use normal domain/scene reload for this candidate.
+3. Set **Local Only** in the Inspector (outside Play). This ignores saved Hub configuration for the offline robot test; no LLM request is made unless explicitly sent/tested. Play, summon two robots, confirm the horizontal magic circle, rise/fade, playback, independent movement, rotation, scaling and removal. Try removing during the rise/load, then stop Play during loading. On component disable the session stops; restart Play to reconnect.
+4. Apply LLM settings and test `/models`; then send ordinary text and requests to search/summon/list/move/rotate/scale/remove the local robot. Generation is intentionally unavailable in local mode. Test Japanese input and wrapped transcript. If OS font lookup fails, assign an imported Japanese Unity Font in **Dialogue Font** (Linux: e.g. `fonts-noto-cjk`). IME behavior requires live testing.
+5. Stop Play, clear **Local Only**, configure Hub URL/key, `auto` generator and optional service UUID. Save and restart Play; use **Test Hub**, search an existing Object and summon it. Confirm SPZ and animated GLB, including decoded count and SHA-256 verification through existing Hub APIs. Invalid Hub configuration must explicitly report local fallback; a runtime connection error must not silently switch modes.
+6. With generation enabled and an appropriate available generator, send a single request (e.g. `青い魔法陣を作って召喚して`); confirm one accepted job ID, no duplicate submissions, rendering stays responsive, and the returned instance can be manipulated. Verify cancel/stop while a job is running; local cancellation does not cancel an already submitted Hub job. Inspect Hub history before retrying. Avoid sharing settings.json or API keys in logs.
+7. Repeat with rotated camera and check user-relative left/right. Check the Console and operation status for errors; collect the first error and surrounding lines, OS/Unity versions, and test step. Redact keys, URLs with credentials, and private settings.
+
+VoiceEngine integration, world-space console, Android/Quest and actual Unity/Hub/LLM acceptance are deferred until this desktop baseline works. The runtime still uses a screen-space IMGUI panel. Rest-pose bounds are cached for the rise only; animation is not paused after the rise. The magic circle position follows the existing model-origin anchor semantics rather than performing floor collision detection.
