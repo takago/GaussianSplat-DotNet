@@ -35,3 +35,17 @@ With `--hub`, a configured `GS_API_KEY` enables generation. Omit `--service` to 
 Append `--hub --summon=YOUR_EXISTING_UUID` to the normal startup command. Watch the terminal for `Job accepted`, `Generation completed`, `Verified Object downloaded`, and stage diagnostics. A completed job does not imply successful local installation. Failure results preserve known job and content IDs; use `summon_object` to recover. Signature and SHA-256 policies are unchanged.
 
 Run `dotnet run -c Release --project tests/AIWorldSmoke` to check simulated partial success and recovery. This does not exercise the actual Hub or GPU.
+
+## dev5: generator selection
+
+`--hub` defaults to `--model=auto` when no service is pinned. The dialogue can
+choose `idol`, `gaussianart-static` or `gaussianart-animated` via the optional
+`generator` tool argument. Actual availability is checked against the Hub
+catalogue immediately before submission; missing or ambiguous choices fail
+without submitting a job. `--model=idol` (or either Art model) restricts the
+LLM to that model. With `--service=UUID`, the default remains Idol; specifying
+`--model=auto` also pins every generator request to that service. Manual
+Generate Object uses Idol in auto mode. Search and manual generation have
+editable text fields. Try an ordinary dragon, then an animated blue magic
+circle in separate turns. Signature policy, no-retry behavior and budget
+limits are unchanged; an animated GLB must fit the renderer budget.

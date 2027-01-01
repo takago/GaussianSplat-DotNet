@@ -15,7 +15,7 @@ public sealed class GaussianAIWorldExample : MonoBehaviour, IWorldBackend
 {
     public Shader gaussianShader;
     public bool useHub;
-    public string generatorService="", generatorModel="idol";
+    public string generatorService="", generatorModel="auto";
     private const string Robot="GaussianSplatDotNet/robot-animated.glb", Circle="GaussianSplatDotNet/magic-circle.glb";
     private sealed class Entry { public GaussianSplatPlayer Target,Circle; public float Started; public bool LoadingCircle, Installed; }
     private readonly Dictionary<Guid,Entry> entries=new Dictionary<Guid,Entry>();
@@ -91,7 +91,7 @@ public sealed class GaussianAIWorldExample : MonoBehaviour, IWorldBackend
     private UserFrame Capture(){var cam=Camera.main;if(cam==null)throw new InvalidOperationException("Main Camera required.");var p=cam.transform.position;var f=cam.transform.forward;var h=new N.Vector3(f.x,0,f.z);if(h.LengthSquared()>1e-6f)heading=N.Vector3.Normalize(h);return new UserFrame(new N.Vector3(p.x,ground,p.z),heading);}
     private N.Vector3 Spawn(){int i=registry.List().Length;return Capture().Resolve(new N.Vector3(i%2==0?-.55f:.55f,.7f,1.8f+i/2*.8f));}
     private void OnGUI(){
-        GUILayout.BeginArea(new Rect(12,12,350,Mathf.Max(100,Screen.height-24)),GUI.skin.box);scroll=GUILayout.BeginScrollView(scroll);GUILayout.Label("Gaussian AI World dev4");GUILayout.Label(status);
+        GUILayout.BeginArea(new Rect(12,12,350,Mathf.Max(100,Screen.height-24)),GUI.skin.box);scroll=GUILayout.BeginScrollView(scroll);GUILayout.Label("Gaussian AI World dev5");GUILayout.Label(status);
         if(active){
             if(chatting!=null&&chatting.IsCompleted){answer=chatting.IsCanceled?"Cancelled; inspect world state.":chatting.IsFaulted?chatting.Exception.GetBaseException().Message:chatting.Result;chatting=null;chatCancel?.Dispose();chatCancel=null;}
             if(dialogue!=null){GUILayout.Label("LLM dialogue");chat=GUILayout.TextField(chat);

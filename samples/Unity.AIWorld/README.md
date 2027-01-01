@@ -22,3 +22,11 @@ If dev2 is installed, close Unity, back up `Assets/GaussianAIWorldDev2` and its
 to overwrite existing files. Existing scenes may need the component reattached
 if Unity generates new script GUIDs; preserve the old script .meta when replacing
 an existing installation. The installed UPM package supplies Newtonsoft.Json.
+
+## dev5
+
+Set `generatorModel` to `auto` for LLM choice of Idol or static/animated
+GaussianArt. Leave `generatorService` empty to resolve the service per model.
+A nonempty service restricts all requests to that UUID. Manual generation
+uses Idol in auto mode. Existing serialized settings may retain `idol`.
+Reinstall the sample DLLs and script when upgrading; back up the project first.

@@ -54,6 +54,15 @@
             "type": "number",
             "minimum": 0.01,
             "maximum": 100
+          },
+          "generator": {
+            "type": "string",
+            "enum": [
+              "idol",
+              "gaussianart-static",
+              "gaussianart-animated"
+            ],
+            "description": "Optional generator selection; omit for host default. Use idol for ordinary objects, static Art for geometry, animated Art for magic circles or abstract motion."
           }
         },
         "required": [

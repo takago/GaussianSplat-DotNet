@@ -21,6 +21,12 @@ public interface IWorldContent
     Task<PreparedObject> DownloadAsync(Guid contentId,CancellationToken ct);
     Task<PreparedObject> GenerateAsync(string name,string prompt,Action<Guid> jobStarted,CancellationToken ct);
 }
+// Optional capability: the host still owns the allowed generator/service policy.
+public interface IWorldGeneratorSelection
+{
+    string[] AllowedModels {get;}
+    Task<PreparedObject> GenerateAsync(string name,string prompt,string model,Action<Guid> jobStarted,CancellationToken ct);
+}
 // Install is a frame-thread dispatch contract, not direct GPU access from the worker.
 // Implementations must discard provisional resources on cancellation/failure.
 public interface IWorldBackend
@@ -51,6 +57,13 @@ public sealed class WorldOperations
     { if(contentId==Guid.Empty) throw new ArgumentException("Empty content UUID."); return RunAsync(Registry.Reserve(contentId,name,position,scale), token=>content.DownloadAsync(contentId,token),ct); }
     public Task<WorldObject> GenerateAndSummonAsync(string name,string prompt,Vector3 position,Action<Guid> jobStarted,float scale=1,CancellationToken ct=default)
     { if(string.IsNullOrWhiteSpace(prompt)||prompt.Length>4000) throw new ArgumentException("Invalid prompt."); if(jobStarted==null)throw new ArgumentNullException(nameof(jobStarted)); return RunAsync(Registry.Reserve(null,name,position,scale),token=>content.GenerateAsync(name,prompt,jobStarted,token),ct); }
+    public string[] AllowedGeneratorModels => (content as IWorldGeneratorSelection)?.AllowedModels ?? Array.Empty<string>();
+    public Task<WorldObject> GenerateWithModelAsync(string name,string prompt,string model,Vector3 position,Action<Guid> jobStarted,float scale=1,CancellationToken ct=default)
+    {
+        if(!(content is IWorldGeneratorSelection selection)||!Array.Exists(selection.AllowedModels,x=>x==model))throw new ArgumentException("Generator not allowed by host.");
+        if(string.IsNullOrWhiteSpace(prompt)||prompt.Length>4000||jobStarted==null)throw new ArgumentException("Invalid generation request.");
+        return RunAsync(Registry.Reserve(null,name,position,scale),token=>selection.GenerateAsync(name,prompt,model,jobStarted,token),ct);
+    }
     async Task<WorldObject> RunAsync(WorldObject item,Func<CancellationToken,Task<PreparedObject>> prepare,CancellationToken ct)
     {
         PreparedObject? model=null;

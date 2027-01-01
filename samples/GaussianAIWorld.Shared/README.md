@@ -36,3 +36,13 @@ Next: actual frame-thread adapters (Unity URP and StereoKit desktop), independen
 ## dev2 additions
 
 See [StereoKit.AIWorld](../StereoKit.AIWorld/README.md) and [Unity.AIWorld](../Unity.AIWorld/README.md). FrameQueue marshals installation/removal to the owning frame thread, pumps one queued action per frame, and rejects pending/new work on Stop. Already started asynchronous Unity actions rely on host cancellation and live-instance checks. LocalWorldContent is a separate explicit fixture mode; it does not impersonate Hub generation. CPU tests now also cover queue shutdown and local fixture selection. LLM dispatch and dialogue UI remain deferred.
+
+## dev5 generator policy
+
+The eight tool names are unchanged. `IWorldGeneratorSelection` is an optional
+content capability; legacy implementations remain usable. The host restricts
+the schema's optional `generator` enum and the operation layer rechecks it.
+In auto mode the three supported Object model IDs are allowed, not guaranteed
+online. Hub resolves a unique eligible service at execution time. No fallback
+POST or arbitrary LLM-supplied service ID is permitted. Omission uses host
+default (Idol in auto mode). See StereoKit sample for startup examples.

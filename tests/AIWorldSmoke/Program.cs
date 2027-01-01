@@ -84,6 +84,23 @@ using(var remote=new GaussianSplat.Core.Remote.RemoteClient(new GaussianSplat.Co
     Check(!(bool)fail["ok"]!&&(bool)fail["generation_completed"]!&&(string?)fail["stage"]=="download_verify"&&(string?)fail["content_id"]==hubJob.ToString(),"Hub completed then signature failure preserves content ID");
     Check((string?)fail["diagnostic"]=="Signed content needs a trusted public key."&&hubHttp.Posts==1&&registry.List().Length==0,"Signature policy maintained; no POST retry");
 }
+// Auto mode selects the requested model and its own registered service.
+using(var hubHttp=new HubFailureMock(hubJob,hubService,"gaussianart-animated"))
+using(var remote=new GaussianSplat.Core.Remote.RemoteClient(new GaussianSplat.Core.Remote.ServerProfile{Url="https://hub.invalid",ApiKey="test"},Path.GetTempPath(),hubHttp)){
+    var hubWorld=new WorldOperations(registry,new HubWorldContent(remote,Guid.Empty,"auto"),backend);
+    var autoTools=new WorldTools(hubWorld,true);
+    genArgs["generator"]="unisharp";
+    var rejected=await autoTools.ExecuteAsync("generate_and_summon",genArgs.ToString(),frame,_=>{},default);
+    Check(!(bool)rejected["ok"]!&&hubHttp.Posts==0,"Reject Scene generator before POST");
+    genArgs["generator"]="gaussianart-animated";
+    var fixedTools=new WorldTools(new WorldOperations(registry,new HubWorldContent(remote,Guid.Empty,"idol"),backend),true);
+    rejected=await fixedTools.ExecuteAsync("generate_and_summon",genArgs.ToString(),frame,_=>{},default);
+    Check(!(bool)rejected["ok"]!&&hubHttp.Posts==0,"Fixed host model cannot be overridden");
+    var result=await autoTools.ExecuteAsync("generate_and_summon",genArgs.ToString(),frame,_=>{},default);
+    Check(!(bool)result["ok"]!&&(bool)result["generation_completed"]!&&hubHttp.Posts==1,"Animated generator selected and signature policy preserved");
+    Check(hubHttp.Form.Contains("model=gaussianart-animated")&&hubHttp.Form.Contains("prompt=")&&!hubHttp.Form.Contains("source_prompt=")&&!hubHttp.Form.Contains("refine_prompt="),"Art request contract");
+}
+Console.WriteLine("PASS: AIWorld generator selection and host restrictions");
 Console.WriteLine("PASS: AIWorld partial generation result and recovery");
 Console.WriteLine("PASS: AIWorld tool dispatch and mocked OpenAI dialogue");
 Console.WriteLine("PASS: AIWorld frame queue and local fixture");
@@ -117,18 +134,18 @@ sealed class DialogueMock:System.Net.Http.HttpMessageHandler
     }
 }
 
-sealed class HubFailureMock(Guid job,Guid service):System.Net.Http.HttpMessageHandler
+sealed class HubFailureMock(Guid job,Guid service,string model="idol"):System.Net.Http.HttpMessageHandler
 {
-    public int Posts;
-    protected override Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage request,CancellationToken ct)
+    public int Posts; public string Form="";
+    protected override async Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage request,CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();var path=request.RequestUri!.AbsolutePath;
         object data;var status=System.Net.HttpStatusCode.OK;
-        if(path=="/v1/generators")data=new{enabled=true,items=new[]{new{id=service,model="idol",kind="object",input="image",format="spz",available=true,mock=false,connection="online"}}};
-        else if(path=="/v1/jobs"&&request.Method==System.Net.Http.HttpMethod.Post){Posts++;status=System.Net.HttpStatusCode.Accepted;data=new{id=job};}
-        else if(path=="/v1/jobs/"+job)data=new{id=job,status="completed",phase="completed",result=new{id=job,kind="object",format="spz",gaussian_count=262144}};
+        if(path=="/v1/generators")data=new{enabled=true,items=new[]{new{id=service,model=model,kind="object",input=model=="idol"?"image":"text",format=model=="gaussianart-animated"?"glb":"spz",available=true,mock=false,connection="online"}}};
+        else if(path=="/v1/jobs"&&request.Method==System.Net.Http.HttpMethod.Post){Posts++;Form=await request.Content!.ReadAsStringAsync(ct);status=System.Net.HttpStatusCode.Accepted;data=new{id=job};}
+        else if(path=="/v1/jobs/"+job)data=new{id=job,status="completed",phase="completed",result=new{id=job,kind="object",format=model=="gaussianart-animated"?"glb":"spz",gaussian_count=262144}};
         else if(path=="/v1/objects/"+job)data=new{manifest=new{id=job},signature="untrusted"};
         else throw new Exception("Unexpected mock route");
-        return Task.FromResult(new System.Net.Http.HttpResponseMessage(status){Content=new System.Net.Http.StringContent(System.Text.Json.JsonSerializer.Serialize(data))});
+        return new System.Net.Http.HttpResponseMessage(status){Content=new System.Net.Http.StringContent(System.Text.Json.JsonSerializer.Serialize(data))};
     }
 }

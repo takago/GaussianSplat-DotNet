@@ -3,7 +3,7 @@ using GaussianSplat.Core.Remote;
 using StereoKit;
 using N=System.Numerics;
 
-if(args.Length<3){Console.Error.WriteLine("AIWorld ROBOT.glb CIRCLE.glb ASSETS [--xr] [--hub] [--service=UUID] [--model=idol] [--summon=CONTENT_UUID]");return 2;}
+if(args.Length<3){Console.Error.WriteLine("AIWorld ROBOT.glb CIRCLE.glb ASSETS [--xr] [--hub] [--service=UUID] [--model=auto|idol|gaussianart-static|gaussianart-animated] [--summon=CONTENT_UUID]");return 2;}
 bool hub=args.Contains("--hub");
 bool canGenerate=hub&&!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("GS_API_KEY"));
 var summonArg=args.FirstOrDefault(x=>x.StartsWith("--summon="));
@@ -11,7 +11,7 @@ Guid initialContent=summonArg==null?Guid.Empty:Guid.Parse(summonArg[9..]);
 if(initialContent!=Guid.Empty&&!hub){Console.Error.WriteLine("--summon requires --hub.");return 2;}
 var serviceArg=args.FirstOrDefault(x=>x.StartsWith("--service="));
 Guid service=serviceArg==null?Guid.Empty:Guid.Parse(serviceArg[10..]);
-string model=args.FirstOrDefault(x=>x.StartsWith("--model="))?[8..]??"idol";
+string model=args.FirstOrDefault(x=>x.StartsWith("--model="))?[8..]??(service==Guid.Empty?"auto":"idol");
 if(!SK.Initialize(new SKSettings{appName="Gaussian AI World",assetsFolder=Path.GetFullPath(args[2]),mode=args.Contains("--xr")?AppMode.XR:AppMode.Simulator}))return 1;
 using var cancel=new CancellationTokenSource();RemoteClient? remote=null;WorldBackend? backend=null;WorldDialogue? dialogue=null;
 var tasks=new List<Task>();
@@ -33,7 +33,7 @@ try{
         if(!placed){var h=Input.Head;ground=h.position.y-1.6f;panel=new Pose(h.position+h.Forward*.65f,h.orientation);placed=true;if(initialContent!=Guid.Empty)Run(()=>world.SummonAsync(initialContent,"Recovered Object",Spawn(),1,cancel.Token));}
         backend.Step(info.displayWidth,info.displayHeight);
         foreach(var task in tasks.ToArray())if(task.IsCompleted){if(task.IsFaulted){var error=task.Exception!.InnerException!;status=error is WorldStageException?error.Message:error.GetType().Name;Console.WriteLine(status);}else if(task.IsCanceled)status="Cancelled";else status="Operation completed";tasks.Remove(task);}
-        UI.WindowBegin("Gaussian AI World dev4",ref panel,new Vec2(.40f,0));UI.Label(status);
+        UI.WindowBegin("Gaussian AI World dev5",ref panel,new Vec2(.40f,0));UI.Label(status);
         if(chatting!=null&&chatting.IsCompleted){answer=chatting.IsCanceled?"Cancelled; inspect world state.":chatting.IsFaulted?chatting.Exception!.GetBaseException().Message:chatting.Result;chatting=null;chatCancel?.Dispose();chatCancel=null;}
         if(dialogue!=null){UI.Label("LLM dialogue");UI.Input("chat",ref chat,new Vec2(.35f,0));
             if(chatting==null){if(UI.Button("Send")&&!string.IsNullOrWhiteSpace(chat)){chatCancel=CancellationTokenSource.CreateLinkedTokenSource(cancel.Token);var input=chat;chat="";chatting=dialogue.SendAsync(input,Capture(),x=>Volatile.Write(ref chatStatus,x),id=>Console.WriteLine("Job ID: "+id),chatCancel.Token);tasks.Add(chatting);}}
@@ -42,10 +42,12 @@ try{
         }else UI.Label("LLM disabled. Set GS_LLM_URL / GS_LLM_MODEL. "+chatStatus);
         if(!hub){if(UI.Button("Summon local robot"))Run(()=>world.SummonAsync(LocalWorldContent.RobotId,"Robot",Spawn(),1,cancel.Token));}
         else{
-            // Empty query lists first page; a text editor is deferred to the dialogue console.
-            if(UI.Button("List Hub Objects"))Run(async()=>{Volatile.Write(ref results,await world.SearchAsync(query,0,cancel.Token));});
+            // Empty query lists first page.
+            UI.Input("Hub search",ref query,new Vec2(.35f,0));
+            if(UI.Button("Search Hub Objects"))Run(async()=>{Volatile.Write(ref results,await world.SearchAsync(query,0,cancel.Token));});
             foreach(var item in Volatile.Read(ref results).Take(8))if(UI.Button(item.Name+"##"+item.Id))Run(()=>world.SummonAsync(item.Id,item.Name,Spawn(),1,cancel.Token));
-            if(canGenerate&&UI.Button("Generate red dragon"))Run(()=>world.GenerateAndSummonAsync("Dragon",prompt,Spawn(),id=>Console.WriteLine("Job ID: "+id),1,cancel.Token));
+            if(canGenerate){UI.Label("Manual generator: "+(model=="auto"?"idol":model));UI.Input("Generation prompt",ref prompt,new Vec2(.35f,0));}
+            if(canGenerate&&UI.Button("Generate Object"))Run(()=>world.GenerateAndSummonAsync("Object",prompt,Spawn(),id=>Console.WriteLine("Job ID: "+id),1,cancel.Token));
         }
         foreach(var item in world.ListObjects())if(UI.Button(item.Name+" "+item.InstanceId.ToString("N")[..8]+" "+item.State))selected=item.InstanceId;
         var current=world.ListObjects().FirstOrDefault(x=>x.InstanceId==selected);
