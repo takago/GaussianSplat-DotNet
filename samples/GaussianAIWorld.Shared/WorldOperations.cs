@@ -55,7 +55,8 @@ public sealed class WorldOperations
             return ready!;
         } catch {
             Registry.Abandon(item.InstanceId);
-            await backend.RemoveAsync(item.InstanceId).ConfigureAwait(false);
+            try { await backend.RemoveAsync(item.InstanceId).ConfigureAwait(false); }
+            catch(OperationCanceledException) { /* host is stopping; it owns final renderer cleanup */ }
             throw;
         }
     }

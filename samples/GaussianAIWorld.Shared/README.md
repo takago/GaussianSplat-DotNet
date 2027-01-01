@@ -32,3 +32,7 @@ dotnet run -c Release --project tests/AIWorldSmoke
 This builds the common project and .NET Hub adapter, uses fake Hub/renderer for lifecycle tests, and checks tool names. It makes no network request and uses no GPU. This development environment has no .NET SDK, so this command remains to be run by the developer. Do not interpret the source checks as a successful C# build or rendering test.
 
 Next: actual frame-thread adapters (Unity URP and StereoKit desktop), independent summon animation, resource budgets and lifecycle tests; then text console and validated tool dispatcher; finally VoiceEngine integration and Quest validation.
+
+## dev2 additions
+
+See [StereoKit.AIWorld](../StereoKit.AIWorld/README.md) and [Unity.AIWorld](../Unity.AIWorld/README.md). FrameQueue marshals installation/removal to the owning frame thread, pumps one queued action per frame, and rejects pending/new work on Stop. Already started asynchronous Unity actions rely on host cancellation and live-instance checks. LocalWorldContent is a separate explicit fixture mode; it does not impersonate Hub generation. CPU tests now also cover queue shutdown and local fixture selection. LLM dispatch and dialogue UI remain deferred.

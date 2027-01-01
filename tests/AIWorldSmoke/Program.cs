@@ -38,6 +38,18 @@ await world.RemoveAsync(generated.InstanceId);
 using var json=JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"functions.json")));
 var names=json.RootElement.EnumerateArray().Select(x=>x.GetProperty("function").GetProperty("name").GetString()).ToHashSet();
 Check(names.SetEquals(new[]{"generate_and_summon","search_objects","summon_object","list_objects","move_object","rotate_object","scale_object","remove_object"}),"Eight tool schemas");
+var queue=new FrameQueue();int ran=0;
+var first=queue.Post(()=>{ran++;return Task.CompletedTask;});
+var second=queue.Post(()=>{ran++;return Task.CompletedTask;});
+Check(ran==0&&!first.IsCompleted,"Deferred frame dispatch");
+queue.Pump();await first;Check(ran==1&&!second.IsCompleted,"Bounded frame dispatch");
+queue.Stop();await Throws<OperationCanceledException>(()=>second);
+await Throws<OperationCanceledException>(()=>queue.Post(()=>Task.CompletedTask));
+Check(ran==1,"Stopped queue does not run work");
+var local=new LocalWorldContent("robot.glb");
+Check((await local.SearchAsync("robot",0,default)).Single().Id==LocalWorldContent.RobotId,"Local fixture search");
+await Throws<NotSupportedException>(()=>local.GenerateAsync("x","x",_=>{},default));
+Console.WriteLine("PASS: AIWorld frame queue and local fixture");
 Console.WriteLine("PASS: AIWorld CPU registry, transforms, capacity, failure, cancellation, schemas (fake backend and Hub)");
 
 sealed class FakeContent:IWorldContent

@@ -1,0 +1,113 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using GaussianAIWorld;
+using GaussianSplat.Core;
+using GaussianSplat.Core.Remote;
+using GaussianSplat.Unity;
+using UnityEngine;
+using N=System.Numerics;
+
+// Add to an empty GameObject in a desktop URP scene. No Viewer dependency.
+public sealed class GaussianAIWorldExample : MonoBehaviour, IWorldBackend
+{
+    public Shader gaussianShader;
+    public bool useHub;
+    public string generatorService="", generatorModel="idol";
+    private const string Robot="GaussianSplatDotNet/robot-animated.glb", Circle="GaussianSplatDotNet/magic-circle.glb";
+    private sealed class Entry { public GaussianSplatPlayer Target,Circle; public float Started; public bool LoadingCircle, Installed; }
+    private readonly Dictionary<Guid,Entry> entries=new Dictionary<Guid,Entry>();
+    private readonly List<Task> tasks=new List<Task>();
+    private FrameQueue queue;
+    private WorldRegistry registry;
+    private WorldOperations world;
+    private RemoteClient remote;
+    private CancellationTokenSource cancel;
+    private Guid selected,service;
+    private string status="Ready",query="",prompt="A small red dragon",nameText="Dragon";
+    private ContentObject[] results=Array.Empty<ContentObject>();
+    private Vector2 scroll;
+    private float ground;
+    private N.Vector3 heading=N.Vector3.UnitZ;
+    private bool active,hubMode;
+    private void Start(){
+        try{
+            queue=new FrameQueue();registry=new WorldRegistry(4);cancel=new CancellationTokenSource();
+            IWorldContent content=new LocalWorldContent(Robot);hubMode=useHub;
+            if(hubMode){
+                Guid.TryParse(generatorService,out service);
+                var profile=GaussianHubClient.ResolveProfile();
+                remote=new RemoteClient(profile,System.IO.Path.Combine(Application.persistentDataPath,"server-cache"));
+                content=new HubWorldContent(remote,service,generatorModel);
+            }
+            var cam=Camera.main;if(cam!=null)ground=cam.transform.position.y-1.6f;
+            world=new WorldOperations(registry,content,this);active=true;
+        }catch(Exception e){status=e.Message;}
+    }
+    private GaussianSplatPlayer NewPlayer(string label){
+        var go=new GameObject(label);go.SetActive(false);
+        var p=go.AddComponent<GaussianSplatPlayer>();p.gaussianShader=gaussianShader;p.loadOnEnable=false;p.playOnLoad=false;
+        p.quality=GaussianObjectQuality.Custom;p.maxGaussians=50000;p.SetAppearance(new GaussianAppearance(0));go.SetActive(true);return p;
+    }
+    private Entry GetEntry(Guid id){if(!entries.TryGetValue(id,out var e)){e=new Entry();entries.Add(id,e);}return e;}
+    private bool Live(Guid id)=>active&&registry.List().Any(x=>x.InstanceId==id);
+    public Task InstallAsync(Guid id,PreparedObject content,CancellationToken ct)=>queue.Post(async()=>{
+        ct.ThrowIfCancellationRequested();if(!Live(id))throw new OperationCanceledException();
+        var e=GetEntry(id);var p=NewPlayer("Object "+id);e.Target=p;
+        try{
+            await p.LoadAsync(content.Path,ct,hubMode?(int?)content.GaussianCount:null);
+            ct.ThrowIfCancellationRequested();if(!Live(id)||p==null)throw new OperationCanceledException();
+            if(p.SourceCount>p.Count&&content.Path.EndsWith(".glb",StringComparison.OrdinalIgnoreCase))throw new InvalidOperationException("GLB exceeds budget.");
+            p.Pause();if(p.ClipCount>0)p.Seek(0);e.Started=Time.unscaledTime;e.Installed=true;
+        }catch{if(p!=null)Destroy(p.gameObject);e.Target=null;throw;}
+    });
+    public Task RemoveAsync(Guid id)=>queue.Post(()=>{Remove(id);return Task.CompletedTask;});
+    private void Remove(Guid id){if(!entries.TryGetValue(id,out var e))return;entries.Remove(id);if(e.Target!=null)Destroy(e.Target.gameObject);if(e.Circle!=null)Destroy(e.Circle.gameObject);}
+    private async Task PrepareCircle(Guid id,Entry e){
+        e.LoadingCircle=true;var p=NewPlayer("Circle "+id);e.Circle=p;
+        try{p.modelSize=1.55f;await p.LoadAsync(Circle,cancel.Token);if(!Live(id)||p==null)throw new OperationCanceledException();p.Play();}
+        catch{if(p!=null)Destroy(p.gameObject);e.Circle=null;throw;}
+    }
+    private void Run(Func<Task> action){try{tasks.Add(action());}catch(Exception e){status=e.Message;}}
+    private void Update(){
+        if(!active)return;queue.Pump();
+        foreach(var task in tasks.ToArray())if(task.IsCompleted){status=task.IsFaulted?task.Exception.GetBaseException().Message:task.IsCanceled?"Cancelled":"Operation completed";tasks.Remove(task);}
+        var items=registry.List();foreach(var id in entries.Keys.ToArray())if(!items.Any(x=>x.InstanceId==id))Remove(id);
+        foreach(var item in items){
+            var e=GetEntry(item.InstanceId);var v=item.Position;var pos=new Vector3(v.X,v.Y,v.Z);var q=item.Orientation;var rot=new Quaternion(q.X,q.Y,q.Z,q.W);
+            if(!e.LoadingCircle)Run(()=>PrepareCircle(item.InstanceId,e));
+            if(!e.Installed||e.Target==null||!e.Target.IsLoaded){if(e.Circle!=null&&e.Circle.IsLoaded){e.Circle.transform.position=pos;e.Circle.SetAppearance(GaussianAppearance.Normal);}continue;}
+            var p=e.Target;var b=p.LocalBounds;float radius=(b.center.magnitude+b.extents.magnitude)*item.Scale;
+            var t=Time.unscaledTime-e.Started;p.transform.rotation=rot;p.transform.localScale=Vector3.one*item.Scale;
+            if(t<3.7f){var f=GaussianSummoning.Evaluate(t,-radius,radius);p.transform.position=pos+Vector3.up*(f.OffsetY-radius);p.SetAppearance(f.Clip?new GaussianAppearance(1,new N.Vector4(0,1,0,-pos.y+radius)):GaussianAppearance.Normal);
+                if(e.Circle!=null&&e.Circle.IsLoaded){e.Circle.transform.position=pos-Vector3.up*radius;e.Circle.SetAppearance(new GaussianAppearance(f.CircleOpacity));}}
+            else{p.transform.position=pos;p.SetAppearance(GaussianAppearance.Normal);if(!p.IsPlaying && p.ClipCount>0)p.Play();if(e.Circle!=null){Destroy(e.Circle.gameObject);e.Circle=null;}}
+        }
+    }
+    private N.Vector3 Spawn(){var cam=Camera.main;if(cam==null)throw new InvalidOperationException("Main Camera required.");var p=cam.transform.position;var f=cam.transform.forward;var h=new N.Vector3(f.x,0,f.z);if(h.LengthSquared()>1e-6f)heading=N.Vector3.Normalize(h);int i=registry.List().Length;return new UserFrame(new N.Vector3(p.x,ground,p.z),heading).Resolve(new N.Vector3(i%2==0?-.55f:.55f,.7f,1.8f+i/2*.8f));}
+    private void OnGUI(){
+        GUILayout.BeginArea(new Rect(12,12,350,Mathf.Max(100,Screen.height-24)),GUI.skin.box);scroll=GUILayout.BeginScrollView(scroll);GUILayout.Label("Gaussian AI World dev2");GUILayout.Label(status);
+        if(active){
+            if(!hubMode){if(GUILayout.Button("Summon local robot"))Run(()=>world.SummonAsync(LocalWorldContent.RobotId,"Robot",Spawn(),1,cancel.Token));}
+            else{query=GUILayout.TextField(query);if(GUILayout.Button("Search Hub Objects"))Run(async()=>{results=await world.SearchAsync(query,0,cancel.Token);});foreach(var item in results.Take(8))if(GUILayout.Button(item.Name))Run(()=>world.SummonAsync(item.Id,item.Name,Spawn(),1,cancel.Token));
+                if(service!=Guid.Empty){nameText=GUILayout.TextField(nameText);prompt=GUILayout.TextField(prompt);if(GUILayout.Button("Generate and summon"))Run(()=>world.GenerateAndSummonAsync(nameText,prompt,Spawn(),id=>System.Console.WriteLine("Job ID: "+id),1,cancel.Token));}}
+            foreach(var item in registry.List())if(GUILayout.Button(item.Name+" "+item.InstanceId.ToString("N").Substring(0,8)+" "+item.State))selected=item.InstanceId;
+            var current=registry.List().FirstOrDefault(x=>x.InstanceId==selected);
+            if(current!=null){
+                GUILayout.BeginHorizontal();if(GUILayout.Button("Left"))world.Move(selected,current.Position-new N.Vector3(.2f,0,0));if(GUILayout.Button("Right"))world.Move(selected,current.Position+new N.Vector3(.2f,0,0));GUILayout.EndHorizontal();
+                GUILayout.BeginHorizontal();if(GUILayout.Button("Up"))world.Move(selected,current.Position+new N.Vector3(0,.2f,0));if(GUILayout.Button("Down"))world.Move(selected,current.Position-new N.Vector3(0,.2f,0));GUILayout.EndHorizontal();
+                if(GUILayout.Button("Rotate"))world.Rotate(selected,new N.Vector3(0,(current.RotationDegrees.Y+30)%360,0));
+                GUILayout.BeginHorizontal();if(GUILayout.Button("Smaller"))world.Scale(selected,Math.Max(.01f,current.Scale*.8f));if(GUILayout.Button("Larger"))world.Scale(selected,Math.Min(100,current.Scale*1.25f));GUILayout.EndHorizontal();
+                if(GUILayout.Button("Remove"))Run(()=>world.RemoveAsync(selected));
+            }
+        }
+        GUILayout.EndScrollView();GUILayout.EndArea();
+    }
+    private void OnDestroy(){active=false;cancel?.Cancel();queue?.Stop();foreach(var id in entries.Keys.ToArray())Remove(id);
+        // Never block Unity main thread: in-flight LoadAsync needs its synchronization context.
+        var pending=Task.WhenAll(tasks.ToArray());var client=remote;var token=cancel;
+        _=pending.ContinueWith(t=>{_ = t.Exception;client?.Dispose();token?.Dispose();},TaskScheduler.Default);
+    }
+}

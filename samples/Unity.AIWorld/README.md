@@ -1,0 +1,13 @@
+# Gaussian AI World dev2 — desktop Unity 6 URP
+
+Install the matching v0.2.13 UPM package and Examples, or use the existing source installer (never both). Confirm robot and magic-circle GLBs are present under Assets/StreamingAssets/GaussianSplatDotNet. Close Unity, then from this checkout run:
+
+```sh
+bash samples/Unity.AIWorld/install.sh /path/to/UnityProject
+```
+
+The installer adds only two new managed assemblies and the sample script; it does not import a second GaussianSplat Core. Reopen Unity, create an empty GameObject, attach GaussianAIWorldExample, assign the existing Gaussian URP shader if needed, and ensure a MainCamera-tagged camera at a suitable height (about 1.6 m). Play and use the desktop test panel. Summon two robots, select each independently, move, rotate, scale, and remove during and after the rise. The panel is screen-space IMGUI, not the future spatial dialogue UI. The world-space origin is fixed; head-relative spawn uses the initial estimated floor height. Positions are model-origin anchors, not floor-contact coordinates.
+
+For Hub mode, configure the existing Hub Settings and enable Use Hub on the component before Play. Search and summon existing Objects; set the generator service UUID and model in the Inspector to enable explicit generation. The Hub performs prompt refinement. Keys are never serialized by this sample. Generation can incur cost; job ID is printed. No automatic POST retry. Remove stops display, not the remote job. Stop Play cancels local waits. Check the Hub history if a submission is ambiguous.
+
+Four registered instances maximum, 50k Gaussians per Object; independent temporary circles require additional GPU memory. These limits are provisional, not validated performance targets. No Quest/IL2CPP support claimed. Existing UPM packaging and release script are unchanged. This sample requires compilation and live validation.
