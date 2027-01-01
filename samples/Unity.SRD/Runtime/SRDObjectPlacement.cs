@@ -1,3 +1,5 @@
+// Sony SRD is an explicit opt-in; importing this sample without its SDK is safe.
+#if GAUSSIANSPLAT_SRD
 using System;
 using UnityEngine;
 using SRD.Core;
@@ -46,3 +48,4 @@ public sealed class SRDObjectPlacement : MonoBehaviour
     }
     void OnDestroy(){if(root!=null)Destroy(root.gameObject);}
 }
+#endif

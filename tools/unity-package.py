@@ -123,8 +123,8 @@ def stage(package):
     manifest['documentationUrl'] = 'https://github.com/takago/GaussianSplat-DotNet'
     manifest['samples'].extend([
         {'displayName':'AI World Guide','description':'World API and setup instructions.','path':'Samples~/AIWorld'},
-        {'displayName':'SRD Local','description':'Requires Sony SRD Unity SDK 2.6.0; no voice.','path':'Samples~/SRD'},
-        {'displayName':'SRD Voice','description':'Import SRD Local first. Experimental.','path':'Samples~/SRDVoice'},
+        {'displayName':'SRD Local','description':'Safe to import without Sony SDK. To use: install SDK 2.6.0 and enable GAUSSIANSPLAT_SRD.','path':'Samples~/SRD'},
+        {'displayName':'SRD Voice','description':'Safe to import without Sony SDK. To use: import SRD Local and enable GAUSSIANSPLAT_SRD. Experimental.','path':'Samples~/SRDVoice'},
     ])
     (package/'package.json').write_text(json.dumps(manifest,indent=2)+'\n')
     for folder in ('Runtime', 'Editor', 'Shaders'):

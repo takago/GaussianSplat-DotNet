@@ -56,7 +56,7 @@ def load(archive, version):
             or manifest.get('version') != version
             or not any(s.get('path') == 'Samples~/Examples' for s in manifest.get('samples', []))):
         raise ValueError('UPM manifest does not match release version/sample contract')
-    if version == '0.3.1':
+    if version in ('0.3.1', '0.3.2'):
         voice_required = {'Runtime/Voice/GaussianSplat.Unity.Voice.asmdef',
                           'Runtime/Voice/GaussianVoiceDialogue.cs', 'Runtime/Voice/GaussianVoiceTools.cs',
                           'Runtime/Plugins/GaussianAIWorld.Shared.dll', 'Runtime/Plugins/GaussianAIWorld.Hub.Unity.dll'}

@@ -37,10 +37,10 @@ with tempfile.TemporaryDirectory(prefix='gaussian-upm-test-') as tmp:
     def run(ok=True, *args):
         r = subprocess.run([sys.executable, str(repo/'tools/unity-package.py'), '--no-build', *args], capture_output=True, text=True)
         assert (r.returncode == 0) == ok, r.stdout+r.stderr
-    run(); output = repo/'dist/jp.takago.gaussiansplat-0.3.1.tgz'; original = output.read_bytes()
+    run(); output = repo/'dist/jp.takago.gaussiansplat-0.3.2.tgz'; original = output.read_bytes()
     with tarfile.open(output) as tf:
         names = set(tf.getnames()); manifest = json.load(tf.extractfile('package/package.json'))
-        assert manifest['version'] == '0.3.1' and manifest['name'] == 'jp.takago.gaussiansplat'
+        assert manifest['version'] == '0.3.2' and manifest['name'] == 'jp.takago.gaussiansplat'
         assert manifest['samples'][0]['path'] == 'Samples~/Examples'
         assert 'package/Samples~/Examples/Runtime/GaussianSummoningExample.cs' in names
         assert tf.extractfile('package/Samples~/Examples/Models/README.md').read() == (repo/'samples/GLB/README.md').read_bytes()
@@ -72,7 +72,7 @@ with tempfile.TemporaryDirectory(prefix='gaussian-upm-test-') as tmp:
     run(ok=False); assert output.read_bytes() == original; lock.write_text(old)
     # Compatibility flag produces the identical full preview.
     run(True,'--aiworld-preview'); assert output.read_bytes() == original
-    preview=repo/'dist/jp.takago.gaussiansplat-0.3.1.tgz'
+    preview=repo/'dist/jp.takago.gaussiansplat-0.3.2.tgz'
     with tarfile.open(preview) as tf:
         names=set(tf.getnames());assert 'package/Runtime/World/GaussianWorldController.cs' in names
         assert 'package/Runtime/Plugins/GaussianAIWorld.Shared.dll' in names
@@ -84,6 +84,17 @@ with tempfile.TemporaryDirectory(prefix='gaussian-upm-test-') as tmp:
         asm=json.load(tf.extractfile('package/Runtime/Voice/GaussianSplat.Unity.Voice.asmdef'))
         assert asm['references']==['GaussianSplat.Unity','VoiceEngine.Runtime'] and asm['autoReferenced']
         assert 'package/Samples~/SRDVoice/Runtime/SRDVoiceDemo.cs' in names
+        # Sony distributes its SDK as a unitypackage, not a guaranteed UPM
+        # dependency. All sample source must preprocess to no code by default.
+        srd_sources = sorted(n for n in names if n.startswith(('package/Samples~/SRD/', 'package/Samples~/SRDVoice/')) and n.endswith('.cs'))
+        assert len(srd_sources) == 3
+        for name in srd_sources:
+            lines = [line.strip() for line in tf.extractfile(name).read().decode().splitlines() if line.strip() and not line.strip().startswith('//')]
+            assert lines[0] == '#if GAUSSIANSPLAT_SRD' and lines[-1] == '#endif', name
+            assert not any(line.startswith('#') for line in lines[1:-1]), name
+        for name in ('package/Samples~/SRD/README.md', 'package/Samples~/SRDVoice/README.md'):
+            assert b'GAUSSIANSPLAT_SRD' in tf.extractfile(name).read()
+        assert all('GAUSSIANSPLAT_SRD' in s['description'] for s in manifest['samples'] if s['path'] in ('Samples~/SRD', 'Samples~/SRDVoice'))
         assert not any(n.endswith('/System.Runtime.CompilerServices.Unsafe.dll') or n.endswith('/VoiceEngine.Core.dll') or n.endswith('/System.Text.Json.dll') for n in names)
         assert not any('SRDisplayUnityPlugin' in n or 'Samples~/Voice/' in n for n in names)
     assert list((repo/'dist').glob('*.tgz'))==[output]
