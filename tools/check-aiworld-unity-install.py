@@ -64,6 +64,8 @@ done
         run(p, ok=False)
         run(p, '--update')
         assert script.read_bytes() == (root/'samples/Unity.AIWorld/Runtime/GaussianAIWorldExample.cs').read_bytes()
+        for name in ('GaussianWorldController.cs','GaussianWorldPanel.cs','GaussianWorldApiSmoke.cs'):
+            assert (code/name).read_bytes() == (root/'samples/Unity.AIWorld/Runtime'/name).read_bytes()
         assert meta.read_text() == 'guid: keep-script-guid\n'
         assert folder_meta.read_text() == 'guid: folder\n'
         assert dll_meta.read_text() == 'guid: keep-dll-guid\n'

@@ -1,4 +1,6 @@
-# Gaussian AI World — desktop Unity 6 URP (dev11-fix3)
+# Gaussian AI World — desktop Unity 6 URP (dev12)
+
+**Current dev12 API and installation guide:** [API.ja.md](API.ja.md). The reusable `GaussianWorldController` is independent of the optional `GaussianWorldPanel`; existing `GaussianAIWorldExample` scenes remain supported. The older notes below are historical; use the dev12 guide for the current UI and API.
 
 Install the matching v0.2.13 UPM package and Examples, or use the existing source installer (never both). Confirm the robot GLB is present under Assets/StreamingAssets/GaussianSplatDotNet. Close Unity, then from this checkout run:
 

@@ -18,6 +18,6 @@ trap 'rm -rf -- "$stage"' EXIT
 mkdir -p "$stage/code/Plugins"
 cp samples/GaussianAIWorld.Shared/bin/Release/netstandard2.1/GaussianAIWorld.Shared.dll "$stage/code/Plugins/"
 cp samples/GaussianAIWorld.Hub.Unity/bin/Release/netstandard2.1/GaussianAIWorld.Hub.Unity.dll "$stage/code/Plugins/"
-cp samples/Unity.AIWorld/Runtime/GaussianAIWorldExample.cs "$stage/code/"
+cp samples/Unity.AIWorld/Runtime/{GaussianAIWorldExample,GaussianWorldController,GaussianWorldPanel,GaussianWorldApiSmoke}.cs "$stage/code/"
 cp samples/GLB/summoning-circle-flat.glb "$stage/"
 python3 "$root/samples/Unity.AIWorld/install-assets.py" "$project" "$update" "$stage"

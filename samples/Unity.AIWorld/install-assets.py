@@ -11,7 +11,7 @@ update = sys.argv[2] == 'true'
 assets = project / 'Assets'
 code = assets / 'GaussianAIWorldDev2'  # retain old folder and script GUID
 models = assets / 'StreamingAssets' / 'GaussianSplatDotNet'
-files = ('GaussianAIWorldExample.cs', 'Plugins/GaussianAIWorld.Shared.dll',
+files = ('GaussianAIWorldExample.cs', 'GaussianWorldController.cs', 'GaussianWorldPanel.cs', 'GaussianWorldApiSmoke.cs', 'Plugins/GaussianAIWorld.Shared.dll',
          'Plugins/GaussianAIWorld.Hub.Unity.dll')
 circle = models / 'summoning-circle-flat.glb'
 
