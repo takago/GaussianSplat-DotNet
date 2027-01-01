@@ -1,4 +1,4 @@
-# Gaussian Summoning (v0.2.12 preview)
+# Gaussian Summoning (v0.2.13 preview)
 
 The bundled `magic-circle.glb` rotates while a verified Object loads. Once loaded,
 the Object rises through a fixed world-space plane for 3 seconds. The circle
@@ -9,7 +9,7 @@ No separate particle system or magic-circle service is required.
 ## Unity 6 URP
 
 Install the UPM package (maintainer: the local Git URL printed by `publish.sh
-prepare`; public release: `https://github.com/takago/GaussianSplat-DotNet.git#upm-v0.2.12`).
+prepare`; public release: `https://github.com/takago/GaussianSplat-DotNet.git#upm-v0.2.13`).
 Import only the matching Examples sample. Choose **GaussianSplat > Samples >
 Gaussian Summoning**, then Play. First click **Summon bundled robot (no Hub)**.
 For remote content, configure **GaussianSplat > Hub Settings**, then Search Hub
@@ -88,3 +88,7 @@ Very large splats, projection guards and intersecting transparent models may
 show artifacts. Default appearance adds a varying and uniform-controlled work;
 compare frame timings and rendering before/after. The dynamic Scene API itself
 is not extended in this preview; the effect is for fixed Objects and GLB.
+
+### Hub prompt refinement
+
+Text-to-image-to-3DGS requests omit `refine_prompt`. With Hub v0.7.7 or later, the Hub automatically refines when a Hub LLM is assigned; older Hubs keep their existing default. No extra client UI or credentials are needed. Direct image uploads and GaussianArt are unchanged. For explicit refinement comparisons use Hub WebUI or REST.

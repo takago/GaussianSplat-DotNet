@@ -167,8 +167,8 @@ try {
     detail="{\"manifest\":"+manifest+",\"signature\":null}";await Reject(()=>hub.DownloadAsync(id),"unsigned rejected");
     detail=signed.Replace("\"revision\":1","\"revision\":1,\"revision\":1");await Reject(()=>hub.DownloadAsync(id),"duplicate JSON rejected");detail=signed;
     var choice=(await hub.Jobs.Choices(default)).Single();Check(choice.Model=="idol","generator discovery");
-    Check(await hub.Jobs.Submit(choice,"Demo","A blue toy",default)==id&&posts==1&&posted.Contains("source_prompt=")&&media=="application/x-www-form-urlencoded","text POST once");
-    Check(await hub.Jobs.SubmitImage(choice,"Photo",new byte[]{255,216,255,217},"image/jpeg",default)==id&&posts==2&&posted.Contains("snapshot.jpg")&&media=="multipart/form-data","image POST once");
+    Check(await hub.Jobs.Submit(choice,"Demo","A blue toy",default)==id&&posts==1&&posted.Contains("source_prompt=")&&!posted.Contains("refine_prompt=")&&media=="application/x-www-form-urlencoded","text POST once; Hub decides refinement");
+    Check(await hub.Jobs.SubmitImage(choice,"Photo",new byte[]{255,216,255,217},"image/jpeg",default)==id&&posts==2&&posted.Contains("snapshot.jpg")&&!posted.Contains("refine_prompt")&&media=="multipart/form-data","image POST once");
     Check((await hub.WaitAsync(id,_=>{},expectedFormat:"spz")).Manifest.Id==id&&posts==2,"resume does not submit");
     // Refresh 0.7.1 cache without submitting a job; unavailable advertised models remain visible.
     stale=true;var discovery=await hub.Jobs.DiscoverAsync(default);
@@ -185,6 +185,11 @@ try {
     catch(HubJobException e){Check(e.ErrorCode=="duplicate_content_name"&&e.JobId==id&&e.Message.Contains("Choose a different Object name"),"job error code and ID preserved");}jobFailed=false;
     postRejected=true;try {await hub.Jobs.Submit(choice,"Demo","A toy",default);throw new Exception("Accepted rejected submission");}
     catch(InvalidOperationException e){Check(HubGeneration.DescribeFailure(e).Contains("HTTP 422")&&posts==3,"HTTP rejection shown; no retry");}postRejected=false;
+    var sceneChoice=choice with {Model="unisharp",Kind="scene"};
+    int beforeScene=posts;
+    Check(await hub.Jobs.Submit(sceneChoice,"Scene","A room",default)==id&&posts==beforeScene+1&&posted.Contains("source_prompt=")&&!posted.Contains("refine_prompt="),"scene text delegates refinement to Hub");
+    var artChoice=choice with {Model="gaussianart-static",Input="text"};
+    Check(await hub.Jobs.Submit(artChoice,"Art","A circle",default)==id&&posts==beforeScene+2&&posted.Contains("prompt=")&&!posted.Contains("source_prompt=")&&!posted.Contains("refine_prompt="),"GaussianArt unchanged");
     badResult=true;await Reject(()=>hub.WaitAsync(id,_=>{}),"wrong job result rejected");badResult=false;
     using var cts=new CancellationTokenSource();cts.Cancel();await Reject(()=>hub.DownloadAsync(id,cts.Token),"cancellation");
     Check(!Directory.EnumerateDirectories(root,".partial-*",SearchOption.AllDirectories).Any(),"no staging leaks");

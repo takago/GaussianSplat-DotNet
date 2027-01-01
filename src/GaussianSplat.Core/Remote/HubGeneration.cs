@@ -108,7 +108,7 @@ public sealed class HubGeneration {
         var fields = new Dictionary<string, string> { ["service_id"] = choice.Id.ToString("D"),
             ["model"] = choice.Model, ["name"] = name,
             [choice.Input == "image" ? "source_prompt" : "prompt"] = prompt };
-        if (choice.Input == "image") fields["refine_prompt"] = "false";
+        // Omit refine_prompt: Hub selects its default for text-to-image pipelines.
         ct.ThrowIfCancellationRequested();
         // Exactly ONE submission. If its outcome is ambiguous, inspect Hub history;
         // API v1 has no public submission idempotency key. Never retry automatically.
