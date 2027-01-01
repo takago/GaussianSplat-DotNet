@@ -114,12 +114,6 @@ public static class HubProfileStore
     {
         if (profile == null || string.IsNullOrEmpty(profile.ApiKey) || profile.Url == null || profile.Url.Length > 2048)
             throw new InvalidDataException("Enter a valid server URL and API key.");
-        // Never keep a private signing key even when signature checks are disabled.
-        if (!string.IsNullOrWhiteSpace(profile.PublicKeyPem) &&
-            (!profile.PublicKeyPem.Trim().StartsWith("-----BEGIN PUBLIC KEY-----", StringComparison.Ordinal) ||
-             !profile.PublicKeyPem.Trim().EndsWith("-----END PUBLIC KEY-----", StringComparison.Ordinal) ||
-             profile.PublicKeyPem.Contains("PRIVATE KEY")))
-            throw new InvalidDataException("Only an SPKI public key is allowed.");
         _ = profile.BaseUri();
     }
 
@@ -127,21 +121,13 @@ public static class HubProfileStore
     {
         if (token is not JObject obj) throw new InvalidDataException("Expected a profile object.");
         // Fail on misspelled security fields instead of silently using different defaults.
-        string[] fields = { "name", "url", "apiKey", "verifyTls", "allowInsecureHttp", "signature", "publicKeyPem" };
+        string[] fields = { "name", "url", "apiKey", "verifyTls", "allowInsecureHttp" };
         if (obj.Properties().Any(p => !fields.Contains(p.Name))) throw new InvalidDataException("Unknown profile field.");
-        var signature = StringValue(obj, "signature", "optional").ToLowerInvariant() switch
-        {
-            "optional" => SignaturePolicy.Optional,
-            "required" => SignaturePolicy.Required,
-            "disabled" => SignaturePolicy.Disabled,
-            _ => throw new InvalidDataException("Invalid signature policy.")
-        };
         var p = new ServerProfile
         {
             Name = StringValue(obj, "name", "Server"), Url = StringValue(obj, "url"),
             ApiKey = StringValue(obj, "apiKey"), VerifyTls = BoolValue(obj, "verifyTls", true),
-            AllowInsecureHttp = BoolValue(obj, "allowInsecureHttp", false), Signature = signature,
-            PublicKeyPem = StringValue(obj, "publicKeyPem")
+            AllowInsecureHttp = BoolValue(obj, "allowInsecureHttp", false)
         };
         Validate(p);
         return p;
@@ -182,8 +168,7 @@ public static class HubProfileStore
     private static JObject Encode(ServerProfile p) => new JObject
     {
         ["name"] = p.Name, ["url"] = p.Url, ["apiKey"] = p.ApiKey,
-        ["verifyTls"] = p.VerifyTls, ["allowInsecureHttp"] = p.AllowInsecureHttp,
-        ["signature"] = p.Signature.ToString().ToLowerInvariant(), ["publicKeyPem"] = p.PublicKeyPem
+        ["verifyTls"] = p.VerifyTls, ["allowInsecureHttp"] = p.AllowInsecureHttp
     };
 
     /// <summary>Save to a dedicated user-private directory, not a Unity project.</summary>

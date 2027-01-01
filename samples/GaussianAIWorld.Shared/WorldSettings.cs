@@ -7,15 +7,13 @@ namespace GaussianAIWorld;
 
 public sealed class HubSettings
 {
-    public string Url="", ApiKey="", SignatureMode="optional", PublicKeyPath="", Generator="auto", Service="";
+    public string Url="", ApiKey="", Generator="auto", Service="";
     public bool VerifyTls=true, AllowLoopbackHttp=false;
     public static HubSettings FromEnvironment(HubSettings saved)
     {
         var url=Environment.GetEnvironmentVariable("GS_HUB_URL");
         if(string.IsNullOrWhiteSpace(url))return saved;
-        var pem=Environment.GetEnvironmentVariable("GS_HUB_PUBLIC_KEY")??"";
-        return new HubSettings{Url=url!,ApiKey=Environment.GetEnvironmentVariable("GS_API_KEY")??"",PublicKeyPath=pem,
-            SignatureMode=Environment.GetEnvironmentVariable("GS_HUB_SIGNATURE")??(pem.Length==0?"optional":"required"),
+        return new HubSettings{Url=url!,ApiKey=Environment.GetEnvironmentVariable("GS_API_KEY")??"",
             VerifyTls=Environment.GetEnvironmentVariable("GS_HUB_VERIFY_TLS")!="0",AllowLoopbackHttp=Environment.GetEnvironmentVariable("GS_HUB_ALLOW_LOOPBACK_HTTP")=="1",Generator=saved.Generator,Service=saved.Service};
     }
 }

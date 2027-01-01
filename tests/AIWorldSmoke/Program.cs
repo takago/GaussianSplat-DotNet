@@ -74,15 +74,15 @@ summonArgs["content_id"]=generatedId.ToString();
 var recovered=await tools.ExecuteAsync("summon_object",summonArgs.ToString(),frame,_=>{},default);
 Check((bool)recovered["ok"]!,"Recover existing content without generation");
 await world.RemoveAsync(registry.List().Single().InstanceId);
-// Actual Hub adapter with simulated v0.7.7 HTTP contract.
+// Actual Hub adapter with simulated v0.7.10 HTTP contract.
 var hubJob=Guid.NewGuid(); var hubService=Guid.NewGuid();
 using(var hubHttp=new HubFailureMock(hubJob,hubService))
 using(var remote=new GaussianSplat.Core.Remote.RemoteClient(new GaussianSplat.Core.Remote.ServerProfile{Url="https://hub.invalid",ApiKey="test"},Path.GetTempPath(),hubHttp)){
     var hubWorld=new WorldOperations(registry,new HubWorldContent(remote,Guid.Empty,"idol"),backend);
     var hubTools=new WorldTools(hubWorld,true);
     var fail=await hubTools.ExecuteAsync("generate_and_summon",genArgs.ToString(),frame,_=>{},default);
-    Check(!(bool)fail["ok"]!&&(bool)fail["generation_completed"]!&&(string?)fail["stage"]=="download_verify"&&(string?)fail["content_id"]==hubJob.ToString(),"Hub completed then signature failure preserves content ID");
-    Check((string?)fail["diagnostic"]=="Signed content needs a trusted public key."&&hubHttp.Posts==1&&registry.List().Length==0,"Signature policy maintained; no POST retry");
+    Check(!(bool)fail["ok"]!&&(bool)fail["generation_completed"]!&&(string?)fail["stage"]=="download_verify"&&(string?)fail["content_id"]==hubJob.ToString(),"Hub completed then manifest failure preserves content ID");
+    Check((string?)fail["diagnostic"]=="Unsupported manifest identity or model attributes."&&hubHttp.Posts==1&&registry.List().Length==0,"Manifest identity maintained; no POST retry");
 }
 // Auto mode selects the requested model and its own registered service.
 using(var hubHttp=new HubFailureMock(hubJob,hubService,"gaussianart-animated"))
@@ -97,7 +97,7 @@ using(var remote=new GaussianSplat.Core.Remote.RemoteClient(new GaussianSplat.Co
     rejected=await fixedTools.ExecuteAsync("generate_and_summon",genArgs.ToString(),frame,_=>{},default);
     Check(!(bool)rejected["ok"]!&&hubHttp.Posts==0,"Fixed host model cannot be overridden");
     var result=await autoTools.ExecuteAsync("generate_and_summon",genArgs.ToString(),frame,_=>{},default);
-    Check(!(bool)result["ok"]!&&(bool)result["generation_completed"]!&&hubHttp.Posts==1,"Animated generator selected and signature policy preserved");
+    Check(!(bool)result["ok"]!&&(bool)result["generation_completed"]!&&hubHttp.Posts==1,"Animated generator selected and manifest validation preserved");
     Check(hubHttp.Form.Contains("model=gaussianart-animated")&&hubHttp.Form.Contains("prompt=")&&!hubHttp.Form.Contains("source_prompt=")&&!hubHttp.Form.Contains("refine_prompt="),"Art request contract");
 }
 var prefs=new DialogueSettings{Url="https://llm.invalid/v1",Model="example",Key="test-secret",Effort="auto"};
@@ -109,16 +109,15 @@ try{
     var legacy=Path.Combine(Path.GetDirectoryName(unified)!,"llm.json");Directory.CreateDirectory(Path.GetDirectoryName(unified)!);
     File.WriteAllText(legacy,"{\"Url\":\"https://llm.invalid/v1\",\"Model\":\"old\",\"Key\":\"old-key\",\"Effort\":\"low\"}");
     var both=WorldSettings.LoadSaved(unified);Check(both.Llm.Key=="old-key"&&both.Llm.Effort=="low","Legacy migration");
-    both.Hub=new HubSettings{Url="https://hub.invalid",ApiKey="hub-key",SignatureMode="disabled",Generator="auto"};
-    Check(both.Hub.Profile().Signature==GaussianSplat.Core.Remote.SignaturePolicy.Disabled,"Explicit signature mode");
+    both.Hub=new HubSettings{Url="https://hub.invalid",ApiKey="hub-key",Generator="auto"};
+    Check(both.Hub.Profile().VerifyTls,"TLS default");
     both.Voice=new VoiceSettings{Url="wss://voice.invalid/v1/realtime",Model="voice-model",ApiKey="voice-key"};
     both.Save(unified);Check(!File.Exists(legacy),"Legacy removed after successful save");
     var loaded=WorldSettings.LoadSaved(unified);Check(loaded.Llm.Key=="old-key"&&loaded.Hub.ApiKey=="hub-key"&&loaded.Hub.VerifyTls&&loaded.Llm.VerifyTls,"Unified roundtrip");
     using(var settingsJson=JsonDocument.Parse(File.ReadAllText(unified))){Check(settingsJson.RootElement.GetProperty("llm").GetProperty("reasoningEffort").GetString()=="low"&&settingsJson.RootElement.GetProperty("hub").GetProperty("apiKey").GetString()=="hub-key","Unified JSON names");}
     Check(loaded.Voice.ApiKey=="voice-key"&&loaded.Voice.VerifyTls,"Voice settings roundtrip");
     var permit=new VoiceGenerationPermit();Check(permit.TryConsume()&&!permit.TryConsume(),"Single voice generation grant");permit.Arm();Check(permit.TryConsume(),"Explicit grant reset");
-    loaded.Hub.SignatureMode="required";await Throws<System.IO.InvalidDataException>(()=>{_=loaded.Hub.Profile();return Task.CompletedTask;});
-    loaded.Hub.SignatureMode="optional";loaded.Hub.ApiKey="";loaded.Save(unified);Check(WorldSettings.LoadSaved(unified).Hub.ApiKey=="","Clear Hub key");
+    loaded.Hub.ApiKey="";loaded.Save(unified);Check(WorldSettings.LoadSaved(unified).Hub.ApiKey=="","Clear Hub key");
     if(OperatingSystem.IsLinux())Check(File.GetUnixFileMode(unified)==(UnixFileMode.UserRead|UnixFileMode.UserWrite),"Unified private file");
 }finally{Directory.Delete(Path.GetDirectoryName(unified)!,true);}
 Console.WriteLine("PASS: AIWorld voice settings and generation grant");
@@ -170,7 +169,7 @@ sealed class HubFailureMock(Guid job,Guid service,string model="idol"):System.Ne
         if(path=="/v1/generators")data=new{enabled=true,items=new[]{new{id=service,model=model,kind="object",input=model=="idol"?"image":"text",format=model=="gaussianart-animated"?"glb":"spz",available=true,mock=false,connection="online"}}};
         else if(path=="/v1/jobs"&&request.Method==System.Net.Http.HttpMethod.Post){Posts++;Form=await request.Content!.ReadAsStringAsync(ct);status=System.Net.HttpStatusCode.Accepted;data=new{id=job};}
         else if(path=="/v1/jobs/"+job)data=new{id=job,status="completed",phase="completed",result=new{id=job,kind="object",format=model=="gaussianart-animated"?"glb":"spz",gaussian_count=262144}};
-        else if(path=="/v1/objects/"+job)data=new{manifest=new{id=job},signature="untrusted"};
+        else if(path=="/v1/objects/"+job)data=new{manifest=new{schema="gaussiansplat.manifest.v1",id=Guid.Empty,kind="object",revision=1,name="Test",format=model=="gaussianart-animated"?"glb":"spz",animated=model=="gaussianart-animated",gaussian_count=262144}};
         else throw new Exception("Unexpected mock route");
         return new System.Net.Http.HttpResponseMessage(status){Content=new System.Net.Http.StringContent(System.Text.Json.JsonSerializer.Serialize(data))};
     }

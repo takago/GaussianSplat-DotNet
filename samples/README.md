@@ -81,19 +81,10 @@ and [library guide](../docs/LIBRARY.md).
 
 ## Hub setup / Hubの接続設定
 
-Use [GaussianSplat-Hub](https://github.com/takago/GaussianSplat-Hub) v0.7.3 for
-keyless HTTPS; older signed deployments (v0.7.1+) remain compatible. TLS validation
-defaults to ON and uses the runtime/platform CA store. Install your private CA through
-the OS. Optional accepts unsigned content but rejects bad signatures and requires a
-separately trusted P-256 public key for signed content. Set
-`GS_HUB_SIGNATURE=required|optional|disabled` to choose a policy. If unset, an existing
-`GS_HUB_PUBLIC_KEY` implies Required for compatibility; without a key it is Optional.
-Never trust a signing key automatically from an unauthenticated connection.
+Use [GaussianSplat-Hub](https://github.com/takago/GaussianSplat-Hub) v0.7.10 or later. TLS validation defaults to ON and uses the runtime/platform CA store. Install your private CA through the OS.
 
 ```bash
 export GS_HUB_URL=https://hub.example.org
-export GS_HUB_SIGNATURE=optional
-# Set GS_HUB_PUBLIC_KEY to a trusted PEM path if models are signed.
 read -rsp 'Hub API key: ' GS_API_KEY; echo
 export GS_API_KEY
 ```
@@ -105,7 +96,7 @@ For a trusted SSH tunnel to localhost only, set `GS_HUB_URL=http://127.0.0.1:277
 explicitly opt in with `GS_HUB_ALLOW_LOOPBACK_HTTP=1`. Remote plain HTTP is not
 supported by these environment helpers. On a controlled development LAN only,
 `export GS_HUB_VERIFY_TLS=0` explicitly disables HTTPS certificate checking for
-this client; it does not disable ES256 or content hashes. A warning is printed.
+this client; it does not disable content hashes. A warning is printed.
 This permits interception of keys and requests; prefer a trusted private CA.
 Unset `GS_HUB_VERIFY_TLS` to restore verification; unset `GS_API_KEY` when finished.
 
@@ -118,7 +109,7 @@ dotnet run -c Release --project samples/StereoKit.Hub -- show object "$MODEL_ID"
 
 `show scene` uses the verified camera sidecar if present, otherwise an overview placement.
 Only model UUIDs and a fixed origin are used; filenames from display names are not used.
-RemoteClient verifies manifest identity, ES256 and all asset hashes, including cached bytes.
+RemoteClient verifies manifest identity and all asset hashes, including cached bytes.
 
 ## TextTo3D / 自然言語から生成して描画
 

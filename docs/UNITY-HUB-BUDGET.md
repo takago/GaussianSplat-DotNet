@@ -24,4 +24,4 @@ await hub.LoadAsync(model, objectId, GaussianObjectQuality.High, 50000);
 ```
 
 The original overloads remain available. In High, the custom number is ignored.
-The underlying transport, signature policy, hash checks and generation API are unchanged.
+The underlying transport, hash checks and generation API are unchanged.

@@ -2,7 +2,7 @@
 
 GaussianSplat-DotNet v0.2.13: local static Object models (SPZ v4 without
 extensions, PLY, SPLAT), Gaussian GLB node animation, initial-pose authoring
-preview, asynchronous model replacement, Hub Object retrieval with signature policy,
+preview, asynchronous model replacement, Hub Object retrieval with hash checks,
 TextTo3D and ImageTo3D. The shared .NET Standard 2.1 compatibility assembly
 uses Core source; do not import the .NET 10 Core DLL alongside it.
 
@@ -111,7 +111,7 @@ subset, not ordinary mesh GLB or skinning.
 
 ## Hub / 生成・取得
 
-Use Hub v0.7.3+ for keyless HTTPS, or a compatible signed Hub (v0.7.1+).
+Use Hub v0.7.10+.
 For normal desktop Unity use, open **GaussianSplat > Hub Settings** (no sample
 import or terminal environment variables required to open this window).
 Add a server, enter its HTTPS URL and API key, select **Test connection** and
@@ -123,17 +123,14 @@ Hub Objects, Text to 3D and Image to 3D include load-time quality presets,
 Custom Gaussian limits and Reload displayed Object. See the
 [load quality guide](https://github.com/takago/GaussianSplat-DotNet/blob/v0.2.13/docs/UNITY-HUB-BUDGET.md).
 
-New GUI profiles default to TLS verification ON and content signatures Disabled
-(explicit HTTPS-only trust plus SHA-256, no signing key needed). Under Advanced
-security settings select Optional or Required and paste a trusted SPKI public
-key if needed. Any insecure transport requires confirmation. Never turn off
-TLS verification merely because a Hub signs its content.
+New GUI profiles default to TLS verification ON. Under Advanced security settings, only change transport options for deliberate development use. Any insecure transport requires confirmation.
 
 Settings are shared by the current OS user across desktop Unity projects,
 not written to Assets, project manifests, scenes, prefabs or EditorPrefs.
 On Linux the file is `~/.config/GaussianSplat-DotNet/Unity/hub-profiles.json`
 (directory mode 0700, file 0600); on Windows it is under LocalApplicationData,
 and macOS under `~/Library/Application Support/GaussianSplat-DotNet/Unity/`.
+Before using dev8, back up old settings and remove `signature` and `publicKeyPem` fields from each profile or create new profiles. The current Unity reader rejects unknown fields.
 Keys are plaintext protected by local file permissions, not encrypted or stored
 in a credential vault. Other processes running as the same user can read them.
 Do not distribute this file or a private import file. Desktop Unity/Mono file
@@ -157,20 +154,12 @@ Configure the environment of the Unity Editor process only for that fallback:
 export GS_HUB_URL=https://hub.example.org
 read -rsp 'Hub API key: ' GS_API_KEY; echo
 export GS_API_KEY
-export GS_HUB_SIGNATURE=optional
 ```
 
 TLS certificate and hostname validation are enabled by default through the
 runtime HTTP handler and platform trust store. Install your organization's CA
 through the OS; Caddy or another reverse proxy may terminate TLS at the Hub.
-For unsigned content no signing key file is needed. For a signed manifest,
-Optional still requires a separately trusted P-256 public key; set
-`GS_HUB_PUBLIC_KEY` to its PEM file. Never use the Hub private signing key.
-Required rejects unsigned manifests; Optional accepts unsigned but rejects
-invalid or untrusted signatures; Disabled explicitly skips signature checks.
-SHA-256 asset checks and model decoding/validation remain mandatory in all modes.
-If `GS_HUB_SIGNATURE` is unset, an existing public-key path implies Required;
-otherwise the default is Optional. Explicit loopback HTTP for a trusted SSH
+SHA-256 asset checks and model decoding/validation remain mandatory. Explicit loopback HTTP for a trusted SSH
 tunnel requires `GS_HUB_ALLOW_LOOPBACK_HTTP=1`. Do not put admin keys
 in Unity scenes/prefabs, release assets or client builds for untrusted users.
 
@@ -183,16 +172,12 @@ export GS_HUB_VERIFY_TLS=0  # explicit opt-in before launching Unity
 
 For custom C# use `ServerProfile.VerifyTls = false` (object initializer).
 This changes only the specific HTTP client; it does not change Unity's or the
-OS's global TLS policy, permit HTTP, or change the configured signature policy.
-The Unity Console warns when unauthenticated transport is selected. A TLS bypass
-permits server impersonation and interception of API keys, prompts, images and
-job responses even with Required signatures. Optional and Disabled cannot
-guarantee content origin in that case. The runtime HTTP handler must actually
+OS's global TLS policy or permit HTTP. The Unity Console warns when unauthenticated transport is selected. A TLS bypass permits server impersonation and interception of API keys, prompts, images and job responses. It cannot guarantee content origin in that case. The runtime HTTP handler must actually
 support the platform trust store and per-client callback; verify desktop Unity.
 On Quest/Android, system roots and user-added roots are different; the default
 Android application trust configuration does not automatically trust user-added
 CAs on modern Android. No new trust-anchor override or bundled CA is supplied.
-Verify the actual device trust store before disabling Hub signatures. Unity
+Verify the actual device trust store. Unity
 XR/IL2CPP is not verified.
 
 For environment fallback, launch Unity from that environment. Choose Hub Objects, Text to 3D (Hub) or
@@ -212,8 +197,7 @@ var model = await hub.CreateAsync(objectId, gaussianShader, ct: ct);
 
 `objectId` is a Guid from the verified Object catalogue; `ct` is a cancellation
 token. To display a result returned by this client's `Objects.WaitAsync` or
-`Objects.DownloadAsync`, call `hub.DisplayDownloadedAsync(file, shader, ct: ct)`;
-the legacy static `GaussianHubClient.DisplayAsync` remains signature-required.
+`Objects.DownloadAsync`, call `hub.DisplayDownloadedAsync(file, shader, ct: ct)`.
 Do not pass a fabricated or independently downloaded file to the convenience API.
 Generation APIs use the same `HubGeneration` and `HubObjects` Core
 classes as StereoKit. See the repository's [sample source](https://github.com/takago/GaussianSplat-DotNet/tree/v0.2.13/samples).

@@ -3,7 +3,7 @@
 JPEG/PNG from a USB camera or existing photo -> Hub Idol -> checked SPZ ->
 StereoKit. Uses the existing SampleHost for lifecycle; the actual generation calls
 are in the shared Core `HubGeneration`. No native camera dependency in this C# sample.
-Configure `GS_HUB_URL`, `GS_API_KEY` and optionally `GS_HUB_SIGNATURE` / `GS_HUB_PUBLIC_KEY` as in [samples](../README.md).
+Configure `GS_HUB_URL`, `GS_API_KEY` as in [samples](../README.md).
 
 ```bash
 make build

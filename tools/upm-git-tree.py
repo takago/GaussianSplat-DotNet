@@ -15,7 +15,6 @@ REQUIRED = {
     'Runtime/Plugins/GaussianSplat.Unity.Core.dll',
     'Runtime/Plugins/ZstdSharp.dll',
     'Runtime/Plugins/System.Runtime.CompilerServices.Unsafe.dll',
-    'Runtime/Plugins/BouncyCastle.Cryptography.dll',
     'Shaders/GaussianAnisotropicURP.shader',
     'Samples~/Examples/Models/robot-animated.glb',
     'Third Party Notices/PROJECT.md',

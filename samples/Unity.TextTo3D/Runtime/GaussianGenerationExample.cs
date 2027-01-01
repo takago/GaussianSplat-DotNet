@@ -124,7 +124,7 @@ namespace GaussianSplat.Unity.Samples
             // Callbacks can execute on a worker. Only write a managed string, never use Unity API there.
             var file=await hub.Objects.WaitAsync(id,s=>status=s,ct,p=>status=$"Verifying / downloading: {p.Received:N0}/{p.Total:N0} bytes",expectedFormat);
             ct.ThrowIfCancellationRequested();
-            status=file.Manifest.Trust+"; hashes checked; decoding model...";
+            status="Hashes checked; decoding model...";
             if(current==null) {
                 var next=await hub.DisplayDownloadedAsync(file,gaussianShader,quality,maxGaussians,transform,ct);
                 if(this==null || !isActiveAndEnabled || ct.IsCancellationRequested) { if(next!=null)Destroy(next.gameObject);return; }

@@ -41,7 +41,7 @@ static async Task CheckTlsTransport(ServerProfile profile,string cacheRoot,strin
                 try {await client.TestConnectionAsync(cts.Token);throw new Exception("Trusted an unknown self-signed certificate");}
                 catch(HttpRequestException e) when(e.InnerException is AuthenticationException) {Check(true,"real HTTPS: default rejects self-signed certificate");}
             } else {
-                Check((await client.TestConnectionAsync(cts.Token)).Contains("0.7.1"),"real HTTPS: explicit TLS bypass accepts self-signed certificate");
+                Check((await client.TestConnectionAsync(cts.Token)).Contains("0.7.10"),"real HTTPS: explicit TLS bypass accepts self-signed certificate");
             }
         }
         finally {cts.Cancel();listener.Stop();await server;}
@@ -49,77 +49,41 @@ static async Task CheckTlsTransport(ServerProfile profile,string cacheRoot,strin
     await One(true);await One(false);await One(true); // bypass must not affect a new client
 }
 static HttpResponseMessage Json(string data,HttpStatusCode status=HttpStatusCode.OK)=>new(status){Content=new StringContent(data,Encoding.UTF8,"application/json")};
-static string B64(byte[] data)=>Convert.ToBase64String(data).TrimEnd('=').Replace('+','-').Replace('/','_');
 string root=Path.Combine(Path.GetTempPath(),"unity-hub-test-"+Guid.NewGuid().ToString("N"));
 try {
-    // Actual signed Python Hub fixture; tests Unity-compatible code under .NET, not the Unity runtime.
+    // Python Hub asset fixture; tests Unity-compatible code under .NET, not the Unity runtime.
     var fixture=JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"server-fixture.json")))!;
-    var actualProfile=new ServerProfile{Url="https://test.invalid",Signature=SignaturePolicy.Required,PublicKeyPem=fixture["publicKeyPem"]!.GetValue<string>()};
+    var actualProfile=new ServerProfile{Url="https://test.invalid"};
     HubProfileStoreSmoke.Run(root,actualProfile);
     var envelope=fixture["envelope"]!;Guid fixtureId=Guid.Parse(envelope["manifest"]!["id"]!.GetValue<string>());
     using(var real=new RemoteClient(actualProfile,root,new FakeHandler(_=>Json(envelope.ToJsonString())))) {
-        var m=await real.DetailAsync("scene",fixtureId);Check(m.Trust=="Verified","Python Hub ES256 fixture / managed crypto");
+        var m=await real.DetailAsync("scene",fixtureId);Check(m.Id==fixtureId,"Python Hub manifest fixture");
     }
     Check(actualProfile.VerifyTls,"TLS validation defaults ON");
-    await CheckTlsTransport(actualProfile,root,JsonSerializer.Serialize(new{version="0.7.1",signing=true,kid=actualProfile.Fingerprint()}));
+    await CheckTlsTransport(actualProfile,root,JsonSerializer.Serialize(new{version="0.7.10"}));
     var devProfile=actualProfile with {VerifyTls=false};
-    using(var real=new RemoteClient(devProfile,root,new FakeHandler(_=>Json(envelope.ToJsonString())))) {
-        Check((await real.DetailAsync("scene",fixtureId)).Trust=="Verified","explicit TLS bypass does not bypass ES256");
-    }
-    var unsignedEnvelope=JsonNode.Parse(envelope.ToJsonString())!.AsObject();unsignedEnvelope["signature"]=null;
-    using(var real=new RemoteClient(devProfile,root,new FakeHandler(_=>Json(unsignedEnvelope.ToJsonString())))) {
-        await Reject(()=>real.DetailAsync("scene",fixtureId),"TLS bypass still rejects unsigned manifests");
-    }
-    var optional=actualProfile with {Signature=SignaturePolicy.Optional,PublicKeyPem=""};
-    Check(optional.BaseUri().Scheme=="https"&&optional.TransportWarning()==null,"keyless Unity Optional profile uses verified TLS");
-    Check(optional.AcceptsManifestTrust("Unsigned")&&!optional.AcceptsManifestTrust("Unchecked")&&!actualProfile.AcceptsManifestTrust("Unsigned"),"manifest display policy");
-    await Reject(()=>Task.FromResult((actualProfile with {PublicKeyPem=""}).BaseUri()),"Required still requires trusted key");
-    using(var real=new RemoteClient(optional,root,new FakeHandler(_=>Json(unsignedEnvelope.ToJsonString()))))
-        Check((await real.DetailAsync("scene",fixtureId)).Trust=="Unsigned","Optional accepts unsigned");
-    using(var real=new RemoteClient(optional,root,new FakeHandler(_=>Json(envelope.ToJsonString()))))
-        await Reject(()=>real.DetailAsync("scene",fixtureId),"Optional without key rejects signed content");
-    var pinnedOptional=actualProfile with {Signature=SignaturePolicy.Optional};
-    using(var real=new RemoteClient(pinnedOptional,root,new FakeHandler(_=>Json(envelope.ToJsonString()))))
-        Check((await real.DetailAsync("scene",fixtureId)).Trust=="Verified","Optional verifies valid ES256");
-    var invalidEnvelope=JsonNode.Parse(envelope.ToJsonString())!.AsObject();
-    string[] sigParts=invalidEnvelope["signature"]!.GetValue<string>().Split('.');
-    sigParts[2]=(sigParts[2][0]=='A'?"B":"A")+sigParts[2][1..];invalidEnvelope["signature"]=string.Join(".",sigParts);
-    using(var real=new RemoteClient(pinnedOptional,root,new FakeHandler(_=>Json(invalidEnvelope.ToJsonString()))))
-        await Reject(()=>real.DetailAsync("scene",fixtureId),"Optional rejects invalid ES256");
-    var disabled=optional with {Signature=SignaturePolicy.Disabled,VerifyTls=false};
-    Check(disabled.BaseUri().Scheme=="https"&&disabled.AcceptsManifestTrust("Unchecked")&&disabled.TransportWarning()!=null,"explicit Disabled + TLS bypass warning");
-    Check((optional with {VerifyTls=false}).TransportWarning()!=null,"Optional + TLS bypass warning");
-    using(var real=new RemoteClient(disabled,root,new FakeHandler(_=>Json(envelope.ToJsonString()))))
-        Check((await real.DetailAsync("scene",fixtureId)).Trust=="Unchecked","explicit Disabled skips signature only");
+    Check(devProfile.TransportWarning()!=null,"TLS bypass warning");
     // Test the common environment factory without using real credentials.
-    var envNames=new[]{"GS_HUB_URL","GS_HUB_PUBLIC_KEY","GS_HUB_SIGNATURE","GS_API_KEY","GS_HUB_VERIFY_TLS","GS_HUB_ALLOW_LOOPBACK_HTTP"};
+    var envNames=new[]{"GS_HUB_URL","GS_API_KEY","GS_HUB_VERIFY_TLS","GS_HUB_ALLOW_LOOPBACK_HTTP"};
     var saved=envNames.ToDictionary(n=>n,n=>Environment.GetEnvironmentVariable(n));
     try {
         foreach(var n in envNames)Environment.SetEnvironmentVariable(n,null);
         Environment.SetEnvironmentVariable("GS_HUB_URL","https://test.invalid");
         Environment.SetEnvironmentVariable("GS_API_KEY","fixture-key");
-        Check(ServerProfile.FromHubEnvironment("test",true).Signature==SignaturePolicy.Optional,"environment default is keyless Optional");
-        Directory.CreateDirectory(root);string pub=Path.Combine(root,"test-public.pem");File.WriteAllText(pub,actualProfile.PublicKeyPem);
-        Environment.SetEnvironmentVariable("GS_HUB_PUBLIC_KEY",pub);
-        Check(ServerProfile.FromHubEnvironment("test").Signature==SignaturePolicy.Required,"legacy pinned environment retains Required");
-        Environment.SetEnvironmentVariable("GS_HUB_SIGNATURE","optional");
-        Check(ServerProfile.FromHubEnvironment("test").Signature==SignaturePolicy.Optional,"explicit Optional with trusted key");
-        Environment.SetEnvironmentVariable("GS_HUB_SIGNATURE","bad");
-        await Reject(()=>Task.FromResult(ServerProfile.FromHubEnvironment("test")),"invalid signature setting rejected");
+        Check(ServerProfile.FromHubEnvironment("test",true).VerifyTls,"environment TLS default");
+        Environment.SetEnvironmentVariable("GS_HUB_VERIFY_TLS","0");
+        Check(!ServerProfile.FromHubEnvironment("test",true).VerifyTls,"explicit TLS override");
     }finally{foreach(var n in envNames)Environment.SetEnvironmentVariable(n,saved[n]);}
     await Reject(()=>Task.FromResult((devProfile with {Url="http://test.invalid"}).BaseUri()),"TLS bypass does not permit plain HTTP");
-    using var key=ECDsa.Create(ECCurve.NamedCurves.nistP256);
-    var profile=new ServerProfile{Url="https://test.invalid/root",ApiKey="test-key",Signature=SignaturePolicy.Required,PublicKeyPem=key.ExportSubjectPublicKeyInfoPem()};
-    Check(profile.Fingerprint()==Convert.ToHexStringLower(SHA256.HashData(key.ExportSubjectPublicKeyInfo())),"P-256 SPKI fingerprint parity");
+    var profile=new ServerProfile{Url="https://test.invalid/root",ApiKey="test-key"};
     var id=Guid.NewGuid();var service=Guid.NewGuid();byte[] bytes=Encoding.UTF8.GetBytes("fixture bytes; transport only");
-    string Sign(string body) { string a=B64(JsonSerializer.SerializeToUtf8Bytes(new{alg="ES256",typ="JWS",kid=profile.Fingerprint()})),b=B64(Encoding.UTF8.GetBytes(body));return a+"."+b+"."+B64(key.SignData(Encoding.ASCII.GetBytes(a+"."+b),HashAlgorithmName.SHA256,DSASignatureFormat.IeeeP1363FixedFieldConcatenation)); }
     string manifest=JsonSerializer.Serialize(new{schema="gaussiansplat.manifest.v1",id,kind="object",revision=1,name="Demo",format="spz",animated=false,gaussian_count=3,coordinate_system="RDF",stored_coordinate_system="RUB",files=new{content=new{filename="model.spz",bytes=bytes.Length,sha256=Convert.ToHexStringLower(SHA256.HashData(bytes))}}});
-    string signed="{\"manifest\":"+manifest+",\"signature\":"+JsonSerializer.Serialize(Sign(manifest))+"}";
-    string detail=signed; bool corrupt=false,redirect=false,badResult=false;int posts=0,downloads=0,probes=0;bool stale=false,offline=false,jobFailed=false,postRejected=false;string posted="",media="";
+    string envelopeJson="{\"manifest\":"+manifest+"}";
+    string detail=envelopeJson; bool corrupt=false,redirect=false,badResult=false;int posts=0,downloads=0,probes=0;bool stale=false,offline=false,jobFailed=false,postRejected=false;string posted="",media="";
     var handler=new FakeHandler(req=>{
         Check(req.RequestUri!.Host=="test.invalid"&&req.Headers.Authorization?.Parameter=="test-key","fixed origin and bearer");
         var route=req.RequestUri.AbsolutePath;
-        if(route=="/root/v1/info")return Json(JsonSerializer.Serialize(new{version="0.7.1",signing=true,kid=profile.Fingerprint()}));
+        if(route=="/root/v1/info")return Json(JsonSerializer.Serialize(new{version="0.7.10"}));
         if(route=="/root/v1/objects")return Json("{\"items\":["+detail+"],\"total\":1,\"offset\":0}");
         if(route=="/root/v1/objects/"+id)return Json(detail);
         if(route=="/root/v1/objects/"+id+"/content") {downloads++;if(redirect)return new HttpResponseMessage(HttpStatusCode.Redirect){Headers={Location=new Uri("https://other.invalid/")}};return new HttpResponseMessage(HttpStatusCode.OK){Content=new ByteArrayContent(corrupt?new byte[bytes.Length]:bytes)};}
@@ -134,13 +98,13 @@ try {
         if(route=="/root/v1/jobs/"+id)return Json(JsonSerializer.Serialize(new{id,status="completed",phase="done",result=new{id=badResult?Guid.NewGuid():id,kind="object",format="spz"}}));
         throw new InvalidOperationException("Unexpected test route");
     });
-    // Actual HubObjects API (including WaitAsync) must work without a signing key.
+    // Actual HubObjects API (including WaitAsync) must work with the manifest-only Hub contract.
     // These are transport fixtures, not real geometry/decoder tests.
     foreach(string fmt in new[]{"spz","glb"}) {
         var unsignedId=Guid.NewGuid();
-        var unsignedObject=JsonSerializer.Serialize(new{manifest=new{schema="gaussiansplat.manifest.v1",id=unsignedId,kind="object",revision=1,name="Unsigned demo",format=fmt,animated=fmt=="glb",gaussian_count=3,coordinate_system=fmt=="spz"?"RDF":"glTF_Y_UP",stored_coordinate_system="RUB",files=new{content=new{filename="model."+fmt,bytes=bytes.Length,sha256=Convert.ToHexStringLower(SHA256.HashData(bytes))}}},signature=(string?)null});
+        var unsignedObject=JsonSerializer.Serialize(new{manifest=new{schema="gaussiansplat.manifest.v1",id=unsignedId,kind="object",revision=1,name="Unsigned demo",format=fmt,animated=fmt=="glb",gaussian_count=3,coordinate_system=fmt=="spz"?"RDF":"glTF_Y_UP",stored_coordinate_system="RUB",files=new{content=new{filename="model."+fmt,bytes=bytes.Length,sha256=Convert.ToHexStringLower(SHA256.HashData(bytes))}}}});
         bool badBytes=true;
-        using var unsignedClient=new RemoteClient(optional,root,new FakeHandler(req=>{
+        using var unsignedClient=new RemoteClient(actualProfile,root,new FakeHandler(req=>{
             string route=req.RequestUri!.AbsolutePath;
             if(route=="/v1/objects/"+unsignedId)return Json(unsignedObject);
             if(route=="/v1/objects/"+unsignedId+"/content")return new HttpResponseMessage(HttpStatusCode.OK){Content=new ByteArrayContent(badBytes?new byte[bytes.Length]:bytes)};
@@ -151,21 +115,21 @@ try {
         await Reject(()=>unsignedHub.DownloadAsync(unsignedId),"unsigned "+fmt+" bad SHA-256 rejected");
         badBytes=false;
         var unsignedFile=await unsignedHub.DownloadAsync(unsignedId,expectedFormat:fmt);
-        Check(unsignedFile.Manifest.Trust=="Unsigned"&&File.ReadAllBytes(unsignedFile.Path).SequenceEqual(bytes),"unsigned "+fmt+" download");
+        Check(File.ReadAllBytes(unsignedFile.Path).SequenceEqual(bytes),"unsigned "+fmt+" download");
         Check((await unsignedHub.WaitAsync(unsignedId,_=>{},expectedFormat:fmt)).Cached,"unsigned "+fmt+" job result and cache");
         await Reject(()=>unsignedHub.DownloadAsync(unsignedId,expectedFormat:fmt=="spz"?"glb":"spz"),"unsigned job format mismatch rejected");
     }
     using var client=new RemoteClient(profile,root,handler);var hub=new HubObjects(client);
-    Check((await client.TestConnectionAsync()).Contains("0.7.1"),"Hub info + pinned key");
-    Check((await hub.ListAsync()).Items.Length==1,"signed list");
+    Check((await client.TestConnectionAsync()).Contains("0.7.10"),"Hub info");
+    Check((await hub.ListAsync()).Items.Length==1,"manifest list");
     var file=await hub.DownloadAsync(id);Check(!file.Cached&&File.ReadAllBytes(file.Path).SequenceEqual(bytes),"verified download");
     Check((await hub.DownloadAsync(id)).Cached&&downloads==1,"verified cache");
     File.WriteAllBytes(file.Path,new byte[bytes.Length]);await Reject(()=>hub.DownloadAsync(id),"damaged cache rejected");Directory.Delete(Path.GetDirectoryName(file.Path)!,true);
     corrupt=true;await Reject(()=>hub.DownloadAsync(id),"corrupted transfer rejected");corrupt=false;
     redirect=true;await Reject(()=>hub.DownloadAsync(id),"redirect rejected");redirect=false;
-    detail=signed.Replace("\"Demo\"","\"Tampered\"");await Reject(()=>hub.DownloadAsync(id),"envelope tampering rejected");
-    detail="{\"manifest\":"+manifest+",\"signature\":null}";await Reject(()=>hub.DownloadAsync(id),"unsigned rejected");
-    detail=signed.Replace("\"revision\":1","\"revision\":1,\"revision\":1");await Reject(()=>hub.DownloadAsync(id),"duplicate JSON rejected");detail=signed;
+    detail=envelopeJson.Replace("\"revision\":1","\"revision\":1,\"revision\":1");await Reject(()=>hub.DownloadAsync(id),"duplicate JSON rejected");detail=envelopeJson;
+    var listed=(await hub.ListAsync()).Items.Single();
+    detail=envelopeJson.Replace("\"Demo\"","\"Changed\"");await Reject(()=>client.DownloadAsync(listed),"changed manifest rejected on re-fetch");detail=envelopeJson;
     var choice=(await hub.Jobs.Choices(default)).Single();Check(choice.Model=="idol","generator discovery");
     Check(await hub.Jobs.Submit(choice,"Demo","A blue toy",default)==id&&posts==1&&posted.Contains("source_prompt=")&&!posted.Contains("refine_prompt=")&&media=="application/x-www-form-urlencoded","text POST once; Hub decides refinement");
     Check(await hub.Jobs.SubmitImage(choice,"Photo",new byte[]{255,216,255,217},"image/jpeg",default)==id&&posts==2&&posted.Contains("snapshot.jpg")&&!posted.Contains("refine_prompt")&&media=="multipart/form-data","image POST once");

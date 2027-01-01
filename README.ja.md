@@ -35,7 +35,7 @@ var model = await GaussianSplatPlayer.CreateAsync(path, gaussianShader);
 await model.LoadAsync(otherPath);
 ```
 
-SPZ／PLY／SPLATや対応GLBを読み込み，通常のGameObjectとして操作できます．`Destroy(model.gameObject)` で削除します．[Unity組み込みガイド](docs/UNITY.md)に完全なC#例・設定・制約を記載しています．生成は[GaussianSplat-Hub](https://github.com/takago/GaussianSplat-Hub) v0.7.1以降を経由し，署名ポリシーに従った検査とハッシュ検証後に描画します．鍵なしのHTTPS運用はHub v0.7.3を対象とします．Unity版はPCが対象で，Quest・IL2CPP・多視点型ディスプレイは未検証です．
+SPZ／PLY／SPLATや対応GLBを読み込み，通常のGameObjectとして操作できます．`Destroy(model.gameObject)` で削除します．[Unity組み込みガイド](docs/UNITY.md)に完全なC#例・設定・制約を記載しています．生成は[GaussianSplat-Hub](https://github.com/takago/GaussianSplat-Hub) v0.7.10以降を経由し，マニフェスト・ハッシュ・モデル形式検査後に描画します．Unity版はPCが対象で，Quest・IL2CPP・多視点型ディスプレイは未検証です．
 
 ## StereoKit版の特徴
 
@@ -165,7 +165,7 @@ make quest-start
 
 ## サーバ連携
 
-[サーバ連携手順](docs/V020-DEV1-SERVER.md)を参照してください．Linux／Quest共通のServer models，署名検証，キャッシュ，証明書検証の接続先別設定を追加しました．`make remote-test`で専用試験を実行できます．Sceneの描画方式と既存ローカルモデルの形式は維持しています．[GaussianSplat-Hub](https://github.com/takago/GaussianSplat-Hub)（旧GaussianSplat-Server）は3DGSコンテンツの生成・管理・配信を行う関連プロジェクトです．連携手順は旧Server v0.1.0について記述しているため，現在の構築方法やAPIはHub側の資料を参照してください．通常はTLS証明書検証を有効にしてください．Questでサーバからのダウンロードと表示を確認済みです．高密度の静的Objectはローカルと同じAdaptive固定選別を行います．予算によって細部が失われる場合があります．
+[Hub接続手順](samples/README.md#hub-setup--hubの接続設定)を参照してください．Linux／Quest共通のServer models，ハッシュ検証，キャッシュ，証明書検証の接続先別設定を利用できます．`make remote-test`で専用試験を実行できます．Sceneの描画方式と既存ローカルモデルの形式は維持しています．[GaussianSplat-Hub](https://github.com/takago/GaussianSplat-Hub)（旧GaussianSplat-Server）は3DGSコンテンツの生成・管理・配信を行う関連プロジェクトです．Hub v0.7.10以降を利用してください．通常はTLS証明書検証を有効にしてください．Questでサーバからのダウンロードと表示を確認済みです．高密度の静的Objectはローカルと同じAdaptive固定選別を行います．予算によって細部が失われる場合があります．
 
 過去の開発版 v0.2.1-dev2 のObject選別比較については，[SurfaceArea実験手順](docs/V021-DEV2-OBJECT.md)を参照してください．
 
@@ -181,7 +181,7 @@ AdaptiveRoundedRectは中央被覆の推定値が十分ならWeight2の選択を
 
 ### 開発環境のHub接続と再配布通知
 
-Unity／StereoKitのHubサンプルは，ランタイムの信頼済みCAを利用してTLS証明書を既定で検証します．通常は `GS_HUB_URL` と `GS_API_KEY` を設定します．`GS_HUB_SIGNATURE=optional|required|disabled` でコンテンツ署名の検証方式を選択します．指定がなければ，公開鍵 `GS_HUB_PUBLIC_KEY` が設定されている従来環境はRequired，鍵なしではOptionalです．Optionalでも不正な署名や未信頼の署名は拒否します．SHA-256・ファイル形式検査は常に維持します．開発LANに限り `GS_HUB_VERIFY_TLS=0` でTLS検証を接続先単位で無効化できます．`unset GS_HUB_VERIFY_TLS` で戻してください．TLS検証がなく署名も必須でない場合は配信元の真正性が保証されません．QuestではAndroidのシステムCAとユーザ追加CAの扱いが異なるため，実機の信頼設定を確認してください．[Unityガイド](docs/UNITY.md)，[第三者ライセンス通知](docs/THIRD-PARTY-NOTICES.md)を参照してください．APKを再配布する際には付属のNOTICES ZIPを添付してください．
+Unity／StereoKitのHubサンプルは，ランタイムの信頼済みCAを利用してTLS証明書を既定で検証します．通常は `GS_HUB_URL` と `GS_API_KEY` を設定します．Hub v0.7.10に合わせてコンテンツ署名機能を廃止しました．SHA-256・ファイル形式検査は常に維持します．開発LANに限り `GS_HUB_VERIFY_TLS=0` でTLS検証を接続先単位で無効化できます．`unset GS_HUB_VERIFY_TLS` で戻してください．TLS検証がない場合は配信元の真正性が保証されません．QuestではAndroidのシステムCAとユーザ追加CAの扱いが異なるため，実機の信頼設定を確認してください．[Unityガイド](docs/UNITY.md)，[第三者ライセンス通知](docs/THIRD-PARTY-NOTICES.md)を参照してください．APKを再配布する際には付属のNOTICES ZIPを添付してください．
 
 ## Gaussian Summoning
 

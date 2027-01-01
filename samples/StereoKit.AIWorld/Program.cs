@@ -124,12 +124,10 @@ try{
         if(UI.Button("Hub settings"))showHubSettings=!showHubSettings;
         if(hubProbe!=null&&hubProbe.IsCompleted){hubConnectionStatus=hubProbe.IsFaulted?"Hub test: "+hubProbe.Exception!.GetBaseException().GetType().Name:hubProbe.IsCanceled?"Test cancelled":hubProbe.Result;hubProbe=null;}
         if(showHubSettings){
-            UI.Label("Hub URL (without /v1)");var previous=hubSettings.Url;UI.Input("hub-url",ref hubSettings.Url,new Vec2(.35f,0));if(previous!=hubSettings.Url){hubSettings.ApiKey="";hubSettings.PublicKeyPath="";hubSettings.Service="";}
+            UI.Label("Hub URL (without /v1)");var previous=hubSettings.Url;UI.Input("hub-url",ref hubSettings.Url,new Vec2(.35f,0));if(previous!=hubSettings.Url){hubSettings.ApiKey="";hubSettings.Service="";}
             UI.Label("Hub API key");UI.Input("hub-key",ref hubSettings.ApiKey,new Vec2(.35f,0),TextContext.Password);
             if(UI.Button("Verify Hub TLS: "+(hubSettings.VerifyTls?"ON":"OFF (unsafe)")))hubSettings.VerifyTls=!hubSettings.VerifyTls;
             if(UI.Button("Loopback HTTP: "+(hubSettings.AllowLoopbackHttp?"ON":"OFF")))hubSettings.AllowLoopbackHttp=!hubSettings.AllowLoopbackHttp;
-            if(UI.Button("Signature: "+hubSettings.SignatureMode))hubSettings.SignatureMode=hubSettings.SignatureMode=="optional"?"required":hubSettings.SignatureMode=="required"?"disabled":"optional";
-            UI.Label("Trusted public key PEM path");UI.Input("hub-pem",ref hubSettings.PublicKeyPath,new Vec2(.35f,0));
             UI.Label("Generator (auto recommended)");UI.Input("hub-model",ref hubSettings.Generator,new Vec2(.35f,0));
             UI.Label("Service UUID (optional)");UI.Input("hub-service",ref hubSettings.Service,new Vec2(.35f,0));
             if(hubProbe==null&&UI.Button("Test draft Hub")){hubProbe=hubSettings.TestAsync(cache,cancel.Token);tasks.Add(hubProbe);}

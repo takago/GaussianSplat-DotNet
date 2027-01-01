@@ -28,7 +28,7 @@ internal static class HubSamples
         var manifest = await client.DetailAsync(kind, id, ct);
         if (format is not null && manifest.Format != format) throw new InvalidDataException("Job result format differs from manifest.");
         report($"Verified manifest: {manifest.Format}, {manifest.GaussianCount:N0} Gaussians");
-        // DownloadAsync rechecks manifest identity, signature and every asset hash;
+        // DownloadAsync rechecks manifest identity and every asset hash;
         // cached content is rehashed too. No filenames are trusted from display names.
         var file = await client.DownloadAsync(manifest, ct: ct);
         report(file.Cached ? "Verified cache; loading..." : "Verified download; loading...");
@@ -45,7 +45,7 @@ internal static class HubSamples
         using var client = new RemoteClient(Profile(), Cache());
         Console.WriteLine(await client.TestConnectionAsync(ct));
         var page = await client.ListAsync(kind, query, offset, ct);
-        foreach (var m in page.Items) Console.WriteLine($"{m.Id} | {m.Format} | {m.GaussianCount:N0} | {m.Trust} | {m.Name}");
+        foreach (var m in page.Items) Console.WriteLine($"{m.Id} | {m.Format} | {m.GaussianCount:N0} | {m.Name}");
         Console.WriteLine($"Total={page.Total}, offset={page.Offset}, rejected={page.Rejected}; page size={RemoteClient.PageSize}");
         return page.Rejected == 0 ? 0 : 1;
     }

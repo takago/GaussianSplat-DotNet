@@ -4,7 +4,7 @@ using Newtonsoft.Json.Linq;
 
 namespace GaussianSplat.Unity.Compatibility;
 
-// JSON operations used by the shared GltfLoader and signed Hub transport. Unity provides the
+// JSON operations used by the shared GltfLoader and Hub transport. Unity provides the
 // Newtonsoft assembly via com.unity.nuget.newtonsoft-json. No serializer/reflection.
 // This is not a general System.Text.Json replacement.
 internal sealed class JsonDocument : IDisposable
@@ -48,7 +48,6 @@ internal readonly struct JsonElement
         ? obj.Properties().Select(p => new JsonProperty(p.Name, new JsonElement(p.Value))) : throw new InvalidDataException("Expected JSON object.");
     public int GetArrayLength() => token is JArray a ? a.Count : throw new InvalidDataException("Expected JSON array.");
     public JsonElement Clone() => new(token.DeepClone());
-    public static bool DeepEquals(JsonElement a, JsonElement b) => JToken.DeepEquals(a.token,b.token);
     public string GetRawText() => token.ToString(Formatting.None);
     public Guid GetGuid() => Guid.ParseExact(GetString() ?? "", "D");
     public long GetInt64() => token.Type == JTokenType.Integer ? token.Value<long>() : throw new InvalidDataException("Expected integer.");

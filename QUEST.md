@@ -77,7 +77,7 @@ make quest-start
 
 ## Remote models
 
-See [server integration](docs/V020-DEV1-SERVER.md). Import a profile with `make quest-servers CONFIG=/path/to/servers.json`; select Server models from Select Scene or Add Object. Only import a trusted public signing key. Keep TLS verification on except in deliberate development settings. Static high-density Objects use the same adaptive fixed selection policy as local models after download and verification.
+See [Hub setup](samples/README.md#hub-setup--hubの接続設定). Import a profile with `make quest-servers CONFIG=/path/to/servers.json`; select Server models from Select Scene or Add Object. Keep TLS verification on except in deliberate development settings. Static high-density Objects use the same adaptive fixed selection policy as local models after download and verification.
 
 ## Bundled art
 

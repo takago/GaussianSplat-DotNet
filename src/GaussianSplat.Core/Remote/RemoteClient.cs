@@ -43,7 +43,6 @@ public sealed class RemoteClient : IDisposable
         catch { handler.Dispose();throw; } // unsupported runtime: fail, never silently fall back
     }
     public void Dispose()=>http.Dispose();
-    internal bool AcceptsManifestTrust(string trust)=>profile.AcceptsManifestTrust(trust);
     private static string Collection(string kind)=>kind switch{"scene"=>"scenes","object"=>"objects",_=>throw new ArgumentException("Invalid collection.")};
     private static string Route(string kind,Guid id)=>"v1/"+Collection(kind)+"/"+id.ToString("D");
     private async Task<HttpResponseMessage> Get(string route,CancellationToken ct,HttpContent? body=null,HttpStatusCode? expected=null)
@@ -69,9 +68,8 @@ public sealed class RemoteClient : IDisposable
     public async Task<string> TestConnectionAsync(CancellationToken ct=default)
     {
         using var doc=await Json("v1/info",ct).ConfigureAwait(false);var x=doc.RootElement;RemoteManifest.Unique(x);
-        string version=x.GetProperty("version").GetString()??"?";bool signing=x.GetProperty("signing").GetBoolean();
-        if(profile.Signature==SignaturePolicy.Required&&(!signing||x.GetProperty("kid").GetString()!=profile.Fingerprint()))throw new InvalidDataException("Server signing key does not match the profile.");
-        return "Server "+version+" | signing "+(signing?"ON":"OFF");
+        string version=x.GetProperty("version").GetString()??"?";
+        return "Server "+version;
     }
     public async Task<RemotePage> ListAsync(string kind,string query="",int offset=0,CancellationToken ct=default)
     {
@@ -80,11 +78,11 @@ public sealed class RemoteClient : IDisposable
         var x=doc.RootElement;RemoteManifest.Unique(x);int total=x.GetProperty("total").GetInt32();if(total<0||x.GetProperty("offset").GetInt32()!=offset)throw new InvalidDataException("Invalid list pagination.");
         var entries=x.GetProperty("items");if(entries.GetArrayLength()>PageSize)throw new InvalidDataException("Too many results.");
         var items=new List<RemoteManifest>();int rejected=0;
-        foreach(var e in entries.EnumerateArray())try{items.Add(RemoteManifest.Parse(e,profile,kind));}catch(Exception ex) when(ex is InvalidDataException or JsonException or FormatException or CryptographicException or KeyNotFoundException or InvalidOperationException or ArgumentException or OverflowException){rejected++;}
+        foreach(var e in entries.EnumerateArray())try{items.Add(RemoteManifest.Parse(e,kind));}catch(Exception ex) when(ex is InvalidDataException or JsonException or FormatException or CryptographicException or KeyNotFoundException or InvalidOperationException or ArgumentException or OverflowException){rejected++;}
         return new(items.ToArray(),total,offset,rejected);
     }
     public async Task<RemoteManifest> DetailAsync(string kind,Guid id,CancellationToken ct=default)
-    {using var d=await Json(Route(kind,id),ct).ConfigureAwait(false);return RemoteManifest.Parse(d.RootElement,profile,kind,id);}
+    {using var d=await Json(Route(kind,id),ct).ConfigureAwait(false);return RemoteManifest.Parse(d.RootElement,kind,id);}
     private static async Task<bool> CheckFile(string path,RemoteAsset asset,CancellationToken ct)
     {
         if(!File.Exists(path)||new FileInfo(path).Length!=asset.Bytes)return false;

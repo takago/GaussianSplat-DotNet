@@ -44,7 +44,7 @@ public sealed class GaussianAIWorldExample : MonoBehaviour, IWorldBackend
             IWorldContent content=new LocalWorldContent(Robot);hubMode=useHub||!string.IsNullOrWhiteSpace(hubSettings.Url);
             if(hubMode){try{
                 var profile=string.IsNullOrWhiteSpace(hubSettings.Url)?GaussianHubClient.ResolveProfile():hubSettings.Profile();
-                if(string.IsNullOrWhiteSpace(hubSettings.Url)){hubSettings.Url=profile.Url;hubSettings.ApiKey=profile.ApiKey;hubSettings.VerifyTls=profile.VerifyTls;hubSettings.AllowLoopbackHttp=profile.AllowInsecureHttp;hubSettings.SignatureMode=profile.Signature.ToString().ToLowerInvariant();hubSettings.Generator=generatorModel;hubSettings.Service=generatorService;if(!string.IsNullOrEmpty(profile.PublicKeyPem))hubConnectionStatus="Existing Unity key is active; set its PEM path before saving.";}
+                if(string.IsNullOrWhiteSpace(hubSettings.Url)){hubSettings.Url=profile.Url;hubSettings.ApiKey=profile.ApiKey;hubSettings.VerifyTls=profile.VerifyTls;hubSettings.AllowLoopbackHttp=profile.AllowInsecureHttp;hubSettings.Generator=generatorModel;hubSettings.Service=generatorService;}
                 Guid.TryParse(hubSettings.Service,out service);canGenerate=!string.IsNullOrEmpty(profile.ApiKey);
                 remote=new RemoteClient(profile,System.IO.Path.Combine(Application.persistentDataPath,"server-cache"));
                 content=new HubWorldContent(remote,service,hubSettings.Generator,x=>{Volatile.Write(ref hubProgress,x);System.Console.WriteLine(x);});
@@ -122,11 +122,9 @@ public sealed class GaussianAIWorldExample : MonoBehaviour, IWorldBackend
             if(GUILayout.Button("Hub settings"))showHubSettings=!showHubSettings;
             if(hubProbe!=null&&hubProbe.IsCompleted){hubConnectionStatus=hubProbe.IsFaulted?"Hub test: "+hubProbe.Exception.GetBaseException().GetType().Name:hubProbe.IsCanceled?"Test cancelled":hubProbe.Result;hubProbe=null;}
             if(showHubSettings){
-                GUILayout.Label("Hub URL (without /v1)");var editedHub=GUILayout.TextField(hubSettings.Url);if(editedHub!=hubSettings.Url){hubSettings.Url=editedHub;hubSettings.ApiKey="";hubSettings.PublicKeyPath="";hubSettings.Service="";}
+                GUILayout.Label("Hub URL (without /v1)");var editedHub=GUILayout.TextField(hubSettings.Url);if(editedHub!=hubSettings.Url){hubSettings.Url=editedHub;hubSettings.ApiKey="";hubSettings.Service="";}
                 GUILayout.Label("Hub API key");hubSettings.ApiKey=GUILayout.PasswordField(hubSettings.ApiKey,'*');
                 hubSettings.VerifyTls=GUILayout.Toggle(hubSettings.VerifyTls,"Verify Hub TLS (OFF is unsafe)");hubSettings.AllowLoopbackHttp=GUILayout.Toggle(hubSettings.AllowLoopbackHttp,"Allow loopback HTTP");
-                if(GUILayout.Button("Signature: "+hubSettings.SignatureMode))hubSettings.SignatureMode=hubSettings.SignatureMode=="optional"?"required":hubSettings.SignatureMode=="required"?"disabled":"optional";
-                GUILayout.Label("Trusted public key PEM path");hubSettings.PublicKeyPath=GUILayout.TextField(hubSettings.PublicKeyPath);
                 GUILayout.Label("Generator (auto recommended)");hubSettings.Generator=GUILayout.TextField(hubSettings.Generator);GUILayout.Label("Service UUID (optional)");hubSettings.Service=GUILayout.TextField(hubSettings.Service);
                 if(hubProbe==null&&GUILayout.Button("Test draft Hub")){hubProbe=hubSettings.TestAsync(System.IO.Path.Combine(Application.persistentDataPath,"server-cache"),cancel.Token);tasks.Add(hubProbe);}
                 if(GUILayout.Button("Save all settings (restart Hub)")){try{SaveSettings();hubConnectionStatus="Saved. Restart Play mode to apply Hub settings.";}catch(Exception e){hubConnectionStatus=e.GetType().Name;}}

@@ -1,5 +1,7 @@
 # v0.2.5-dev4 / dev5: Unity Hub and generation development
 
+> Historical release documentation. For the current Hub v0.7.10+ contract and profile setup, see [Hub setup](../samples/README.md#hub-setup--hubの接続設定). Do not use the legacy content-signature settings below with the current client.
+
 Base: v0.2.4 plus dev1, dev2, dev3. No version bump/release, no Hub server change.
 Object/GLB animation only for the Unity remote samples. Scene dynamic selection,
 XR/IL2CPP, multi-view optimization and UPM distribution are deferred.

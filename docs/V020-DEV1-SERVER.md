@@ -1,5 +1,7 @@
 # Remote content — v0.2.0 integration guide
 
+> Historical release documentation. For the current Hub v0.7.10+ contract and profile setup, see [Hub setup](../samples/README.md#hub-setup--hubの接続設定). Do not use the legacy content-signature settings below with the current client.
+
 Base: released v0.1.9 `71b23ba9daa619a4ec3ad81dfe4a404035fd4f1c`. Companion: GaussianSplat-Server v0.1.0 (`/v1` API). No changes to shaders, projection, sorting, prediction, selection, GaussianArt, normalization or existing local model formats. The implementation originated in dev1. Final version 0.2.0 uses Android versionCode 21 and APK `dist/GaussianSplat-Viewer-v0.2.0-arm64.apk`. See the [release checklist](V020-RELEASE-CHECK.md).
 
 ## Start with a trusted local network

@@ -19,7 +19,6 @@ mkdir -p "$out"
 printf fake-dll > "$out/GaussianSplat.Unity.Core.dll"
 printf fake-zstd > "$out/ZstdSharp.dll"
 printf fake-unsafe > "$out/System.Runtime.CompilerServices.Unsafe.dll"
-printf fake-bc > "$out/BouncyCastle.Cryptography.dll"
 ''')
     sdk.chmod(0o755)
     project = t/'Unity Project'; (project/'Assets').mkdir(parents=True)
@@ -45,7 +44,11 @@ printf fake-bc > "$out/BouncyCastle.Cryptography.dll"
     player.write_text('// local old code\n'); (asset/'Runtime/UserCode.cs').write_text('// user code\n')
     custom = models/'robot-animated.glb'; custom.write_bytes(b'custom existing model')
     (models/'torus-static.glb').unlink(); (asset/'Editor/GaussianSplatPlayerEditor.cs').unlink()
+    obsolete = asset/'Plugins/BouncyCastle.Cryptography.dll'
+    obsolete.write_bytes(b'legacy managed dependency')
+    obsolete.with_suffix('.dll.meta').write_text('legacy meta')
     run('--update')
+    assert not obsolete.exists() and not obsolete.with_suffix('.dll.meta').exists()
     assert player.read_bytes() == (root/'src/GaussianSplat.Unity/Runtime/GaussianSplatPlayer.cs').read_bytes()
     assert meta.read_text() == 'guid: 0123456789abcdef0123456789abcdef\n'
     assert (asset/'Runtime/UserCode.cs').read_text() == '// user code\n'
@@ -55,7 +58,6 @@ printf fake-bc > "$out/BouncyCastle.Cryptography.dll"
     assert (asset/'Runtime/GaussianObjectExample.cs').is_file()
     assert (asset/'Plugins/ZstdSharp.dll').read_bytes() == b'fake-zstd'
     assert (asset/'Plugins/System.Runtime.CompilerServices.Unsafe.dll').read_bytes() == b'fake-unsafe'
-    assert (asset/'Plugins/BouncyCastle.Cryptography.dll').read_bytes() == b'fake-bc'
     assert (asset/'Runtime/GaussianHubExample.cs').is_file()
     assert (asset/'Runtime/GaussianSummoningExample.cs').is_file()
     assert (asset/'Runtime/GaussianLoadBudgetControls.cs').is_file()
@@ -67,6 +69,7 @@ printf fake-bc > "$out/BouncyCastle.Cryptography.dll"
     assert duplicate.read_bytes() == b'other dependency'; duplicate.unlink()
     assert manifest.read_bytes() == original
     backups = list(project.glob('.gaussiansplat-backup.*')); assert len(backups) == 1
+    assert (backups[0]/'code/Plugins/BouncyCastle.Cryptography.dll').read_bytes() == b'legacy managed dependency'
     assert (backups[0]/'code/Runtime/GaussianSplatPlayer.cs').read_text() == '// local old code\n'
     # Preflight must reject a symlink at a managed destination, even for explicit update.
     sentinel=t/'outside'; sentinel.write_text('do not overwrite')

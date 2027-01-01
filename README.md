@@ -194,7 +194,7 @@ make quest-start
 
 ## Server connectivity
 
-Use the [server integration guide](docs/V020-DEV1-SERVER.md) for the new unified Linux/Quest server picker, ES256 verification, cache, explicit development transport overrides and profile transfer. Run `make remote-test` before building. Existing formats, Scene rendering, and server trust rules remain unchanged. [GaussianSplat-Hub](https://github.com/takago/GaussianSplat-Hub), formerly GaussianSplat-Server, is the companion content generation, management and delivery project. The integration guide documents the original Server v0.1.0; consult the Hub documentation for current deployment and API details. Keep TLS verification enabled in normal use. The developer confirmed a remote model download and display on Quest. See [release checklist](docs/V023-RELEASE-CHECK.md) for remaining verification and limits.
+Use the [Hub setup guide](samples/README.md#hub-setup--hubの接続設定) for the Linux/Quest server picker, verified asset downloads, cache and profile transfer. Run `make remote-test` before building. Existing formats and Scene rendering are unchanged. [GaussianSplat-Hub](https://github.com/takago/GaussianSplat-Hub), formerly GaussianSplat-Server, is the companion content generation, management and delivery project. Use Hub v0.7.10 or later; the old v0.2.0 server guide is historical. Keep TLS verification enabled in normal use. The developer confirmed a remote model download and display on Quest. See [release checklist](docs/V023-RELEASE-CHECK.md) for remaining verification and limits.
 
 Historical development-only Object selection comparison (v0.2.1-dev2): see [SurfaceArea experiment](docs/V021-DEV2-OBJECT.md).
 
@@ -204,7 +204,7 @@ The standard interactive Viewer uses AdaptiveRoundedRect and keeps legacy algori
 
 ### Development Hub TLS and distribution notices
 
-For Unity and StereoKit Hub samples, TLS uses the runtime/platform trust store by default. A keyless HTTPS setup needs only `GS_HUB_URL` and `GS_API_KEY` (where authentication is required); install the CA through the platform. `GS_HUB_SIGNATURE=optional|required|disabled` controls content signatures. Without an explicit setting, a supplied `GS_HUB_PUBLIC_KEY` retains Required for compatibility; without a key the default is Optional. Optional rejects any bad or untrusted signature. SHA-256 and model validation remain enabled in all modes. Only on a controlled development LAN, `GS_HUB_VERIFY_TLS=0` disables TLS validation per connection; restore with `unset GS_HUB_VERIFY_TLS`. Without authenticated TLS and required signatures, content origin is not guaranteed. See [Unity guide](docs/UNITY.md) and [third-party notices](docs/THIRD-PARTY-NOTICES.md). Keep the APK notices ZIP with the APK when redistributing.
+For Unity and StereoKit Hub samples, TLS uses the runtime/platform trust store by default. A keyless HTTPS setup needs only `GS_HUB_URL` and `GS_API_KEY` (where authentication is required); install the CA through the platform. Hub v0.7.10 uses manifest-only responses. SHA-256 and model validation remain mandatory. Only on a controlled development LAN, `GS_HUB_VERIFY_TLS=0` disables TLS validation per connection; restore with `unset GS_HUB_VERIFY_TLS`. Without authenticated TLS, content origin is not guaranteed. See [Unity guide](docs/UNITY.md) and [third-party notices](docs/THIRD-PARTY-NOTICES.md). Keep the APK notices ZIP with the APK when redistributing.
 
 ## Gaussian Summoning
 

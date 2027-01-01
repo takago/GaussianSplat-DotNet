@@ -20,12 +20,12 @@ UNITY = ROOT / 'src/GaussianSplat.Unity'
 CORE = ROOT / 'src/GaussianSplat.Unity.Core'
 MODELS = ('robot-animated', 'torus-animated', 'torus-static', 'magic-circle', 'magic-circle-namuamidabutsu')
 SAMPLES = ('Animation', 'Simple', 'Object', 'Hub', 'TextTo3D', 'ImageTo3D')
-DEPENDENCIES = {'ZstdSharp.Port': 'ZstdSharp.dll', 'System.Runtime.CompilerServices.Unsafe': 'System.Runtime.CompilerServices.Unsafe.dll', 'BouncyCastle.Cryptography': 'BouncyCastle.Cryptography.dll'}
+DEPENDENCIES = {'ZstdSharp.Port': 'ZstdSharp.dll', 'System.Runtime.CompilerServices.Unsafe': 'System.Runtime.CompilerServices.Unsafe.dll'}
 # Supplemental texts are version-specific, not a generic SPDX declaration.
-EXPECTED_VERSIONS = {'ZstdSharp.Port': '0.9.1', 'System.Runtime.CompilerServices.Unsafe': '6.1.0', 'BouncyCastle.Cryptography': '2.7.0'}
+EXPECTED_VERSIONS = {'ZstdSharp.Port': '0.9.1', 'System.Runtime.CompilerServices.Unsafe': '6.1.0'}
 REQUIRED_NOTICES = ('ZstdSharp.Port-0.9.1-LICENSE.txt', 'Zstandard-1.6.0-LICENSE.txt',
-                    'Unsafe-6.1.0-LICENSE.txt', 'BouncyCastle-2.7.0-LICENSE.md',
-                    'BouncyCastle-BZip2-NOTICE.txt', 'Apache-2.0-LICENSE.txt', 'SOURCES.md')
+                    'Unsafe-6.1.0-LICENSE.txt',
+                    'Apache-2.0-LICENSE.txt', 'SOURCES.md')
 # Stable package asset identifiers, independent of checkout path and release version.
 NAMESPACE = uuid.UUID('19c22272-781a-42de-bb7a-041089c94441')
 

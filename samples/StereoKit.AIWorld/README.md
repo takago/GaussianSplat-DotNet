@@ -32,7 +32,7 @@ and input method behavior depend on StereoKit/runtime and need verification.
 
 With `--hub`, a configured `GS_API_KEY` enables generation. Omit `--service` to resolve the single available non-mock Object generator matching `--model` (default `idol`). Multiple matches require an explicit UUID. No automatic generation retry. `--summon=CONTENT_UUID` loads a previously published Object without submitting a new job.
 
-Append `--hub --summon=YOUR_EXISTING_UUID` to the normal startup command. Watch the terminal for `Job accepted`, `Generation completed`, `Verified Object downloaded`, and stage diagnostics. A completed job does not imply successful local installation. Failure results preserve known job and content IDs; use `summon_object` to recover. Signature and SHA-256 policies are unchanged.
+Append `--hub --summon=YOUR_EXISTING_UUID` to the normal startup command. Watch the terminal for `Job accepted`, `Generation completed`, `Verified Object downloaded`, and stage diagnostics. A completed job does not imply successful local installation. Failure results preserve known job and content IDs; use `summon_object` to recover. SHA-256 validation remains mandatory.
 
 Run `dotnet run -c Release --project tests/AIWorldSmoke` to check simulated partial success and recovery. This does not exercise the actual Hub or GPU.
 
@@ -47,7 +47,7 @@ LLM to that model. With `--service=UUID`, the default remains Idol; specifying
 `--model=auto` also pins every generator request to that service. Manual
 Generate Object uses Idol in auto mode. Search and manual generation have
 editable text fields. Try an ordinary dragon, then an animated blue magic
-circle in separate turns. Signature policy, no-retry behavior and budget
+circle in separate turns. Manifest validation, no-retry behavior and budget
 limits are unchanged; an animated GLB must fit the renderer budget.
 
 ## dev6: dialogue and settings
@@ -67,7 +67,7 @@ sending it to a different host. Test draft LLM uses GET /models only, not
 inference; gateways that omit this endpoint may still support dialogue.
 Hub settings still come from the existing environment convention; Test Hub
 checks the current connection. Hub progress appears in the Object panel.
-No change to TLS or signature defaults. Japanese glyphs/IME and actual XR
+TLS defaults to ON. Japanese glyphs/IME and actual XR
 layout still require device verification. Voice is not included yet.
 
 ## dev6-fix1: unified settings (supersedes dev6 paths above)
@@ -87,8 +87,7 @@ jobs. An advertised generator is not proof of inference readiness.
 GS_LLM_URL and GS_HUB_URL independently select their environment profiles;
 unset them to use saved settings. Explicit --model/--service override saved
 values. Both TLS switches default ON; OFF is development-only and insecure.
-Signature defaults Optional; signed assets still require a trusted PEM unless
-Disabled is explicitly selected. SHA-256 remains enabled. Use the Hub URL
+Hub v0.7.10 uses manifest-only responses. SHA-256 remains enabled. Use the Hub URL
 without /v1, the LLM base URL with /v1 where applicable. API keys are plaintext
 in the private file (0600 on Linux/macOS); do not share it or embed in builds.
 
@@ -126,3 +125,20 @@ leave a Hub job running; inspect Hub history. Realtime response timeout is 600s,
 not a guarantee that a longer Hub job can complete during the session.
 
 This is Linux/StereoKit first; Unity and Quest voice integration are not included.
+
+## dev8: Hub v0.7.10 contract
+
+Content-signature settings and dependencies have been removed from Core, Unity,
+StereoKit and the AI World host. HTTPS validation, bearer authentication, manifest
+identity/revision, length, SHA-256, cache revalidation and model decoding remain.
+For existing AI World settings, save again in the UI to omit obsolete fields.
+Use Hub v0.7.10 or later. Unity's stricter standalone profile reader requires
+new profiles or removing old fields first (see [Unity guide](../../docs/UNITY.md)).
+This change does not alter APK signing, voice protocol, renderer or summoning art.
+
+```sh
+make remote-test
+dotnet run -c Release --project tests/UnityHubSmoke
+dotnet run -c Release --project tests/AIWorldSmoke
+make build
+```

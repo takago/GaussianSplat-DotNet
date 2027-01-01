@@ -22,7 +22,6 @@
     <Compile Include="../GaussianSplat.Core/ObjectSizeCorrection.cs" Link="Shared/ObjectSizeCorrection.cs" />
     <Compile Include="../GaussianSplat.Core/FixedObjectLoader.cs" Link="Shared/FixedObjectLoader.cs" />
     <Compile Include="../GaussianSplat.Core/Remote/*.cs" Link="Shared/Remote/%(Filename)%(Extension)" />
-    <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
     <PackageReference Include="ZstdSharp.Port" Version="0.9.1" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.2" />
   </ItemGroup>

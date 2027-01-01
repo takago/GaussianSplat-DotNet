@@ -38,7 +38,7 @@ dotnet run -c Release --project samples/StereoKit.Summoning -- \
 ```
 
 Add `--xr` for PC OpenXR. For the Hub route, set the usual GS_HUB_URL,
-GS_API_KEY (read privately), GS_HUB_SIGNATURE and trusted CA as needed.
+GS_API_KEY (read privately) and trusted CA as needed.
 Use `samples/StereoKit.Hub -- list object` to obtain a real UUID, then run:
 
 ```sh

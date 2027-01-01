@@ -8,9 +8,8 @@ public sealed partial class DynamicViewer
     private bool remoteMode,remoteSettings,editNew;
     private ServerProfile[] serverProfiles=[];
     private int serverIndex,remoteOffset;
-    private string remoteQuery="",remoteStatus="",editName="",editUrl="",editKey="",editPem="";
+    private string remoteQuery="",remoteStatus="",editName="",editUrl="",editKey="";
     private bool editTls=true,editHttp;
-    private SignaturePolicy editSignature=SignaturePolicy.Optional;
     private RemotePage? remotePage;
     private RemoteManifest? remoteSelected;
     private Sprite? remoteThumbnail;
@@ -42,7 +41,7 @@ public sealed partial class DynamicViewer
             remoteStatus=result.Status;
             if(result.Page!=null){remotePage=result.Page;remoteSelected=null;remoteThumbnail=null;}
             if(result.Thumbnail!=null)remoteThumbnail=Sprite.FromFile(result.Thumbnail,SpriteType.Single);
-            if(result.Download!=null){remoteMode=false;remoteSettings=false;remoteNames[result.Download.Path]=result.Download.Manifest.Name;pickerCounts.Invalidate(result.Download.Path);SelectModel(result.Download.Path);status="Downloaded: "+result.Download.Manifest.Name;report("Remote model ready: "+result.Download.Manifest.Id+" | "+result.Download.Manifest.Trust+(result.Download.Cached?" | cache hit":""));}
+            if(result.Download!=null){remoteMode=false;remoteSettings=false;remoteNames[result.Download.Path]=result.Download.Manifest.Name;pickerCounts.Invalidate(result.Download.Path);SelectModel(result.Download.Path);status="Downloaded: "+result.Download.Manifest.Name;report("Remote model ready: "+result.Download.Manifest.Id+(result.Download.Cached?" | cache hit":""));}
         }catch(OperationCanceledException){if(!remoteDiscard)remoteStatus="Cancelled or timed out.";}
         catch(Exception e){if(!remoteDiscard){remoteStatus=e is HttpRequestException?"Connection failed: "+ShortName(e.Message,100):e is InvalidDataException?ShortName(e.Message,100):"Remote error: "+e.GetType().Name;report("Remote operation failed: "+e.GetType().Name);}}
         finally{remoteWork=null;remoteCancel?.Dispose();remoteCancel=null;remoteProgress=null;remoteDiscard=false;}
@@ -54,13 +53,13 @@ public sealed partial class DynamicViewer
     }
     private void EditServer(ServerProfile? p)
     {
-        remoteSettings=true;editNew=p==null;editName=p?.Name??"Server";editUrl=p?.Url??"https://";editKey=p?.ApiKey??"";editPem=p?.PublicKeyPem??"";editTls=p?.VerifyTls??true;editHttp=p?.AllowInsecureHttp??false;editSignature=p?.Signature??SignaturePolicy.Optional;
+        remoteSettings=true;editNew=p==null;editName=p?.Name??"Server";editUrl=p?.Url??"https://";editKey=p?.ApiKey??"";editTls=p?.VerifyTls??true;editHttp=p?.AllowInsecureHttp??false;
     }
-    private ServerProfile Edited()=>new(){Name=editName,Url=editUrl,ApiKey=editKey,PublicKeyPem=editPem,VerifyTls=editTls,AllowInsecureHttp=editHttp,Signature=editSignature};
+    private ServerProfile Edited()=>new(){Name=editName,Url=editUrl,ApiKey=editKey,VerifyTls=editTls,AllowInsecureHttp=editHttp};
     private void SaveServer(bool append)
     {
         try{var p=Edited();p.BaseUri();var list=serverProfiles.ToList();if(append||editNew||CurrentServer==null){list.Add(p);serverIndex=list.Count-1;}else list[serverIndex]=p;ServerProfiles.Save(ServerSettingsFile,list);serverProfiles=list.ToArray();remoteSettings=false;ResetRemoteSelection();remoteStatus="Settings saved.";}
-        catch(Exception){remoteStatus="Invalid settings or unable to save. Check URL/key/policy.";}
+        catch(Exception){remoteStatus="Invalid settings or unable to save. Check URL/key/TLS.";}
     }
     private void DrawRemoteSettings()
     {
@@ -69,10 +68,6 @@ public sealed partial class DynamicViewer
         UI.Label("API key (optional)");UI.Input("server-api-key",ref editKey,new Vec2(.30f,0),TextContext.Password);
         if(UI.Button(editTls?"Verify TLS: ON":"Verify TLS: OFF"))editTls=!editTls;
         if(UI.Button(editHttp?"Allow HTTP: ON":"Allow HTTP: OFF"))editHttp=!editHttp;
-        if(UI.Button("Signature: "+editSignature))editSignature=editSignature switch{SignaturePolicy.Optional=>SignaturePolicy.Required,SignaturePolicy.Required=>SignaturePolicy.Disabled,_=>SignaturePolicy.Optional};
-        UI.Label(editPem.Length>0?"Trusted public key installed":"No trusted public key");
-        UI.Label("Import PEM via servers.json");
-        if(editPem.Length>0&&UI.Button("Remove trusted key"))editPem="";
         if(Edited().TransportWarning() is string warning)UI.Label(warning);
         if(UI.Button("Test settings"))StartRemote(async(c,ct)=>new(await c.TestConnectionAsync(ct)),Edited());
         if(UI.Button("Save settings"))SaveServer(false);if(!editNew){UI.SameLine();if(UI.Button("Save as new"))SaveServer(true);}
@@ -95,7 +90,7 @@ public sealed partial class DynamicViewer
             UI.Label(current.TransportWarning()??"TLS verification ON");
             if(UI.Button("Test connection"))StartRemote(async(c,ct)=>new(await c.TestConnectionAsync(ct)));
             if(remoteSelected is { } selected){
-                UI.Label(ShortName(selected.Name,30));UI.Label($"{selected.Format.ToUpperInvariant()} | {selected.GaussianCount:N0} | {selected.Trust}");
+                UI.Label(ShortName(selected.Name,30));UI.Label($"{selected.Format.ToUpperInvariant()} | {selected.GaussianCount:N0}");
                 if(remoteThumbnail!=null)UI.Image(remoteThumbnail,new Vec2(.16f,.16f));
                 if(UI.Button("Download model"))StartRemote(async(c,ct)=>{var d=await c.DownloadAsync(selected,p=>remoteProgress=p,ct);return new(d.Cached?"Cache verified":"Download verified",Download:d);});
                 if(UI.Button("Back to results")){remoteSelected=null;remoteThumbnail=null;}

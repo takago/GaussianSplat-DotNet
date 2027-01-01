@@ -38,7 +38,7 @@ stage=$(mktemp -d "$project/.gaussiansplat-install.XXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
 mkdir -p "$stage/code/Plugins" "$stage/code/Runtime" "$stage/code/Shaders" "$stage/code/Editor" "$stage/models"
 cp "$dll" "$stage/code/Plugins/"
-for dep in ZstdSharp.dll System.Runtime.CompilerServices.Unsafe.dll BouncyCastle.Cryptography.dll; do
+for dep in ZstdSharp.dll System.Runtime.CompilerServices.Unsafe.dll; do
     source="$(dirname "$dll")/$dep"
     [[ -s "$source" ]] || { echo "Missing restored dependency: $dep" >&2; exit 1; }
     cp "$source" "$stage/code/Plugins/"
@@ -50,7 +50,7 @@ python3 - "$project" "$asset" <<'PYDEPS'
 from pathlib import Path
 import sys
 project, managed = map(Path, sys.argv[1:])
-for name in ('ZstdSharp.dll', 'System.Runtime.CompilerServices.Unsafe.dll', 'BouncyCastle.Cryptography.dll'):
+for name in ('ZstdSharp.dll', 'System.Runtime.CompilerServices.Unsafe.dll'):
     for root in (project/'Assets', project/'Packages', project/'Library'/'PackageCache'):
         if not root.is_dir(): continue
         for path in root.rglob(name):
@@ -96,9 +96,17 @@ for srcroot,dstroot,replace in ((stage/'code',assets,True),(stage/'models',model
         if dst.exists() and not dst.is_file(): raise SystemExit(f'Not a file: {dst}')
         if not replace and dst.exists(): continue
         work.append((src,dst))
+# The prior managed install included this dependency solely for Hub content
+# signing. Its copy and .meta are in the backup; do not touch other packages.
+obsolete=[assets/'Plugins/BouncyCastle.Cryptography.dll', assets/'Plugins/BouncyCastle.Cryptography.dll.meta']
+for dst in obsolete:
+    if dst.parent.is_symlink() or dst.is_symlink() or (dst.exists() and not dst.is_file()):
+        raise SystemExit(f'Refusing unexpected obsolete dependency path: {dst}')
 for src,dst in work:
     dst.parent.mkdir(parents=True,exist_ok=True)
     shutil.copy2(src,dst)
+for dst in obsolete:
+    if dst.exists(): dst.unlink()
 print(f'Updated {len(work)} files; existing .meta GUIDs and model files preserved.')
 PYINSTALL
 else

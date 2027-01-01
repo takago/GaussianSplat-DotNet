@@ -17,17 +17,16 @@ with tempfile.TemporaryDirectory(prefix='gaussian-upm-test-') as tmp:
         dest = repo / file; dest.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(root / file, dest)
     shutil.copytree(root/'docs/UPM-NOTICES', repo/'docs/UPM-NOTICES')
     core = repo / 'src/GaussianSplat.Unity.Core'; dlls = core / 'bin/Release/netstandard2.1'; dlls.mkdir(parents=True)
-    deps = {'ZstdSharp.Port': 'ZstdSharp.dll', 'System.Runtime.CompilerServices.Unsafe': 'System.Runtime.CompilerServices.Unsafe.dll', 'BouncyCastle.Cryptography': 'BouncyCastle.Cryptography.dll'}
+    deps = {'ZstdSharp.Port': 'ZstdSharp.dll', 'System.Runtime.CompilerServices.Unsafe': 'System.Runtime.CompilerServices.Unsafe.dll'}
     for dll in ('GaussianSplat.Unity.Core.dll', *deps.values()): (dlls / dll).write_text('fake ' + dll)
     packages = pathlib.Path(tmp) / 'nuget'; packages.mkdir()
     libraries = {}
-    versions = {'ZstdSharp.Port':'0.9.1', 'System.Runtime.CompilerServices.Unsafe':'6.1.0', 'BouncyCastle.Cryptography':'2.7.0'}
+    versions = {'ZstdSharp.Port':'0.9.1', 'System.Runtime.CompilerServices.Unsafe':'6.1.0'}
     for name in deps:
         version=versions[name]
         path = f'{name.lower()}/{version}'; pkg = packages / path; pkg.mkdir(parents=True)
         # Simulate NuGet packages that declare a license but omit the text.
         files = [name.lower()+'.nuspec']
-        if name == 'BouncyCastle.Cryptography': files += ['LICENSE.txt', 'THIRD-PARTY-NOTICES.txt']
         for f in files: (pkg / f).write_text('fake notice')
         libraries[name+'/'+version] = {'type':'package','path':path,'files':files}
     (core/'obj').mkdir(); (core/'obj/project.assets.json').write_text(json.dumps({'libraries':libraries,'packageFolders':{str(packages):{}}}))
@@ -50,9 +49,9 @@ with tempfile.TemporaryDirectory(prefix='gaussian-upm-test-') as tmp:
         for dll in ('GaussianSplat.Unity.Core.dll', *deps.values()):
             assert 'package/Runtime/Plugins/'+dll in names
             assert 'PluginImporter:' in tf.extractfile('package/Runtime/Plugins/'+dll+'.meta').read().decode()
-        assert not any('Newtonsoft.Json.dll' in n or '.env' in n or '/obj/' in n for n in names)
-        assert len([n for n in names if n.endswith('.nuspec')]) == 3
-        assert len([n for n in names if n.endswith('THIRD-PARTY-NOTICES.txt')]) == 1
+        assert not any('Newtonsoft.Json.dll' in n or 'BouncyCastle' in n or '.env' in n or '/obj/' in n for n in names)
+        assert len([n for n in names if n.endswith('.nuspec')]) == len(deps)
+        assert not any(n.endswith('THIRD-PARTY-NOTICES.txt') for n in names)
         for src in (repo/'docs/UPM-NOTICES').iterdir():
             assert tf.extractfile('package/Third Party Notices/Supplemental/'+src.name).read() == src.read_bytes()
         metas = [tf.extractfile(n).read().decode().split('guid: ')[1].splitlines()[0] for n in names if n.endswith('.meta')]

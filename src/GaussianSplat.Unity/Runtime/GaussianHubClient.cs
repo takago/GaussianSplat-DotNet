@@ -12,12 +12,11 @@ namespace GaussianSplat.Unity
     public sealed class GaussianHubClient : IDisposable
     {
         private readonly RemoteClient remote;
-        private readonly ServerProfile profile;
         public HubObjects Objects { get; }
         public HubGeneration Jobs => Objects.Jobs;
         public GaussianHubClient(ServerProfile profile, string cacheDirectory)
         {
-            this.profile = profile ?? throw new ArgumentNullException(nameof(profile));
+            if (profile == null) throw new ArgumentNullException(nameof(profile));
             remote = new RemoteClient(profile, cacheDirectory);
             if (profile.TransportWarning() is string warning)
                 Debug.LogWarning("GaussianSplat Hub: " + warning);
@@ -26,7 +25,7 @@ namespace GaussianSplat.Unity
         public void Dispose() => remote.Dispose();
         public Task<string> TestConnectionAsync(CancellationToken ct = default) => remote.TestConnectionAsync(ct);
         public Task<RemotePage> ListAsync(string query = "", int offset = 0, CancellationToken ct = default) => Objects.ListAsync(query, offset, ct);
-        // Convenience API: signature and hash verification, decoding, then normal Unity GameObject creation.
+        // Convenience API: hash verification, decoding, then normal Unity GameObject creation.
         public async Task<GaussianSplatPlayer> CreateAsync(Guid id, Shader shader, Transform parent = null,
             CancellationToken ct = default, GaussianObjectQuality quality = GaussianObjectQuality.Balanced)
         {
@@ -54,8 +53,8 @@ namespace GaussianSplat.Unity
         {
             ct.ThrowIfCancellationRequested();
             if (target == null) throw new InvalidOperationException("Target was removed.");
-            if (file.Manifest.Kind != "object" || !profile.AcceptsManifestTrust(file.Manifest.Trust))
-                throw new InvalidDataException("Hub Object does not satisfy the signature policy.");
+            if (file.Manifest.Kind != "object")
+                throw new InvalidDataException("Expected a Hub Object.");
             if (!target.staticSourceRdf && file.Manifest.Format == "spz") throw new InvalidOperationException("Hub SPZ uses RDF; enable Static Source Rdf.");
             _ = GaussianObjectQualities.Budget(quality, maxGaussians, Application.platform == RuntimePlatform.Android);
             var oldQuality = target.quality; int oldBudget = target.maxGaussians;
@@ -78,24 +77,23 @@ namespace GaussianSplat.Unity
             await target.LoadAsync(file.Path, ct, file.Manifest.GaussianCount);
             target.loadOnEnable = false; // require another verified Hub load after disable/re-enable
         }
-        // Keep the original static API strict for existing callers. For an actual
-        // download from this client's Objects API, use DisplayDownloadedAsync.
+        // Only pass a download obtained through the checked Hub Objects API.
         public static Task<GaussianSplatPlayer> DisplayAsync(RemoteDownload file, Shader shader, Transform parent = null,
             CancellationToken ct = default, GaussianObjectQuality quality = GaussianObjectQuality.Balanced)
-            => DisplayWithPolicyAsync(file, new ServerProfile { Signature = SignaturePolicy.Required }, shader, parent, ct, quality);
+            => DisplayCheckedAsync(file, shader, parent, ct, quality);
 
         public Task<GaussianSplatPlayer> DisplayDownloadedAsync(RemoteDownload file, Shader shader, Transform parent = null,
             CancellationToken ct = default, GaussianObjectQuality quality = GaussianObjectQuality.Balanced)
-            => DisplayWithPolicyAsync(file, profile, shader, parent, ct, quality);
+            => DisplayCheckedAsync(file, shader, parent, ct, quality);
 
         public Task<GaussianSplatPlayer> DisplayDownloadedAsync(RemoteDownload file, Shader shader, GaussianObjectQuality quality,
             int maxGaussians, Transform parent = null, CancellationToken ct = default)
-            => DisplayWithPolicyAsync(file, profile, shader, parent, ct, quality, maxGaussians);
+            => DisplayCheckedAsync(file, shader, parent, ct, quality, maxGaussians);
 
-        private static async Task<GaussianSplatPlayer> DisplayWithPolicyAsync(RemoteDownload file, ServerProfile profile, Shader shader,
+        private static async Task<GaussianSplatPlayer> DisplayCheckedAsync(RemoteDownload file, Shader shader,
             Transform parent, CancellationToken ct, GaussianObjectQuality quality, int maxGaussians = 50000)
         {
-            if (file.Manifest.Kind != "object" || !profile.AcceptsManifestTrust(file.Manifest.Trust)) throw new InvalidDataException("Hub Object does not satisfy the signature policy.");
+            if (file.Manifest.Kind != "object") throw new InvalidDataException("Expected a Hub Object.");
             var model = await GaussianSplatPlayer.CreateAsync(file.Path, shader, parent, ct, quality, maxGaussians: maxGaussians, expectedSourceCount: file.Manifest.GaussianCount);
             model.loadOnEnable = false;
             return model;

@@ -185,7 +185,7 @@ namespace GaussianSplat.Unity
                 if (!ReferenceEquals(pending, request)) throw new OperationCanceledException(token);
                 RequireRuntime(); ValidateSettings();
                 if (expectedSourceCount.HasValue && prepared.Scene.Model.SourceCount != expectedSourceCount.Value)
-                    throw new InvalidDataException("Decoded model count differs from signed manifest.");
+                    throw new InvalidDataException("Decoded model count differs from manifest.");
                 Install(fullPath, prepared, shader, false);
             }
             catch (Exception e) when (token.IsCancellationRequested)
