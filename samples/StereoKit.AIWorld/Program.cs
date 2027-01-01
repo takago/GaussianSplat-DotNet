@@ -3,8 +3,12 @@ using GaussianSplat.Core.Remote;
 using StereoKit;
 using N=System.Numerics;
 
-if(args.Length<3){Console.Error.WriteLine("AIWorld ROBOT.glb CIRCLE.glb ASSETS [--xr] [--hub] [--service=UUID] [--model=idol]");return 2;}
+if(args.Length<3){Console.Error.WriteLine("AIWorld ROBOT.glb CIRCLE.glb ASSETS [--xr] [--hub] [--service=UUID] [--model=idol] [--summon=CONTENT_UUID]");return 2;}
 bool hub=args.Contains("--hub");
+bool canGenerate=hub&&!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("GS_API_KEY"));
+var summonArg=args.FirstOrDefault(x=>x.StartsWith("--summon="));
+Guid initialContent=summonArg==null?Guid.Empty:Guid.Parse(summonArg[9..]);
+if(initialContent!=Guid.Empty&&!hub){Console.Error.WriteLine("--summon requires --hub.");return 2;}
 var serviceArg=args.FirstOrDefault(x=>x.StartsWith("--service="));
 Guid service=serviceArg==null?Guid.Empty:Guid.Parse(serviceArg[10..]);
 string model=args.FirstOrDefault(x=>x.StartsWith("--model="))?[8..]??"idol";
@@ -19,17 +23,17 @@ try{
     backend=new WorldBackend(registry,shader,args[1],50000,!hub);
     var world=new WorldOperations(registry,content,backend);
     string status="Ready",query="",prompt="A red dragon",chat="",answer="",chatStatus=""; Task<string>? chatting=null; CancellationTokenSource? chatCancel=null;
-    try{dialogue=WorldDialogue.FromEnvironment(new WorldTools(world,hub&&service!=Guid.Empty));}catch(Exception e){chatStatus=e.Message;}ContentObject[] results=Array.Empty<ContentObject>();
+    try{dialogue=WorldDialogue.FromEnvironment(new WorldTools(world,canGenerate,Console.WriteLine));}catch(Exception e){chatStatus=e.Message;}ContentObject[] results=Array.Empty<ContentObject>();
     Guid selected=Guid.Empty;Pose panel=default;bool placed=false;N.Vector3 heading=N.Vector3.UnitZ;float ground=0;
     void Run(Func<Task> action){try{tasks.Add(action());}catch(Exception e){status=e.Message;}}
     UserFrame Capture(){var h=Input.Head;var f=h.Forward;var v=new N.Vector3(f.x,0,-f.z);if(v.LengthSquared()>1e-6f)heading=N.Vector3.Normalize(v);var origin=new N.Vector3(h.position.x,ground,-h.position.z);return new UserFrame(origin,heading);}
     N.Vector3 Spawn(){int i=world.ListObjects().Length;return Capture().Resolve(new N.Vector3((i%2==0?-.55f:.55f),.7f,1.8f+i/2*.8f));}
     while(SK.Step(()=>{
         var info=SK.System;if(info.displayWidth<=0||info.displayHeight<=0)return;
-        if(!placed){var h=Input.Head;ground=h.position.y-1.6f;panel=new Pose(h.position+h.Forward*.65f,h.orientation);placed=true;}
+        if(!placed){var h=Input.Head;ground=h.position.y-1.6f;panel=new Pose(h.position+h.Forward*.65f,h.orientation);placed=true;if(initialContent!=Guid.Empty)Run(()=>world.SummonAsync(initialContent,"Recovered Object",Spawn(),1,cancel.Token));}
         backend.Step(info.displayWidth,info.displayHeight);
-        foreach(var task in tasks.ToArray())if(task.IsCompleted){if(task.IsFaulted)status=task.Exception!.GetBaseException().Message;else if(task.IsCanceled)status="Cancelled";else status="Operation completed";tasks.Remove(task);}
-        UI.WindowBegin("Gaussian AI World dev3",ref panel,new Vec2(.40f,0));UI.Label(status);
+        foreach(var task in tasks.ToArray())if(task.IsCompleted){if(task.IsFaulted){var error=task.Exception!.InnerException!;status=error is WorldStageException?error.Message:error.GetType().Name;Console.WriteLine(status);}else if(task.IsCanceled)status="Cancelled";else status="Operation completed";tasks.Remove(task);}
+        UI.WindowBegin("Gaussian AI World dev4",ref panel,new Vec2(.40f,0));UI.Label(status);
         if(chatting!=null&&chatting.IsCompleted){answer=chatting.IsCanceled?"Cancelled; inspect world state.":chatting.IsFaulted?chatting.Exception!.GetBaseException().Message:chatting.Result;chatting=null;chatCancel?.Dispose();chatCancel=null;}
         if(dialogue!=null){UI.Label("LLM dialogue");UI.Input("chat",ref chat,new Vec2(.35f,0));
             if(chatting==null){if(UI.Button("Send")&&!string.IsNullOrWhiteSpace(chat)){chatCancel=CancellationTokenSource.CreateLinkedTokenSource(cancel.Token);var input=chat;chat="";chatting=dialogue.SendAsync(input,Capture(),x=>Volatile.Write(ref chatStatus,x),id=>Console.WriteLine("Job ID: "+id),chatCancel.Token);tasks.Add(chatting);}}
@@ -41,7 +45,7 @@ try{
             // Empty query lists first page; a text editor is deferred to the dialogue console.
             if(UI.Button("List Hub Objects"))Run(async()=>{Volatile.Write(ref results,await world.SearchAsync(query,0,cancel.Token));});
             foreach(var item in Volatile.Read(ref results).Take(8))if(UI.Button(item.Name+"##"+item.Id))Run(()=>world.SummonAsync(item.Id,item.Name,Spawn(),1,cancel.Token));
-            if(service!=Guid.Empty&&UI.Button("Generate red dragon"))Run(()=>world.GenerateAndSummonAsync("Dragon",prompt,Spawn(),id=>Console.WriteLine("Job ID: "+id),1,cancel.Token));
+            if(canGenerate&&UI.Button("Generate red dragon"))Run(()=>world.GenerateAndSummonAsync("Dragon",prompt,Spawn(),id=>Console.WriteLine("Job ID: "+id),1,cancel.Token));
         }
         foreach(var item in world.ListObjects())if(UI.Button(item.Name+" "+item.InstanceId.ToString("N")[..8]+" "+item.State))selected=item.InstanceId;
         var current=world.ListObjects().FirstOrDefault(x=>x.InstanceId==selected);

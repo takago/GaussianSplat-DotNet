@@ -65,6 +65,26 @@ using(var mock=new DialogueMock())using(var dialogue=new WorldDialogue(tools,"ht
     Check(response=="Done"&&mock.Calls==2,"LLM tool round trip");
 }
 await world.RemoveAsync(instance);
+var genArgs=new Newtonsoft.Json.Linq.JObject{["name"]="Dragon",["prompt"]="A dragon",["position"]=new Newtonsoft.Json.Linq.JObject{["x"]=0,["y"]=1,["z"]=2},["frame"]="user",["scale"]=1};
+backend.Fail=true;Guid generatedId=Guid.Empty;
+var partial=await tools.ExecuteAsync("generate_and_summon",genArgs.ToString(),frame,j=>generatedId=j,default);
+Check(!(bool)partial["ok"]!&&(bool)partial["generation_completed"]!&&(string?)partial["stage"]=="install_renderer"&&(string?)partial["content_id"]==generatedId.ToString()&&(string?)partial["job_id"]==generatedId.ToString(),"Generation completed, install failed: retain both IDs");
+Check(registry.List().Length==0,"Failed install rollback");backend.Fail=false;
+summonArgs["content_id"]=generatedId.ToString();
+var recovered=await tools.ExecuteAsync("summon_object",summonArgs.ToString(),frame,_=>{},default);
+Check((bool)recovered["ok"]!,"Recover existing content without generation");
+await world.RemoveAsync(registry.List().Single().InstanceId);
+// Actual Hub adapter with simulated v0.7.7 HTTP contract.
+var hubJob=Guid.NewGuid(); var hubService=Guid.NewGuid();
+using(var hubHttp=new HubFailureMock(hubJob,hubService))
+using(var remote=new GaussianSplat.Core.Remote.RemoteClient(new GaussianSplat.Core.Remote.ServerProfile{Url="https://hub.invalid",ApiKey="test"},Path.GetTempPath(),hubHttp)){
+    var hubWorld=new WorldOperations(registry,new HubWorldContent(remote,Guid.Empty,"idol"),backend);
+    var hubTools=new WorldTools(hubWorld,true);
+    var fail=await hubTools.ExecuteAsync("generate_and_summon",genArgs.ToString(),frame,_=>{},default);
+    Check(!(bool)fail["ok"]!&&(bool)fail["generation_completed"]!&&(string?)fail["stage"]=="download_verify"&&(string?)fail["content_id"]==hubJob.ToString(),"Hub completed then signature failure preserves content ID");
+    Check((string?)fail["diagnostic"]=="Signed content needs a trusted public key."&&hubHttp.Posts==1&&registry.List().Length==0,"Signature policy maintained; no POST retry");
+}
+Console.WriteLine("PASS: AIWorld partial generation result and recovery");
 Console.WriteLine("PASS: AIWorld tool dispatch and mocked OpenAI dialogue");
 Console.WriteLine("PASS: AIWorld frame queue and local fixture");
 Console.WriteLine("PASS: AIWorld CPU registry, transforms, capacity, failure, cancellation, schemas (fake backend and Hub)");
@@ -94,5 +114,21 @@ sealed class DialogueMock:System.Net.Http.HttpMessageHandler
             if((string?)last["role"]!="tool"||(string?)last["tool_call_id"]!="call_1"||!(bool)Newtonsoft.Json.Linq.JObject.Parse((string)last["content"]!)["ok"]!)throw new Exception("Tool response missing");}
         var json=Calls==1?"{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"list_objects\",\"arguments\":\"{}\"}}]}}]}":"{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"Done\"}}]}";
         return new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.OK){Content=new System.Net.Http.StringContent(json)};
+    }
+}
+
+sealed class HubFailureMock(Guid job,Guid service):System.Net.Http.HttpMessageHandler
+{
+    public int Posts;
+    protected override Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage request,CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();var path=request.RequestUri!.AbsolutePath;
+        object data;var status=System.Net.HttpStatusCode.OK;
+        if(path=="/v1/generators")data=new{enabled=true,items=new[]{new{id=service,model="idol",kind="object",input="image",format="spz",available=true,mock=false,connection="online"}}};
+        else if(path=="/v1/jobs"&&request.Method==System.Net.Http.HttpMethod.Post){Posts++;status=System.Net.HttpStatusCode.Accepted;data=new{id=job};}
+        else if(path=="/v1/jobs/"+job)data=new{id=job,status="completed",phase="completed",result=new{id=job,kind="object",format="spz",gaussian_count=262144}};
+        else if(path=="/v1/objects/"+job)data=new{manifest=new{id=job},signature="untrusted"};
+        else throw new Exception("Unexpected mock route");
+        return Task.FromResult(new System.Net.Http.HttpResponseMessage(status){Content=new System.Net.Http.StringContent(System.Text.Json.JsonSerializer.Serialize(data))});
     }
 }

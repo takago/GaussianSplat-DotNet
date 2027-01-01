@@ -29,6 +29,16 @@ public interface IWorldBackend
     // Remove must be idempotent and invalidate any in-flight installation for this ID.
     Task RemoveAsync(Guid instanceId);
 }
+// Public diagnostics contain only authored stage labels and IDs, never URLs, keys or raw provider text.
+public sealed class WorldStageException : InvalidOperationException
+{
+    public string Stage {get;}
+    public Guid? JobId {get;}
+    public Guid? ContentId {get;}
+    public string Diagnostic {get;}
+    public WorldStageException(string stage, Exception inner, Guid? jobId=null, Guid? contentId=null, string? diagnostic=null)
+        : base(stage+": "+(diagnostic??inner.GetType().Name),inner) { Stage=stage; JobId=jobId; ContentId=contentId; Diagnostic=diagnostic??inner.GetType().Name; }
+}
 public sealed class WorldOperations
 {
     readonly IWorldContent content; readonly IWorldBackend backend;
@@ -43,21 +53,30 @@ public sealed class WorldOperations
     { if(string.IsNullOrWhiteSpace(prompt)||prompt.Length>4000) throw new ArgumentException("Invalid prompt."); if(jobStarted==null)throw new ArgumentNullException(nameof(jobStarted)); return RunAsync(Registry.Reserve(null,name,position,scale),token=>content.GenerateAsync(name,prompt,jobStarted,token),ct); }
     async Task<WorldObject> RunAsync(WorldObject item,Func<CancellationToken,Task<PreparedObject>> prepare,CancellationToken ct)
     {
+        PreparedObject? model=null;
+        string stage="prepare_content";
         try {
             ct.ThrowIfCancellationRequested();
-            var model=await Task.Run(()=>prepare(ct),ct).ConfigureAwait(false);
+            model=await Task.Run(()=>prepare(ct),ct).ConfigureAwait(false);
             ct.ThrowIfCancellationRequested();
             if(model.ContentId==Guid.Empty||(item.ContentId.HasValue&&item.ContentId.Value!=model.ContentId))throw new InvalidOperationException("Content identity mismatch.");
             if(!Array.Exists(Registry.List(),x=>x.InstanceId==item.InstanceId))throw new OperationCanceledException("Instance removed.");
+            stage="install_renderer";
             await backend.InstallAsync(item.InstanceId,model,ct).ConfigureAwait(false);
             ct.ThrowIfCancellationRequested();
+            stage="register_instance";
             if(!Registry.TryComplete(item.InstanceId,model.ContentId,out var ready))throw new OperationCanceledException("Instance removed.");
             return ready!;
-        } catch {
+        } catch(Exception e) {
             Registry.Abandon(item.InstanceId);
             try { await backend.RemoveAsync(item.InstanceId).ConfigureAwait(false); }
             catch(OperationCanceledException) { /* host is stopping; it owns final renderer cleanup */ }
-            throw;
+            catch(Exception cleanup) { System.Diagnostics.Trace.WriteLine("World cleanup: "+cleanup.GetType().Name); }
+            if(e is OperationCanceledException || e is WorldStageException)throw;
+            // Keep the original exception type for direct callers of the legacy fake/local prepare path.
+            if(model==null)throw;
+            string? detail=e.Message is ("Source count mismatch." or "GLB exceeds budget." or "Content identity mismatch.")?e.Message:null;
+            throw new WorldStageException(stage,e,contentId:model.ContentId,diagnostic:detail);
         }
     }
     public WorldObject[] ListObjects()=>Registry.List();

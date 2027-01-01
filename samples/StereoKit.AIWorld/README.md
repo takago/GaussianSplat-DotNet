@@ -27,3 +27,11 @@ attempt per user turn, 12 tool calls and 8 LLM rounds maximum. Manual controls
 remain available while the dialogue waits. The user frame is sampled at Send.
 The latest answer is displayed (up to 800 characters); Japanese glyph coverage
 and input method behavior depend on StereoKit/runtime and need verification.
+
+## dev4: diagnose and recover generation
+
+With `--hub`, a configured `GS_API_KEY` enables generation. Omit `--service` to resolve the single available non-mock Object generator matching `--model` (default `idol`). Multiple matches require an explicit UUID. No automatic generation retry. `--summon=CONTENT_UUID` loads a previously published Object without submitting a new job.
+
+Append `--hub --summon=YOUR_EXISTING_UUID` to the normal startup command. Watch the terminal for `Job accepted`, `Generation completed`, `Verified Object downloaded`, and stage diagnostics. A completed job does not imply successful local installation. Failure results preserve known job and content IDs; use `summon_object` to recover. Signature and SHA-256 policies are unchanged.
+
+Run `dotnet run -c Release --project tests/AIWorldSmoke` to check simulated partial success and recovery. This does not exercise the actual Hub or GPU.

@@ -31,7 +31,7 @@ public sealed class GaussianAIWorldExample : MonoBehaviour, IWorldBackend
     private Vector2 scroll;
     private float ground;
     private N.Vector3 heading=N.Vector3.UnitZ;
-    private bool active,hubMode;
+    private bool active,hubMode,canGenerate;
     private WorldDialogue dialogue; private Task<string> chatting; private CancellationTokenSource chatCancel; private string chat="",answer="",chatStatus="";
     private void Start(){
         try{
@@ -39,13 +39,13 @@ public sealed class GaussianAIWorldExample : MonoBehaviour, IWorldBackend
             IWorldContent content=new LocalWorldContent(Robot);hubMode=useHub;
             if(hubMode){
                 Guid.TryParse(generatorService,out service);
-                var profile=GaussianHubClient.ResolveProfile();
+                var profile=GaussianHubClient.ResolveProfile();canGenerate=!string.IsNullOrEmpty(profile.ApiKey);
                 remote=new RemoteClient(profile,System.IO.Path.Combine(Application.persistentDataPath,"server-cache"));
-                content=new HubWorldContent(remote,service,generatorModel);
+                content=new HubWorldContent(remote,service,generatorModel,System.Console.WriteLine);
             }
             var cam=Camera.main;if(cam!=null)ground=cam.transform.position.y-1.6f;
             world=new WorldOperations(registry,content,this);active=true;
-            try{dialogue=WorldDialogue.FromEnvironment(new WorldTools(world,hubMode&&service!=Guid.Empty));}catch(Exception e){chatStatus=e.Message;}
+            try{dialogue=WorldDialogue.FromEnvironment(new WorldTools(world,canGenerate,System.Console.WriteLine));}catch(Exception e){chatStatus=e.Message;}
         }catch(Exception e){status=e.Message;}
     }
     private GaussianSplatPlayer NewPlayer(string label){
@@ -91,7 +91,7 @@ public sealed class GaussianAIWorldExample : MonoBehaviour, IWorldBackend
     private UserFrame Capture(){var cam=Camera.main;if(cam==null)throw new InvalidOperationException("Main Camera required.");var p=cam.transform.position;var f=cam.transform.forward;var h=new N.Vector3(f.x,0,f.z);if(h.LengthSquared()>1e-6f)heading=N.Vector3.Normalize(h);return new UserFrame(new N.Vector3(p.x,ground,p.z),heading);}
     private N.Vector3 Spawn(){int i=registry.List().Length;return Capture().Resolve(new N.Vector3(i%2==0?-.55f:.55f,.7f,1.8f+i/2*.8f));}
     private void OnGUI(){
-        GUILayout.BeginArea(new Rect(12,12,350,Mathf.Max(100,Screen.height-24)),GUI.skin.box);scroll=GUILayout.BeginScrollView(scroll);GUILayout.Label("Gaussian AI World dev3");GUILayout.Label(status);
+        GUILayout.BeginArea(new Rect(12,12,350,Mathf.Max(100,Screen.height-24)),GUI.skin.box);scroll=GUILayout.BeginScrollView(scroll);GUILayout.Label("Gaussian AI World dev4");GUILayout.Label(status);
         if(active){
             if(chatting!=null&&chatting.IsCompleted){answer=chatting.IsCanceled?"Cancelled; inspect world state.":chatting.IsFaulted?chatting.Exception.GetBaseException().Message:chatting.Result;chatting=null;chatCancel?.Dispose();chatCancel=null;}
             if(dialogue!=null){GUILayout.Label("LLM dialogue");chat=GUILayout.TextField(chat);
@@ -101,7 +101,7 @@ public sealed class GaussianAIWorldExample : MonoBehaviour, IWorldBackend
             }else GUILayout.Label("LLM disabled. Set GS_LLM_URL / GS_LLM_MODEL. "+chatStatus);
             if(!hubMode){if(GUILayout.Button("Summon local robot"))Run(()=>world.SummonAsync(LocalWorldContent.RobotId,"Robot",Spawn(),1,cancel.Token));}
             else{query=GUILayout.TextField(query);if(GUILayout.Button("Search Hub Objects"))Run(async()=>{results=await world.SearchAsync(query,0,cancel.Token);});foreach(var item in results.Take(8))if(GUILayout.Button(item.Name))Run(()=>world.SummonAsync(item.Id,item.Name,Spawn(),1,cancel.Token));
-                if(service!=Guid.Empty){nameText=GUILayout.TextField(nameText);prompt=GUILayout.TextField(prompt);if(GUILayout.Button("Generate and summon"))Run(()=>world.GenerateAndSummonAsync(nameText,prompt,Spawn(),id=>System.Console.WriteLine("Job ID: "+id),1,cancel.Token));}}
+                if(canGenerate){nameText=GUILayout.TextField(nameText);prompt=GUILayout.TextField(prompt);if(GUILayout.Button("Generate and summon"))Run(()=>world.GenerateAndSummonAsync(nameText,prompt,Spawn(),id=>System.Console.WriteLine("Job ID: "+id),1,cancel.Token));}}
             foreach(var item in registry.List())if(GUILayout.Button(item.Name+" "+item.InstanceId.ToString("N").Substring(0,8)+" "+item.State))selected=item.InstanceId;
             var current=registry.List().FirstOrDefault(x=>x.InstanceId==selected);
             if(current!=null){
