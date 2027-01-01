@@ -3,7 +3,11 @@ using GaussianSplat.Core.Remote;
 using StereoKit;
 using N=System.Numerics;
 
-if(args.Length<3){Console.Error.WriteLine("AIWorld ROBOT.glb CIRCLE.glb ASSETS [--xr] [--hub] [--service=UUID] [--model=auto|idol|gaussianart-static|gaussianart-animated] [--summon=CONTENT_UUID]");return 2;}
+const string usage="AIWorld [ROBOT.glb CIRCLE.glb ASSETS] [--xr] [--hub] [--service=UUID] [--model=auto|idol|gaussianart-static|gaussianart-animated] [--summon=CONTENT_UUID]";
+if(args.Contains("--help")){Console.WriteLine(usage);return 0;}
+StartupAssets assets;
+try{assets=StartupAssets.Resolve(args,AppContext.BaseDirectory,Directory.GetCurrentDirectory());}
+catch(Exception e) when(e is ArgumentException or IOException){Console.Error.WriteLine(e.Message);Console.Error.WriteLine(usage);return 2;}
 var settingsPath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),".config","gaussian-ai-world","settings.json");
 WorldSettings preferences; string loadStatus="";
 try{preferences=WorldSettings.Load(settingsPath);}catch(Exception e){preferences=new WorldSettings();loadStatus="Settings load: "+e.GetType().Name;}
@@ -17,7 +21,7 @@ var serviceArg=args.FirstOrDefault(x=>x.StartsWith("--service="));
 Guid service=serviceArg==null?(Guid.TryParse(hubSettings.Service,out var savedService)?savedService:Guid.Empty):Guid.Parse(serviceArg[10..]);
 string model=args.FirstOrDefault(x=>x.StartsWith("--model="))?[8..]??(serviceArg!=null?"idol":hubSettings.Generator);
 hubSettings.Generator=model;hubSettings.Service=service==Guid.Empty?"":service.ToString();
-if(!SK.Initialize(new SKSettings{appName="Gaussian AI World",assetsFolder=Path.GetFullPath(args[2]),mode=args.Contains("--xr")?AppMode.XR:AppMode.Simulator}))return 1;
+if(!SK.Initialize(new SKSettings{appName="Gaussian AI World",assetsFolder=assets.Shaders,mode=args.Contains("--xr")?AppMode.XR:AppMode.Simulator}))return 1;
 using var cancel=new CancellationTokenSource();RemoteClient? remote=null;WorldBackend? backend=null;WorldDialogue? dialogue=null;
 var tasks=new List<Task>();
 #if AIWORLD_VOICE
@@ -27,12 +31,12 @@ Task? voiceStopping=null;
 try{
     var registry=new WorldRegistry(4);
     string hubProgress="";
-    IWorldContent content=new LocalWorldContent(Path.GetFullPath(args[0]));
+    IWorldContent content=new LocalWorldContent(assets.Robot);
     var cache=Environment.GetEnvironmentVariable("GS_HUB_CACHE")??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),".cache","gaussiansplat-samples");
     if(hub){try{var profile=hubSettings.Profile();remote=new RemoteClient(profile,cache);content=new HubWorldContent(remote,service,model,x=>{Volatile.Write(ref hubProgress,x);Console.WriteLine(x);});}catch(Exception e){remote?.Dispose();remote=null;hub=false;canGenerate=false;loadStatus="Hub settings: "+e.GetType().Name;}}
 
     var shader=Shader.FromFile("gaussian.hlsl.sks")??Shader.FromFile("gaussian.sks")??throw new InvalidOperationException("Run make build.");
-    backend=new WorldBackend(registry,shader,args[1],50000,!hub);
+    backend=new WorldBackend(registry,shader,assets.Circle,50000,!hub);
     var world=new WorldOperations(registry,content,backend);
     var tools=new WorldTools(world,canGenerate,Console.WriteLine);
     var settings=preferences.Llm;
@@ -52,7 +56,7 @@ try{
         if(!placed){var h=Input.Head;ground=h.position.y-1.6f;panel=new Pose(h.position+h.Forward*.65f,h.orientation);chatPanel=new Pose(h.position+h.Forward*.65f+h.orientation*new Vec3(-.43f,0,0),h.orientation);placed=true;if(initialContent!=Guid.Empty&&hub)Run(()=>world.SummonAsync(initialContent,"Recovered Object",Spawn(),1,cancel.Token));}
         backend.Step(info.displayWidth,info.displayHeight);
         foreach(var task in tasks.ToArray())if(task.IsCompleted){if(task.IsFaulted){var error=task.Exception!.InnerException!;status=error is WorldStageException?error.Message:error.GetType().Name;Console.WriteLine(status);}else if(task.IsCanceled)status="Cancelled";else status="Operation completed";tasks.Remove(task);}
-        UI.WindowBegin("AI World Dialogue dev7",ref chatPanel,new Vec2(.40f,0));
+        UI.WindowBegin("AI World Dialogue",ref chatPanel,new Vec2(.40f,0));
         if(chatting!=null&&chatting.IsCompleted){answer=chatting.IsCanceled?"Cancelled; inspect world state.":chatting.IsFaulted?chatting.Exception!.GetBaseException().Message:chatting.Result;transcript.Add("AI",answer);historyIndex=transcript.Count-1;historyPage=0;chatting=null;chatCancel?.Dispose();chatCancel=null;}
         bool voiceActive=false;
 #if AIWORLD_VOICE
@@ -120,7 +124,7 @@ try{
             UI.Label(connectionStatus);
         }
         UI.WindowEnd();
-        UI.WindowBegin("AI World Objects fix1",ref panel,new Vec2(.40f,0));UI.Label(status);
+        UI.WindowBegin("AI World Objects",ref panel,new Vec2(.40f,0));UI.Label(status);
         if(UI.Button("Hub settings"))showHubSettings=!showHubSettings;
         if(hubProbe!=null&&hubProbe.IsCompleted){hubConnectionStatus=hubProbe.IsFaulted?"Hub test: "+hubProbe.Exception!.GetBaseException().GetType().Name:hubProbe.IsCanceled?"Test cancelled":hubProbe.Result;hubProbe=null;}
         if(showHubSettings){

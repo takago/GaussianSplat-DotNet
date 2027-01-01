@@ -78,7 +78,7 @@ for f in files:
     if not f: continue
     if f.lower().endswith(('.splat','.ply','.apk','.aab','.keystore','.jks','.pfx','.pem','.log','.zip','.spz','.sog','.asog','.nupkg','.tgz','.dll')) or f.startswith(('dist/','test-logs/','samples/External/')) or f.rsplit('/',1)[-1]=='servers.json' or '/server-cache/' in '/'+f or f.rsplit('/',1)[-1].startswith('.env'):
         sys.exit('Unexpected tracked data/build/secret file: '+f)
-    if f.lower().endswith('.glb') and f not in ['samples/GLB/'+n+'.glb' for n in ['torus-static','torus-animated','robot-animated','magic-circle','magic-circle-namuamidabutsu']]+['samples/ViewCheck/'+n+'.glb' for n in ['torus-face-on','torus-face-on-node','torus-pitch']]:
+    if f.lower().endswith('.glb') and f not in ['samples/GLB/'+n+'.glb' for n in ['torus-static','torus-animated','robot-animated','magic-circle','magic-circle-namuamidabutsu','summoning-circle-flat']]+['samples/ViewCheck/'+n+'.glb' for n in ['torus-face-on','torus-face-on-node','torus-pitch']]:
         sys.exit('Unexpected tracked GLB: '+f)
 print('Version and tracked-file policy: PASS')
 PY

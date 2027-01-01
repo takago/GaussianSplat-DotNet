@@ -5,6 +5,25 @@ using System.Text.Json;
 static void Check(bool value,string message) { if(!value)throw new Exception(message); }
 static async Task Throws<T>(Func<Task> action) where T:Exception
 { try { await action(); } catch(T) { return; } throw new Exception("Expected "+typeof(T).Name); }
+// Test startup resolution without initializing StereoKit.
+var startupRoot=Path.Combine(Path.GetTempPath(),"aiworld-startup-"+Guid.NewGuid().ToString("N"));
+try{
+    var app=Path.Combine(startupRoot,"app");var bundle=Path.Combine(app,"BundledSamples");var shaders=Path.Combine(app,"Assets");
+    Directory.CreateDirectory(bundle);Directory.CreateDirectory(shaders);
+    var robot=Path.Combine(bundle,"robot-animated.glb");var circle=Path.Combine(bundle,"summoning-circle-flat.glb");
+    File.WriteAllText(robot,"");File.WriteAllText(circle,"");File.WriteAllText(Path.Combine(shaders,"gaussian.hlsl.sks"),"");
+    var defaults=StartupAssets.Resolve(new[]{"--hub","--xr"},app,startupRoot);
+    Check(defaults.Robot==robot&&defaults.Circle==circle&&defaults.Shaders==shaders,"Default startup assets independent of cwd");
+    var explicitPaths=StartupAssets.Resolve(new[]{"app/BundledSamples/robot-animated.glb","app/BundledSamples/summoning-circle-flat.glb","app/Assets","--hub"},app,startupRoot);
+    Check(explicitPaths==defaults,"Legacy three-path startup");
+    await Throws<ArgumentException>(()=>{StartupAssets.Resolve(new[]{"robot.glb"},app,startupRoot);return Task.CompletedTask;});
+    File.Delete(Path.Combine(shaders,"gaussian.hlsl.sks"));
+    await Throws<FileNotFoundException>(()=>{StartupAssets.Resolve(Array.Empty<string>(),app,startupRoot);return Task.CompletedTask;});
+    var project=Path.Combine(startupRoot,"samples","StereoKit.AIWorld");Directory.CreateDirectory(project);File.WriteAllText(Path.Combine(project,"StereoKit.AIWorld.csproj"),"");
+    var viewerShaders=Path.Combine(startupRoot,"samples","StereoKit.Viewer","bin","Release","net10.0","Assets");Directory.CreateDirectory(viewerShaders);File.WriteAllText(Path.Combine(viewerShaders,"gaussian.sks"),"");
+    Check(StartupAssets.Resolve(Array.Empty<string>(),app,startupRoot).Shaders==viewerShaders,"Repository shader fallback");
+}finally{Directory.Delete(startupRoot,true);}
+Console.WriteLine("PASS: AI World startup paths");
 var registry=new WorldRegistry(2);
 var source=new FakeContent(); var backend=new FakeBackend(); var world=new WorldOperations(registry,source,backend);
 var id=Guid.NewGuid();

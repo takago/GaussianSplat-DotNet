@@ -1,10 +1,15 @@
-# Gaussian AI World dev2 — StereoKit desktop
+# Gaussian AI World — StereoKit desktop
 
 ```sh
-make build
-ASSETS="$PWD/samples/StereoKit.Viewer/bin/Release/net10.0/Assets"
-dotnet run -c Release --project samples/StereoKit.AIWorld -- samples/GLB/robot-animated.glb samples/GLB/magic-circle.glb "$ASSETS"
+make build  # first time or after shader changes
+dotnet run -c Release --project samples/StereoKit.AIWorld
 ```
+
+The bundled robot fixture and planar summoning circle are selected automatically.
+The compiled shader is copied from the Viewer Release output when available;
+otherwise the repository Viewer Assets directory is discovered automatically.
+A saved Hub URL activates Hub mode without extra arguments. Explicit three-path
+startup remains available for custom models and shader assets.
 
 Click Summon local robot twice, select each instance, move/rotate/scale/remove independently. Try removal while loading, capacity (4), and closing during loading. Append --xr for PC OpenXR. This is not a Quest APK. Local mode does not connect to Hub.
 
@@ -102,9 +107,7 @@ gh release download v0.4.0 --repo takago/VoiceEngine-DotNet \
   --pattern 'VoiceEngine.StereoKit.0.4.0.nupkg' \
   --dir samples/External/voiceengine-packages
 make build
-ASSETS="$PWD/samples/StereoKit.Viewer/bin/Release/net10.0/Assets"
-dotnet run -c Release -p:AIWorldVoice=true --project samples/StereoKit.AIWorld -- \
-  samples/GLB/robot-animated.glb samples/GLB/magic-circle.glb "$ASSETS"
+dotnet run -c Release -p:AIWorldVoice=true --project samples/StereoKit.AIWorld
 ```
 
 Normal builds without AIWorldVoice=true retain text mode and do not require
@@ -142,3 +145,20 @@ dotnet run -c Release --project tests/UnityHubSmoke
 dotnet run -c Release --project tests/AIWorldSmoke
 make build
 ```
+
+## dev9: default assets and planar summoning
+
+Start without arguments after `make build`. `--hub`, `--xr`, `--service=UUID`,
+`--model=...` and `--summon=UUID` remain optional. Use `--help` for syntax.
+For a custom fixture, supply all three paths:
+
+```sh
+dotnet run -c Release --project samples/StereoKit.AIWorld -- \
+  samples/GLB/robot-animated.glb samples/GLB/magic-circle.glb \
+  samples/StereoKit.Viewer/bin/Release/net10.0/Assets --hub
+```
+
+Default circle centers share one horizontal plane; rotation and scale animation
+remain. This changes neither the object placement nor summoning timing.
+Run `dotnet run -c Release --project tests/AIWorldSmoke` for CPU startup tests.
+Actual GPU appearance, voice and Unity/Quest are separate acceptance tests.

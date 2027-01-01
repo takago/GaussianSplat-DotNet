@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../samples/StereoKit.AIWorld/StartupAssets.cs" Link="StartupAssets.cs" />
     <ProjectReference Include="../../samples/GaussianAIWorld.Shared/GaussianAIWorld.Shared.csproj" />
     <ProjectReference Include="../../samples/GaussianAIWorld.Hub/GaussianAIWorld.Hub.csproj" />
     <None Include="../../samples/GaussianAIWorld.Shared/functions.json" Link="functions.json" CopyToOutputDirectory="PreserveNewest" />
