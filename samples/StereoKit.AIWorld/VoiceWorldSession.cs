@@ -17,6 +17,7 @@ internal sealed class VoiceWorldSession
     readonly List<Task> pending=new();
     UserFrame frame;
     bool stopped;
+    string lastDiagnostic="";
     Task? stopTask;
     public Task Connection {get;}
     public string Status=>engine.Status;
@@ -29,7 +30,7 @@ internal sealed class VoiceWorldSession
     public VoiceWorldSession(VoiceSettings settings,WorldTools tools,UserFrame initial)
     {
         settings.Validate();this.tools=tools;frame=initial;
-        var cfg=new RealtimeSettings{Url=settings.Url,Model=settings.Model,ApiKey=settings.ApiKey,Voice=settings.Voice,TranscriptionLanguage=settings.Language,TranscriptionModel=settings.TranscriptionModel,GatewayExtensions=settings.GatewayExtensions,SkipTlsVerification=!settings.VerifyTls,HalfDuplex=true,ResponseTimeoutSeconds=600,AecRecordWav=false,AecLogEvents=false};
+        var cfg=new RealtimeSettings{Url=settings.Url,Model=settings.Model,ApiKey=settings.ApiKey,Voice=settings.Voice,TranscriptionLanguage=settings.Language,TranscriptionModel=settings.TranscriptionModel,GatewayExtensions=settings.GatewayExtensions,SkipTlsVerification=!settings.VerifyTls,HalfDuplex=true,ResponseTimeoutSeconds=600,AecRecordWav=false,AecLogEvents=true};
         cfg.Instructions=WorldDialogue.SystemPrompt+" Voice mode: a generation grant is consumed by the first attempt; ask the user to press Allow next generation before another. User-relative coordinates refer to the current head yaw at tool execution. Do not assume fixed world position from earlier turns. Never retry generation automatically.";
         engine=new RealtimeEngine(cfg);
         audio=new StereoKitRealtimeAudio(engine);
@@ -43,7 +44,11 @@ internal sealed class VoiceWorldSession
             Connection=engine.ConnectAsync();
         }catch{try{audio.Dispose();}finally{engine.Dispose();}throw;}
     }
-    public void Tick(UserFrame current,Vec3 head){lock(gate){frame=current;pending.RemoveAll(x=>x.IsCompleted);}audio.Tick(head);}
+    public void Tick(UserFrame current,Vec3 head){lock(gate){frame=current;pending.RemoveAll(x=>x.IsCompleted);}audio.Tick(head);
+        var response=engine.ResponseSnapshot;
+        string diagnostic=$"status={engine.Status} connected={engine.Connected} inputPending={engine.InputPending} busy={engine.Busy} playback={engine.PlaybackActive} epoch={response.Epoch} responseStarted={response.ResponseId.Length>0} completed={response.Completed} userChars={engine.UserText.Length} assistantChars={engine.AssistantText.Length} tools={response.Tools.Count}";
+        if(diagnostic!=lastDiagnostic){lastDiagnostic=diagnostic;Console.WriteLine("[AIWorld voice] "+diagnostic);}
+    }
     public void Arm(){if(Idle)permit.Arm();}
     public void Interrupt()=>engine.Interrupt();
     Task<object> Dispatch(string name,JsonElement args,CancellationToken ct)
