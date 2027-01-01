@@ -10,16 +10,24 @@ namespace GaussianAIWorld;
 // Explicit Save persists the API key locally. Environment URL selects an entire profile.
 public sealed class DialogueSettings
 {
-    public string Url="", Model="", Effort="auto";
-    public string Key="";
+    public string Url="", Model="";
+    [JsonProperty("reasoningEffort")] public string Effort="auto";
+    [JsonProperty("Effort")] private string LegacyEffort { set { Effort=value; } }
+    [JsonProperty("apiKey")] public string Key="";
+    public bool VerifyTls=true;
+    [JsonProperty("Key")] private string LegacyKey { set { Key=value; } }
     [DllImport("libc", SetLastError=true)] static extern int chmod(string path, uint mode);
     static bool Unix => RuntimeInformation.IsOSPlatform(OSPlatform.Linux)||RuntimeInformation.IsOSPlatform(OSPlatform.OSX);
     static void Restrict(string path,uint mode){if(Unix&&chmod(path,mode)!=0)throw new IOException("Cannot restrict settings permissions.");}
     public static DialogueSettings Load(string path)
     {
+        return FromEnvironment(LoadSaved(path));
+    }
+    public static DialogueSettings FromEnvironment(DialogueSettings saved)
+    {
         var url=Environment.GetEnvironmentVariable("GS_LLM_URL");
-        if(!string.IsNullOrWhiteSpace(url))return new DialogueSettings{Url=url!,Model=Environment.GetEnvironmentVariable("GS_LLM_MODEL")??"",Effort=Environment.GetEnvironmentVariable("GS_LLM_EFFORT")??"auto",Key=Environment.GetEnvironmentVariable("GS_LLM_API_KEY")??""};
-        return LoadSaved(path);
+        if(!string.IsNullOrWhiteSpace(url))return new DialogueSettings{Url=url!,Model=Environment.GetEnvironmentVariable("GS_LLM_MODEL")??"",Effort=Environment.GetEnvironmentVariable("GS_LLM_EFFORT")??"auto",Key=Environment.GetEnvironmentVariable("GS_LLM_API_KEY")??"",VerifyTls=Environment.GetEnvironmentVariable("GS_LLM_VERIFY_TLS")!="0"};
+        return saved;
     }
     public static DialogueSettings LoadSaved(string path)
     {
@@ -28,11 +36,14 @@ public sealed class DialogueSettings
         var settings=JsonConvert.DeserializeObject<DialogueSettings>(File.ReadAllText(path))??throw new InvalidDataException("Invalid settings.");
         settings.Validate();return settings;
     }
-    void Validate(){WorldDialogue.ValidateEndpoint(Url,Model,Effort);if(Key==null||Key.Length>4096)throw new ArgumentException("Invalid API key.");foreach(char c in Key)if(c<33||c>126)throw new ArgumentException("Invalid API key.");}
-    public WorldDialogue Connect(WorldTools tools){Validate();return new WorldDialogue(tools,Url,Model,Key,Effort);}
+    public void Validate(){WorldDialogue.ValidateEndpoint(Url,Model,Effort);if(Key==null||Key.Length>4096)throw new ArgumentException("Invalid API key.");foreach(char c in Key)if(c<33||c>126)throw new ArgumentException("Invalid API key.");}
+    public WorldDialogue Connect(WorldTools tools){Validate();return new WorldDialogue(tools,Url,Model,Key,Effort,verifyTls:VerifyTls);}
     public void Save(string path)
     {
-        Validate();
+        Validate();WritePrivate(path,JsonConvert.SerializeObject(this,Formatting.Indented));
+    }
+    internal static void WritePrivate(string path,string json)
+    {
         var full=Path.GetFullPath(path);var dir=Path.GetDirectoryName(full)!;Directory.CreateDirectory(dir);
         // Hosts supply a dedicated configuration directory, not a shared folder.
         Restrict(dir,448); // 0700
@@ -40,7 +51,7 @@ public sealed class DialogueSettings
         try {
             using(var stream=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None)){
                 Restrict(temp,384); // 0600 before writing any credentials
-                using(var writer=new StreamWriter(stream,new UTF8Encoding(false)))writer.Write(JsonConvert.SerializeObject(this,Formatting.Indented));
+                using(var writer=new StreamWriter(stream,new UTF8Encoding(false)))writer.Write(json);
             }
             if(File.Exists(full))File.Replace(temp,full,null);else File.Move(temp,full);
             Restrict(full,384);

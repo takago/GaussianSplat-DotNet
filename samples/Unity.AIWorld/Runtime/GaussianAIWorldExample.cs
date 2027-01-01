@@ -33,22 +33,26 @@ public sealed class GaussianAIWorldExample : MonoBehaviour, IWorldBackend
     private N.Vector3 heading=N.Vector3.UnitZ;
     private bool active,hubMode,canGenerate;
     private DialogueSettings llmSettings=new DialogueSettings(); private DialogueTranscript transcript=new DialogueTranscript();
-    private WorldTools tools; private string settingsPath,connectionStatus="",hubProgress=""; private bool showSettings; private Task<string> probing; private Vector2 chatScroll;
+    private WorldSettings preferences=new WorldSettings(); private HubSettings hubSettings=new HubSettings(); private bool showHubSettings; private Task<string> hubProbe; private string hubConnectionStatus=""; private WorldTools tools; private string settingsPath,connectionStatus="",hubProgress=""; private bool showSettings; private Task<string> probing; private Vector2 chatScroll;
     private WorldDialogue dialogue; private Task<string> chatting; private CancellationTokenSource chatCancel; private string chat="",answer="",chatStatus="";
     private void Start(){
         try{
             queue=new FrameQueue();registry=new WorldRegistry(4);cancel=new CancellationTokenSource();
-            IWorldContent content=new LocalWorldContent(Robot);hubMode=useHub;
-            if(hubMode){
-                Guid.TryParse(generatorService,out service);
-                var profile=GaussianHubClient.ResolveProfile();canGenerate=!string.IsNullOrEmpty(profile.ApiKey);
+            settingsPath=System.IO.Path.Combine(Application.persistentDataPath,"GaussianAIWorld","settings.json");
+            try{preferences=WorldSettings.Load(settingsPath);}catch(Exception e){connectionStatus="Settings load: "+e.GetType().Name;}
+            hubSettings=preferences.Hub;llmSettings=preferences.Llm;
+            IWorldContent content=new LocalWorldContent(Robot);hubMode=useHub||!string.IsNullOrWhiteSpace(hubSettings.Url);
+            if(hubMode){try{
+                var profile=string.IsNullOrWhiteSpace(hubSettings.Url)?GaussianHubClient.ResolveProfile():hubSettings.Profile();
+                if(string.IsNullOrWhiteSpace(hubSettings.Url)){hubSettings.Url=profile.Url;hubSettings.ApiKey=profile.ApiKey;hubSettings.VerifyTls=profile.VerifyTls;hubSettings.AllowLoopbackHttp=profile.AllowInsecureHttp;hubSettings.SignatureMode=profile.Signature.ToString().ToLowerInvariant();hubSettings.Generator=generatorModel;hubSettings.Service=generatorService;if(!string.IsNullOrEmpty(profile.PublicKeyPem))hubConnectionStatus="Existing Unity key is active; set its PEM path before saving.";}
+                Guid.TryParse(hubSettings.Service,out service);canGenerate=!string.IsNullOrEmpty(profile.ApiKey);
                 remote=new RemoteClient(profile,System.IO.Path.Combine(Application.persistentDataPath,"server-cache"));
-                content=new HubWorldContent(remote,service,generatorModel,x=>{Volatile.Write(ref hubProgress,x);System.Console.WriteLine(x);});
-            }
+                content=new HubWorldContent(remote,service,hubSettings.Generator,x=>{Volatile.Write(ref hubProgress,x);System.Console.WriteLine(x);});
+            }catch(Exception e){remote?.Dispose();remote=null;hubMode=false;canGenerate=false;hubConnectionStatus="Hub settings: "+e.GetType().Name;}}
             var cam=Camera.main;if(cam!=null)ground=cam.transform.position.y-1.6f;
             world=new WorldOperations(registry,content,this);active=true;
-            tools=new WorldTools(world,canGenerate,System.Console.WriteLine);settingsPath=System.IO.Path.Combine(Application.persistentDataPath,"GaussianAIWorld","llm.json");
-            try{llmSettings=DialogueSettings.Load(settingsPath);if(!string.IsNullOrWhiteSpace(llmSettings.Url))dialogue=llmSettings.Connect(tools);}catch(Exception e){chatStatus=e.GetType().Name;}
+            tools=new WorldTools(world,canGenerate,System.Console.WriteLine);
+            try{if(!string.IsNullOrWhiteSpace(llmSettings.Url))dialogue=llmSettings.Connect(tools);}catch(Exception e){chatStatus=e.GetType().Name;}
         }catch(Exception e){status=e.Message;}
     }
     private GaussianSplatPlayer NewPlayer(string label){
@@ -94,8 +98,9 @@ public sealed class GaussianAIWorldExample : MonoBehaviour, IWorldBackend
     private UserFrame Capture(){var cam=Camera.main;if(cam==null)throw new InvalidOperationException("Main Camera required.");var p=cam.transform.position;var f=cam.transform.forward;var h=new N.Vector3(f.x,0,f.z);if(h.LengthSquared()>1e-6f)heading=N.Vector3.Normalize(h);return new UserFrame(new N.Vector3(p.x,ground,p.z),heading);}
     private N.Vector3 Spawn(){int i=registry.List().Length;return Capture().Resolve(new N.Vector3(i%2==0?-.55f:.55f,.7f,1.8f+i/2*.8f));}
     private async Task<string> TestDraft(){using(var probe=llmSettings.Connect(tools))return await probe.TestConnectionAsync(cancel.Token);}
+    private void SaveSettings(){if(!string.IsNullOrWhiteSpace(hubSettings.Url))_=hubSettings.Profile();preferences.Save(settingsPath);}
     private void OnGUI(){
-        GUILayout.BeginArea(new Rect(12,12,350,Mathf.Max(100,Screen.height-24)),GUI.skin.box);scroll=GUILayout.BeginScrollView(scroll);GUILayout.Label("Gaussian AI World dev6");GUILayout.Label(status);
+        GUILayout.BeginArea(new Rect(12,12,350,Mathf.Max(100,Screen.height-24)),GUI.skin.box);scroll=GUILayout.BeginScrollView(scroll);GUILayout.Label("Gaussian AI World fix1");GUILayout.Label(status);
         if(active){
             if(chatting!=null&&chatting.IsCompleted){answer=chatting.IsCanceled?"Cancelled; inspect world state.":chatting.IsFaulted?chatting.Exception.GetBaseException().Message:chatting.Result;transcript.Add("AI",answer);chatScroll.y=float.MaxValue;chatting=null;chatCancel?.Dispose();chatCancel=null;}
             if(dialogue!=null){GUILayout.Label("LLM dialogue");chat=GUILayout.TextField(chat);
@@ -107,12 +112,25 @@ public sealed class GaussianAIWorldExample : MonoBehaviour, IWorldBackend
             if(GUILayout.Button("LLM settings"))showSettings=!showSettings;
             if(probing!=null&&probing.IsCompleted){connectionStatus=probing.IsFaulted?"Connection test: "+probing.Exception.GetBaseException().GetType().Name:probing.IsCanceled?"Test cancelled":probing.Result;probing=null;}
             if(showSettings){GUILayout.Label("Base URL");var editedUrl=GUILayout.TextField(llmSettings.Url);if(editedUrl!=llmSettings.Url){llmSettings.Url=editedUrl;llmSettings.Key="";}
-                GUILayout.Label("Model");llmSettings.Model=GUILayout.TextField(llmSettings.Model);GUILayout.Label("API key (saved locally on Save)");llmSettings.Key=GUILayout.PasswordField(llmSettings.Key,'*');GUILayout.Label("Reasoning effort");llmSettings.Effort=GUILayout.TextField(llmSettings.Effort);
+                GUILayout.Label("Model");llmSettings.Model=GUILayout.TextField(llmSettings.Model);GUILayout.Label("API key (saved locally on Save)");llmSettings.Key=GUILayout.PasswordField(llmSettings.Key,'*');GUILayout.Label("Reasoning effort");llmSettings.Effort=GUILayout.TextField(llmSettings.Effort);llmSettings.VerifyTls=GUILayout.Toggle(llmSettings.VerifyTls,"Verify LLM TLS (OFF is unsafe)");
                 if(chatting==null&&probing==null){
                     if(GUILayout.Button("Apply LLM (new conversation)")){try{var next=llmSettings.Connect(tools);dialogue?.Dispose();dialogue=next;transcript.Clear();chatStatus="Ready";connectionStatus="Applied";}catch(Exception e){connectionStatus=e.GetType().Name;}}
-                    if(GUILayout.Button("Save settings + key")){try{llmSettings.Save(settingsPath);connectionStatus="Saved locally (includes API key)";}catch(Exception e){connectionStatus=e.GetType().Name;}}
+                    if(GUILayout.Button("Save settings + key")){try{SaveSettings();connectionStatus="Saved locally (includes API key)";}catch(Exception e){connectionStatus=e.GetType().Name;}}
                     if(GUILayout.Button("Test draft LLM")){probing=TestDraft();tasks.Add(probing);}
                 }GUILayout.Label(connectionStatus);
+            }
+            if(GUILayout.Button("Hub settings"))showHubSettings=!showHubSettings;
+            if(hubProbe!=null&&hubProbe.IsCompleted){hubConnectionStatus=hubProbe.IsFaulted?"Hub test: "+hubProbe.Exception.GetBaseException().GetType().Name:hubProbe.IsCanceled?"Test cancelled":hubProbe.Result;hubProbe=null;}
+            if(showHubSettings){
+                GUILayout.Label("Hub URL (without /v1)");var editedHub=GUILayout.TextField(hubSettings.Url);if(editedHub!=hubSettings.Url){hubSettings.Url=editedHub;hubSettings.ApiKey="";hubSettings.PublicKeyPath="";hubSettings.Service="";}
+                GUILayout.Label("Hub API key");hubSettings.ApiKey=GUILayout.PasswordField(hubSettings.ApiKey,'*');
+                hubSettings.VerifyTls=GUILayout.Toggle(hubSettings.VerifyTls,"Verify Hub TLS (OFF is unsafe)");hubSettings.AllowLoopbackHttp=GUILayout.Toggle(hubSettings.AllowLoopbackHttp,"Allow loopback HTTP");
+                if(GUILayout.Button("Signature: "+hubSettings.SignatureMode))hubSettings.SignatureMode=hubSettings.SignatureMode=="optional"?"required":hubSettings.SignatureMode=="required"?"disabled":"optional";
+                GUILayout.Label("Trusted public key PEM path");hubSettings.PublicKeyPath=GUILayout.TextField(hubSettings.PublicKeyPath);
+                GUILayout.Label("Generator (auto recommended)");hubSettings.Generator=GUILayout.TextField(hubSettings.Generator);GUILayout.Label("Service UUID (optional)");hubSettings.Service=GUILayout.TextField(hubSettings.Service);
+                if(hubProbe==null&&GUILayout.Button("Test draft Hub")){hubProbe=hubSettings.TestAsync(System.IO.Path.Combine(Application.persistentDataPath,"server-cache"),cancel.Token);tasks.Add(hubProbe);}
+                if(GUILayout.Button("Save all settings (restart Hub)")){try{SaveSettings();hubConnectionStatus="Saved. Restart Play mode to apply Hub settings.";}catch(Exception e){hubConnectionStatus=e.GetType().Name;}}
+                GUILayout.Label(hubConnectionStatus);
             }
             if(hubMode){GUILayout.Label(Volatile.Read(ref hubProgress));if(GUILayout.Button("Test Hub"))Run(async()=>{var message=await remote.TestConnectionAsync(cancel.Token);Volatile.Write(ref hubProgress,message);});}
             if(!hubMode){if(GUILayout.Button("Summon local robot"))Run(()=>world.SummonAsync(LocalWorldContent.RobotId,"Robot",Spawn(),1,cancel.Token));}

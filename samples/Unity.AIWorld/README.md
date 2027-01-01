@@ -41,3 +41,17 @@ and file are restricted on Linux/macOS; Windows uses inherited ACLs. The saved
 profile is used when GS_LLM_URL is unset. Hub settings continue to use the
 existing Unity Hub Settings. See StereoKit dev6 notes for security and probe
 semantics. Spatial Unity UI, IME and real Unity validation remain pending.
+
+## dev6-fix1
+
+The AI World runtime panel now has both LLM and Hub settings. The single
+`Application.persistentDataPath/GaussianAIWorld/settings.json` replaces its
+old llm.json (read on first load, removed on successful save). Restart Play
+mode to apply Hub changes; LLM Apply remains immediate. An existing Inspector
+useHub configuration can still fall back to the old Unity Hub profile when
+no AI World Hub URL is set. If that profile uses a trusted PEM, specify its
+path in AI World before saving. Other existing samples' Hub settings remain
+unchanged. See StereoKit dev6-fix1 for precedence and security notes.
+For a prior AI World installation, close Unity and back up the project;
+replace only the AI World sample script and its two DLLs (see install.sh),
+not the base UPM package. Unity runtime testing remains pending.

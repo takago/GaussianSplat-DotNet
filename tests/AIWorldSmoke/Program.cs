@@ -104,6 +104,21 @@ var prefs=new DialogueSettings{Url="https://llm.invalid/v1",Model="example",Key=
 var prefFile=Path.Combine(Path.GetTempPath(),"aiworld-"+Guid.NewGuid().ToString("N"),"settings.json");
 try{prefs.Save(prefFile);prefs.Model="updated";prefs.Save(prefFile);var loaded=DialogueSettings.LoadSaved(prefFile);Check(loaded.Key=="test-secret"&&loaded.Model=="updated","Settings roundtrip key and replace");if(OperatingSystem.IsLinux()){Check(File.GetUnixFileMode(prefFile)==(UnixFileMode.UserRead|UnixFileMode.UserWrite),"Private settings file");Check(File.GetUnixFileMode(Path.GetDirectoryName(prefFile)!)==(UnixFileMode.UserRead|UnixFileMode.UserWrite|UnixFileMode.UserExecute),"Private settings directory");}prefs.Key="";prefs.Save(prefFile);Check(DialogueSettings.LoadSaved(prefFile).Key=="","Clear saved key");}
 finally{Directory.Delete(Path.GetDirectoryName(prefFile)!,true);}
+var unified=Path.Combine(Path.GetTempPath(),"aiworld-"+Guid.NewGuid().ToString("N"),"settings.json");
+try{
+    var legacy=Path.Combine(Path.GetDirectoryName(unified)!,"llm.json");Directory.CreateDirectory(Path.GetDirectoryName(unified)!);
+    File.WriteAllText(legacy,"{\"Url\":\"https://llm.invalid/v1\",\"Model\":\"old\",\"Key\":\"old-key\",\"Effort\":\"low\"}");
+    var both=WorldSettings.LoadSaved(unified);Check(both.Llm.Key=="old-key"&&both.Llm.Effort=="low","Legacy migration");
+    both.Hub=new HubSettings{Url="https://hub.invalid",ApiKey="hub-key",SignatureMode="disabled",Generator="auto"};
+    Check(both.Hub.Profile().Signature==GaussianSplat.Core.Remote.SignaturePolicy.Disabled,"Explicit signature mode");
+    both.Save(unified);Check(!File.Exists(legacy),"Legacy removed after successful save");
+    var loaded=WorldSettings.LoadSaved(unified);Check(loaded.Llm.Key=="old-key"&&loaded.Hub.ApiKey=="hub-key"&&loaded.Hub.VerifyTls&&loaded.Llm.VerifyTls,"Unified roundtrip");
+    using(var json=JsonDocument.Parse(File.ReadAllText(unified))){Check(json.RootElement.GetProperty("llm").GetProperty("reasoningEffort").GetString()=="low"&&json.RootElement.GetProperty("hub").GetProperty("apiKey").GetString()=="hub-key","Unified JSON names");}
+    loaded.Hub.SignatureMode="required";await Throws<System.IO.InvalidDataException>(()=>{_=loaded.Hub.Profile();return Task.CompletedTask;});
+    loaded.Hub.SignatureMode="optional";loaded.Hub.ApiKey="";loaded.Save(unified);Check(WorldSettings.LoadSaved(unified).Hub.ApiKey=="","Clear Hub key");
+    if(OperatingSystem.IsLinux())Check(File.GetUnixFileMode(unified)==(UnixFileMode.UserRead|UnixFileMode.UserWrite),"Unified private file");
+}finally{Directory.Delete(Path.GetDirectoryName(unified)!,true);}
+Console.WriteLine("PASS: AIWorld unified settings, migration and Hub profile");
 var transcript=new DialogueTranscript();for(int i=0;i<45;i++)transcript.Add("You",i.ToString());Check(transcript.Count==40&&transcript.At(0)=="You: 5","Bounded transcript");transcript.Clear();Check(transcript.Count==0,"Clear transcript");
 using(var probe=new WorldDialogue(new WorldTools(world,false),"https://llm.invalid/v1","example","test",handler:new ProbeMock())){Check((await probe.TestConnectionAsync(default)).Contains("HTTP 200"),"Read-only probe");}
 Console.WriteLine("PASS: AIWorld settings, transcript and read-only LLM probe");

@@ -69,3 +69,25 @@ Hub settings still come from the existing environment convention; Test Hub
 checks the current connection. Hub progress appears in the Object panel.
 No change to TLS or signature defaults. Japanese glyphs/IME and actual XR
 layout still require device verification. Voice is not included yet.
+
+## dev6-fix1: unified settings (supersedes dev6 paths above)
+
+Open LLM settings and Hub settings in the corresponding panels. Both Save
+buttons write the same `~/.config/gaussian-ai-world/settings.json` with `llm`
+and `hub` sections, including keys. A legacy llm.json is read only when the
+unified file is absent; successful Save removes that obsolete file. LLM Apply
+still takes effect immediately; Hub settings take effect after restart to
+avoid changing origin or trust policy during pending jobs. Save does not
+cancel or move server jobs. Clear the Hub URL and restart without --hub for
+local mode. A configured Hub URL enables Hub mode without --hub. Invalid Hub
+settings leave the local fixture available so the settings can be repaired.
+Test draft Hub reads /v1/info and, with a key, /v1/generators; it does not submit
+jobs. An advertised generator is not proof of inference readiness.
+
+GS_LLM_URL and GS_HUB_URL independently select their environment profiles;
+unset them to use saved settings. Explicit --model/--service override saved
+values. Both TLS switches default ON; OFF is development-only and insecure.
+Signature defaults Optional; signed assets still require a trusted PEM unless
+Disabled is explicitly selected. SHA-256 remains enabled. Use the Hub URL
+without /v1, the LLM base URL with /v1 where applicable. API keys are plaintext
+in the private file (0600 on Linux/macOS); do not share it or embed in builds.
