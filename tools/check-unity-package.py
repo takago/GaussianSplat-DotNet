@@ -37,10 +37,10 @@ with tempfile.TemporaryDirectory(prefix='gaussian-upm-test-') as tmp:
     def run(ok=True, *args):
         r = subprocess.run([sys.executable, str(repo/'tools/unity-package.py'), '--no-build', *args], capture_output=True, text=True)
         assert (r.returncode == 0) == ok, r.stdout+r.stderr
-    run(); output = repo/'dist/jp.takago.gaussiansplat-0.3.2.tgz'; original = output.read_bytes()
+    run(); output = repo/'dist/jp.takago.gaussiansplat-0.3.3.tgz'; original = output.read_bytes()
     with tarfile.open(output) as tf:
         names = set(tf.getnames()); manifest = json.load(tf.extractfile('package/package.json'))
-        assert manifest['version'] == '0.3.2' and manifest['name'] == 'jp.takago.gaussiansplat'
+        assert manifest['version'] == '0.3.3' and manifest['name'] == 'jp.takago.gaussiansplat'
         assert manifest['samples'][0]['path'] == 'Samples~/Examples'
         assert 'package/Samples~/Examples/Runtime/GaussianSummoningExample.cs' in names
         assert tf.extractfile('package/Samples~/Examples/Models/README.md').read() == (repo/'samples/GLB/README.md').read_bytes()
@@ -72,10 +72,20 @@ with tempfile.TemporaryDirectory(prefix='gaussian-upm-test-') as tmp:
     run(ok=False); assert output.read_bytes() == original; lock.write_text(old)
     # Compatibility flag produces the identical full preview.
     run(True,'--aiworld-preview'); assert output.read_bytes() == original
-    preview=repo/'dist/jp.takago.gaussiansplat-0.3.2.tgz'
+    preview=repo/'dist/jp.takago.gaussiansplat-0.3.3.tgz'
     with tarfile.open(preview) as tf:
         names=set(tf.getnames());assert 'package/Runtime/World/GaussianWorldController.cs' in names
         assert 'package/Runtime/Plugins/GaussianAIWorld.Shared.dll' in names
+        for name in ('GaussianWorldSettingsWindow.cs','GaussianWorldSceneMenu.cs','GaussianSplat.Unity.World.Editor.asmdef'):
+            assert 'package/Editor/World/'+name in names
+            assert 'package/Editor/World/'+name+'.meta' in names
+        editor_asm=json.load(tf.extractfile('package/Editor/World/GaussianSplat.Unity.World.Editor.asmdef'))
+        assert editor_asm['includePlatforms']==['Editor'] and 'GaussianSplat.Unity.Voice' in editor_asm['references']
+        scene_menu=tf.extractfile('package/Editor/World/GaussianWorldSceneMenu.cs').read().decode()
+        assert 'Gaussian AI World (Text)' in scene_menu and 'Gaussian AI World (Voice)' in scene_menu
+        assert 'SaveCurrentModifiedScenesIfUserWantsTo' in scene_menu
+        assert 'SRD.Core' not in scene_menu and 'SRD.Core' not in tf.extractfile('package/Editor/World/GaussianWorldSettingsWindow.cs').read().decode()
+
         assert 'package/Samples~/SRD/Runtime/SRDLocalProbe.cs' in names
         assert 'package/Samples~/Examples/Models/summoning-circle-flat.glb' in names
         for name in ('GaussianVoiceDialogue.cs','GaussianVoiceTools.cs','GaussianSplat.Unity.Voice.asmdef'):

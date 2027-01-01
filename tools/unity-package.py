@@ -165,6 +165,8 @@ def stage(package):
         copy(ROOT / f'samples/{assembly}/bin/Release/netstandard2.1/{assembly}.dll',package / 'Runtime/Plugins' / (assembly+'.dll'))
     copy_glob(ROOT/'samples/Unity.AIWorld/Runtime','*.cs',package/'Runtime/World')
     copy_glob(ROOT/'samples/Unity.AIWorld/Voice','*.cs',package/'Runtime/Voice')
+    copy_glob(ROOT/'samples/Unity.AIWorld/Editor','*.cs',package/'Editor/World')
+    copy(ROOT/'samples/Unity.AIWorld/Editor/GaussianSplat.Unity.World.Editor.asmdef',package/'Editor/World/GaussianSplat.Unity.World.Editor.asmdef')
     copy(UNITY/'UPM/GaussianSplat.Unity.Voice.asmdef',package/'Runtime/Voice/GaussianSplat.Unity.Voice.asmdef')
     copy(ROOT/'samples/Unity.AIWorld/DEV16.ja.md',package/'Samples~/AIWorld/README.ja.md')
     copy(ROOT/'samples/Unity.AIWorld/API.ja.md',package/'Samples~/AIWorld/API.ja.md')

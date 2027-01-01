@@ -1,0 +1,7 @@
+{
+  "name": "GaussianSplat.Unity.World.Editor",
+  "rootNamespace": "GaussianSplat.Unity",
+  "references": ["GaussianSplat.Unity", "GaussianSplat.Unity.Voice", "VoiceEngine.Runtime", "GaussianSplat.Unity.Editor"],
+  "includePlatforms": ["Editor"],
+  "autoReferenced": true
+}

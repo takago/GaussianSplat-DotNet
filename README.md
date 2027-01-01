@@ -1,9 +1,9 @@
 # GaussianSplat-DotNet
 
-**v0.3.2 — a C# / HLSL Gaussian splatting library for StereoKit (Linux / Meta Quest) and Unity 6 URP (desktop).**
+**v0.3.3 — a C# / HLSL Gaussian splatting library for StereoKit (Linux / Meta Quest) and Unity 6 URP (desktop).**
 Shared C# data processing, CPU sorting, adaptive Object selection, GLB animation and verified Hub communication. StereoKit and Unity are separate backends; neither requires MotionAI. The Unity UPM requires VoiceEngine 0.4.1 for shared managed dependencies and optional voice APIs; the StereoKit renderer remains independent.
 
-[日本語](README.ja.md) | [Previous Quest APK](https://github.com/takago/GaussianSplat-DotNet/releases/download/v0.2.13/GaussianSplat-Viewer-v0.2.13-arm64.apk) | [Release](https://github.com/takago/GaussianSplat-DotNet/releases/tag/v0.3.2) | [Library guide](docs/LIBRARY.md)
+[日本語](README.ja.md) | [Previous Quest APK](https://github.com/takago/GaussianSplat-DotNet/releases/download/v0.2.13/GaussianSplat-Viewer-v0.2.13-arm64.apk) | [Release](https://github.com/takago/GaussianSplat-DotNet/releases/tag/v0.3.3) | [Library guide](docs/LIBRARY.md)
 
 - PLY/SPLAT/SPZ v4 (extension-free): adaptive Scene and Object selection in the unified Viewer; self-contained Gaussian GLB: static geometry and node TRS animation.
 - Predictive Screen Area selection for dynamic scenes: Directional prefetch, shared Jacobian projection and fixed-capacity top-K heap; Fast/Legacy, Dual camera and OFF remain available to developers through settings and the library API.
@@ -12,9 +12,9 @@ Shared C# data processing, CPU sorting, adaptive Object selection, GLB animation
 - Shared renderer library and Linux viewer; existing explicit legacy and benchmark routes remain available.
 
 
-## What is new in v0.3.2
+## What is new in v0.3.3
 
-v0.3.2 fixes importing SRD samples without the Sony SDK. It retains the unified Unity package introduced in v0.3.1: World and voice APIs are included together. LLM sessions, voice connections, GUI and magic-circle effects remain optional at runtime. Use the Hub REST API with Hub v0.7.10 or later. A bare `GaussianWorldController` starts no LLM or audio session.
+v0.3.3 adds Edit-mode connection settings, Inspector links and automatic text/voice demo scenes. It retains v0.3.2 SDK-free SRD sample imports. It retains the unified Unity package introduced in v0.3.1: World and voice APIs are included together. LLM sessions, voice connections, GUI and magic-circle effects remain optional at runtime. Use the Hub REST API with Hub v0.7.10 or later. A bare `GaussianWorldController` starts no LLM or audio session.
 
 | Sample | Target | Status before release packaging |
 |---|---|---|
@@ -22,9 +22,9 @@ v0.3.2 fixes importing SRD samples without the Sony SDK. It retains the unified 
 | [Unity.AIWorld](samples/Unity.AIWorld/API.ja.md) | Unity 6 URP desktop | Non-voice source installation tested |
 | [Unity.SRD](samples/Unity.SRD/README.md) | Sony SRD, Windows | Experimental, hardware not tested |
 
-Unity voice and SRD stereo rendering have not been accepted. AI World is not a Quest APK; the separate existing Quest Viewer is retained. See the [AI World guide](samples/Unity.AIWorld/DEV16.ja.md) and [release checklist](docs/V032-RELEASE-CHECK.md). The single UPM includes World and voice APIs and both SRD samples. SRD samples can be imported without Sony SDK; only enable `GAUSSIANSPLAT_SRD` after installing the SDK (and importing SRD Local). Unity voice acceptance is required before v0.3.2 publication. SRD hardware remains experimental.
+Unity voice and SRD stereo rendering have not been accepted. AI World is not a Quest APK; the separate existing Quest Viewer is retained. See the [AI World guide](samples/Unity.AIWorld/DEV16.ja.md) and [release checklist](docs/V033-RELEASE-CHECK.md). The single UPM includes World and voice APIs and both SRD samples. SRD samples can be imported without Sony SDK; only enable `GAUSSIANSPLAT_SRD` after installing the SDK (and importing SRD Local). Unity voice acceptance is required before v0.3.3 publication. SRD hardware remains experimental.
 
-**Updating from v0.3.1:** remove or back up previously imported SRD sample folders outside `Assets`, then reimport from v0.3.2. Do not keep duplicate versions of other imported samples. Unity package updates do not replace copied samples.
+**Updating from v0.3.1 or earlier:** remove or back up previously imported SRD sample folders outside `Assets`, then reimport from v0.3.3. Do not keep duplicate versions of other imported samples. Unity package updates do not replace copied samples.
 
 
 ## Developer samples
@@ -46,10 +46,10 @@ Create a **Unity 6 Universal 3D (URP)** project. In Package Manager, select **+ 
 
 ```text
 https://github.com/takago/VoiceEngine-DotNet.git#upm-v0.4.1
-https://github.com/takago/GaussianSplat-DotNet.git#upm-v0.3.2
+https://github.com/takago/GaussianSplat-DotNet.git#upm-v0.3.3
 ```
 
-Import the **Examples** sample. For voice, attach `GaussianVoiceDialogue` to the same GameObject as `GaussianAIWorldExample`; press Start voice only after configuring the connection. For Hub access, open **GaussianSplat > Hub Settings**, enter the HTTPS URL and API key, test and save; no environment variables are needed. The optional tgz and local build route remain available in the [Unity guide](docs/UNITY.md). Choose **GaussianSplat > Samples > Robot animation**, then Play. Hub Objects, Text to 3D and Image to 3D are available in the same menu. Existing source-installed Unity projects should use `bash samples/Unity.Animation/install.sh --update /path/to/project` instead, preserving GUIDs; do not combine installation methods.
+For AI World, open **GaussianSplat > AI World Connection Settings** before Play, configure and save Hub plus Text LLM or Realtime voice, and use **GaussianSplat > Samples > Gaussian AI World (Text)** or **(Voice)**. These two demos need no Examples import. Press Play, then Start voice explicitly for the voice demo. Import **Examples** for the other renderer demos. For Hub access, open **GaussianSplat > Hub Settings**, enter the HTTPS URL and API key, test and save; no environment variables are needed. The optional tgz and local build route remain available in the [Unity guide](docs/UNITY.md). Choose **GaussianSplat > Samples > Robot animation**, then Play. Hub Objects, Text to 3D and Image to 3D are available in the same menu. Existing source-installed Unity projects should use `bash samples/Unity.Animation/install.sh --update /path/to/project` instead, preserving GUIDs; do not combine installation methods.
 
 ```csharp
 using GaussianSplat.Unity;
@@ -62,7 +62,7 @@ The file paths may be local SPZ/PLY/SPLAT or supported GLB; `Destroy(model.gameO
 
 ## AI World in an existing Unity application
 
-In a fresh URP project with the standard UPM, add `GaussianWorldController` to a GameObject and assign the Gaussian shader. Optionally add `GaussianWorldPanel` for Hub settings, or configure `WorldSettings` in Awake. Wait for `IsReady` and call from the main thread:
+In a fresh URP project with the standard UPM, add `GaussianWorldController` to a GameObject and assign the Gaussian shader. Use the AI World connection window before Play, or configure `WorldSettings` in Awake. `GameObject > GaussianSplat > World Controller` adds a bare controller without replacing the current scene. Wait for `IsReady` and call from the main thread:
 
 ```csharp
 var cat = await world.GenerateAndSummonAsync("Cat", "A white kitten",
@@ -78,7 +78,7 @@ Use the [API guide](samples/Unity.AIWorld/API.ja.md) for initialization, namespa
 Install .NET 10 SDK, make, bash, Python 3, NumPy and working graphics drivers.
 
 ```sh
-git clone --branch v0.3.2 https://github.com/takago/GaussianSplat-DotNet.git
+git clone --branch v0.3.3 https://github.com/takago/GaussianSplat-DotNet.git
 cd GaussianSplat-DotNet
 make build
 ./run.sh --server-viewer
@@ -101,7 +101,7 @@ adb install -r GaussianSplat-Viewer-v0.2.13-arm64.apk
 Updating an existing installation requires the same signing key. To build from source instead, install the .NET 10 Android workload and Android SDK/JDK. Clone the repository for the build and model-transfer scripts:
 
 ```sh
-git clone --branch v0.3.2 https://github.com/takago/GaussianSplat-DotNet.git
+git clone --branch v0.3.3 https://github.com/takago/GaussianSplat-DotNet.git
 cd GaussianSplat-DotNet
 ```
 
@@ -172,7 +172,7 @@ Exact old Fast presets upgrade to Fast; exact old Balanced/High presets upgrade 
 
 Choose Object quality at load time. LocalCoverageFineAdaptive retains all valid Gaussians without scale correction if they fit. Only distinct feasible budgets are offered; small models use Full automatically and GLB must fit in full. Pickers show source counts, not retained draw counts. Capacity and device memory can limit loading. Optional capacity controls are collapsed by default. See [Object quality policy](docs/V021-OBJECT-QUALITY.md).
 
-APK: `dist/GaussianSplat-Viewer-v0.3.2-arm64.apk`; app ID `jp.takago.gaussiansplat.viewer`.
+APK: `dist/GaussianSplat-Viewer-v0.3.3-arm64.apk`; app ID `jp.takago.gaussiansplat.viewer`.
 
 ## GaussianArt samples
 

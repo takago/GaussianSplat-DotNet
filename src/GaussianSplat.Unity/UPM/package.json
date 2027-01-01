@@ -1,6 +1,6 @@
 {
   "name": "jp.takago.gaussiansplat",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "displayName": "GaussianSplat-DotNet",
   "description": "C# Gaussian Object loading, GLB animation and policy-based verified Hub access for Unity 6 URP. Requires an existing URP project.",
   "unity": "6000.0",
@@ -9,7 +9,7 @@
     "name": "Takago Laboratory, Kanazawa Institute of Technology",
     "url": "https://github.com/takago"
   },
-  "documentationUrl": "https://github.com/takago/GaussianSplat-DotNet/blob/v0.3.2/docs/UNITY.md",
+  "documentationUrl": "https://github.com/takago/GaussianSplat-DotNet/blob/v0.3.3/docs/UNITY.md",
   "dependencies": {
     "com.unity.nuget.newtonsoft-json": "3.2.2",
     "jp.takago.voiceengine": "0.4.1"

@@ -12,7 +12,9 @@ public sealed class GaussianWorldPanel : MonoBehaviour
 {
     public GaussianWorldController controller;
     public Font dialogueFont;
+    public enum Tab { Chat, Objects, Library, Settings }
     [Range(300,600)] public int panelWidth=430;
+    public Tab initialTab=Tab.Chat;
     private static readonly int[] Budgets={50000,100000,200000,300000,500000};
     private Font ownedFont;
     private GUIStyle label,input,button;
@@ -48,7 +50,7 @@ public sealed class GaussianWorldPanel : MonoBehaviour
         float width=Mathf.Min(panelWidth,Mathf.Max(100,Screen.width-24));
         GUILayout.BeginArea(new Rect(12,12,width,collapsed?42:Mathf.Max(80,Screen.height-24)),GUI.skin.box);
         try{
-            GUILayout.BeginHorizontal();GUILayout.Label("Gaussian AI World  /  v0.3.2");
+            GUILayout.BeginHorizontal();GUILayout.Label("Gaussian AI World  /  v0.3.3");
             if(GUILayout.Button(collapsed?"Show":"Hide",GUILayout.Width(58)))collapsed=!collapsed;
             GUILayout.EndHorizontal();if(collapsed)return;
             if(controller==null){Label("Assign a GaussianWorldController.");return;}
@@ -56,7 +58,7 @@ public sealed class GaussianWorldPanel : MonoBehaviour
             if(!string.IsNullOrEmpty(status))Label(status);
             if(!string.IsNullOrEmpty(controller.CircleStatus))Label(controller.CircleStatus);
             if(!controller.IsReady){Label("Session unavailable. Restart Play after checking configuration.");return;}
-            if(!initialTabSet){initialTabSet=true;if(!controller.UsesExplicitConfiguration&&!controller.IsHubMode&&controller.NextMode=="Hub")tab=3;}
+            if(!initialTabSet){initialTabSet=true;tab=Mathf.Clamp((int)initialTab,0,3);if(!controller.UsesExplicitConfiguration&&!controller.IsHubMode&&controller.NextMode=="Hub")tab=3;}
             tab=GUILayout.Toolbar(tab,new[]{"Chat","Objects","Library","Settings"});
             scroll=GUILayout.BeginScrollView(scroll);
             try{switch(tab){case 0:DrawChat();break;case 1:DrawObjects();break;case 2:DrawLibrary();break;case 3:DrawSettings();break;}}

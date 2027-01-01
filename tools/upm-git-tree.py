@@ -56,7 +56,7 @@ def load(archive, version):
             or manifest.get('version') != version
             or not any(s.get('path') == 'Samples~/Examples' for s in manifest.get('samples', []))):
         raise ValueError('UPM manifest does not match release version/sample contract')
-    if version in ('0.3.1', '0.3.2'):
+    if version in ('0.3.1', '0.3.2', '0.3.3'):
         voice_required = {'Runtime/Voice/GaussianSplat.Unity.Voice.asmdef',
                           'Runtime/Voice/GaussianVoiceDialogue.cs', 'Runtime/Voice/GaussianVoiceTools.cs',
                           'Runtime/Plugins/GaussianAIWorld.Shared.dll', 'Runtime/Plugins/GaussianAIWorld.Hub.Unity.dll'}
@@ -66,6 +66,10 @@ def load(archive, version):
             raise ValueError('VoiceEngine owns its DLLs and Unsafe; duplicate dependency')
     elif 'Runtime/Plugins/System.Runtime.CompilerServices.Unsafe.dll' not in files:
         raise ValueError('Missing Unsafe for legacy UPM')
+    if version == '0.3.3':
+        required_editor = {'Editor/World/GaussianWorldSettingsWindow.cs', 'Editor/World/GaussianWorldSceneMenu.cs', 'Editor/World/GaussianSplat.Unity.World.Editor.asmdef'}
+        if required_editor - files.keys():
+            raise ValueError('Missing AI World Editor setup')
     return files
 
 

@@ -1,6 +1,6 @@
 # Gaussian AI World — StereoKit desktop
 
-**v0.3.2:** Linux desktop basic and voice dialogue tested by maintainer with VoiceEngine v0.4.0 before release packaging; regression with v0.4.1 is a release gate. AI World is not an Android APK. The historical dev notes below document the evolution; see the latest voice section for current options. `--no-effects` disables the optional summoning effect.
+**v0.3.3:** Linux desktop basic and voice dialogue tested by maintainer with VoiceEngine v0.4.0 before release packaging; regression with v0.4.1 is a release gate. AI World is not an Android APK. The historical dev notes below document the evolution; see the latest voice section for current options. `--no-effects` disables the optional summoning effect.
 
 ```sh
 make build  # first time or after shader changes

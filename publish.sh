@@ -2,7 +2,7 @@
 # Stable release: atomic fast-forward of main/upm and creation of immutable tags.
 set -Eeuo pipefail
 repo=takago/GaussianSplat-DotNet
-tag=v0.3.2
+tag=v0.3.3
 upm_tag=upm-$tag
 apk=dist/GaussianSplat-Viewer-$tag-arm64.apk
 upm=dist/jp.takago.gaussiansplat-${tag#v}.tgz
@@ -62,27 +62,27 @@ if [[ $mode == --check-origin ]]; then
   git ls-remote --exit-code "$(git remote get-url --push origin)" refs/heads/main >/dev/null
   echo 'Origin connectivity: PASS'; exit 0
 fi
-base=$(git rev-parse --verify 'refs/tags/v0.3.1^{commit}') || fail 'Missing v0.3.1 base tag; fetch the official tag'
+base=$(git rev-parse --verify 'refs/tags/v0.3.2^{commit}') || fail 'Missing v0.3.2 base tag; fetch the official tag'
 check_tree(){
   [[ -n $(git branch --show-current) ]] || fail 'Expected a named branch'
   for x in rebase-apply rebase-merge MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD; do [[ ! -e $(git rev-parse --git-path "$x") ]] || fail 'Finish pending Git operation'; done
   [[ -z $(git status --porcelain) ]] || fail 'Commit/review working-tree changes before release'
-  [[ $(git rev-parse 'refs/tags/v0.3.1^{commit}') == "$base" ]] || fail 'Unexpected v0.3.1 tag'
-  git merge-base --is-ancestor "$base" HEAD || fail 'HEAD not based on v0.3.1'
+  [[ $(git rev-parse 'refs/tags/v0.3.2^{commit}') == "$base" ]] || fail 'Unexpected v0.3.2 tag'
+  git merge-base --is-ancestor "$base" HEAD || fail 'HEAD not based on v0.3.2'
   git diff --check "$base" HEAD
   python3 - <<'PY'
 import xml.etree.ElementTree as E, subprocess, sys, json
-assert E.parse('Directory.Build.props').findtext('.//Version')=='0.3.2'
+assert E.parse('Directory.Build.props').findtext('.//Version')=='0.3.3'
 for name in ('GaussianAIWorld.Shared', 'GaussianAIWorld.Hub.Unity', 'GaussianAIWorld.Hub', 'StereoKit.AIWorld'):
-    assert E.parse(f'samples/{name}/{name}.csproj').findtext('.//Version')=='0.3.2'
+    assert E.parse(f'samples/{name}/{name}.csproj').findtext('.//Version')=='0.3.3'
 voice=E.parse('samples/StereoKit.AIWorld/StereoKit.AIWorld.csproj')
 for name in ('VoiceEngine.Core','VoiceEngine.StereoKit'):
     assert [e.get('Version') for e in voice.findall('.//PackageReference') if e.get('Include')==name]==['0.4.1']
 p=E.parse('samples/StereoKit.Viewer.Android/StereoKit.Viewer.Android.csproj')
-assert p.findtext('.//ApplicationDisplayVersion')=='0.3.2' and int(p.findtext('.//ApplicationVersion'))==42
+assert p.findtext('.//ApplicationDisplayVersion')=='0.3.3' and int(p.findtext('.//ApplicationVersion'))==43
 assert p.findtext('.//ApplicationId')=='jp.takago.gaussiansplat.viewer'
 upm=json.load(open('src/GaussianSplat.Unity/UPM/package.json'))
-assert upm['name']=='jp.takago.gaussiansplat' and upm['version']=='0.3.2'
+assert upm['name']=='jp.takago.gaussiansplat' and upm['version']=='0.3.3'
 assert upm['dependencies']['jp.takago.voiceengine']=='0.4.1'
 files=subprocess.check_output(['git','ls-files','-z']).decode().split('\0')
 for name in ('magic-circle.glb','magic-circle-namuamidabutsu.glb','summoning-circle-flat.glb'):
@@ -133,7 +133,7 @@ if [[ $mode == prepare ]]; then
   record > "$state.tmp"; mv "$state.tmp" "$state"
   echo 'Prepared locally; nothing pushed.'; cat "$state"
   echo "Local Unity Git URL: ${preview_url}#upm"
-  echo 'See docs/V032-RELEASE-CHECK.md. Test the exact single UPM including Unity voice and StereoKit voice v0.4.1; optional APK must be device-tested.'
+  echo 'See docs/V033-RELEASE-CHECK.md. Test the exact single UPM including Unity voice and StereoKit voice v0.4.1; optional APK must be device-tested.'
   exit 0
 fi
 command -v gh >/dev/null || fail 'GitHub CLI required'
@@ -149,17 +149,17 @@ for ref in "$tag" "$upm_tag"; do
   [[ -z $(git ls-remote "$push_url" "refs/tags/$ref") ]] || fail "Push endpoint tag exists: $ref"
 done
 # Confirm official stable base tag and both fetch/push endpoints.
-remote_base=$(git ls-remote origin 'refs/tags/v0.3.1' 'refs/tags/v0.3.1^{}')
-[[ -n $remote_base && $remote_base == "$(git ls-remote "$push_url" 'refs/tags/v0.3.1' 'refs/tags/v0.3.1^{}')" ]] || fail 'Stable tag differs between endpoints'
-peeled=$(awk '$2=="refs/tags/v0.3.1^{}"{print $1}' <<< "$remote_base")
-if [[ -z $peeled ]]; then peeled=$(awk '$2=="refs/tags/v0.3.1"{print $1}' <<< "$remote_base"); fi
+remote_base=$(git ls-remote origin 'refs/tags/v0.3.2' 'refs/tags/v0.3.2^{}')
+[[ -n $remote_base && $remote_base == "$(git ls-remote "$push_url" 'refs/tags/v0.3.2' 'refs/tags/v0.3.2^{}')" ]] || fail 'Stable tag differs between endpoints'
+peeled=$(awk '$2=="refs/tags/v0.3.2^{}"{print $1}' <<< "$remote_base")
+if [[ -z $peeled ]]; then peeled=$(awk '$2=="refs/tags/v0.3.2"{print $1}' <<< "$remote_base"); fi
 [[ $peeled == "$base" ]] || fail 'Local stable tag differs from official tag'
 check_tree
 [[ $(git rev-parse HEAD) == "$head" && $(record) == "$(cat "$state")" ]] || fail 'HEAD or artifacts changed'
 # Never publish over divergent or unexpected source history.
 git fetch --no-tags origin refs/heads/main
 remote_main=$(git rev-parse FETCH_HEAD)
-[[ $remote_main == "$base" ]] || fail 'Remote main differs from v0.3.1; reconcile before publishing'
+[[ $remote_main == "$base" ]] || fail 'Remote main differs from v0.3.2; reconcile before publishing'
 [[ $(git ls-remote --exit-code "$push_url" refs/heads/main | cut -f1) == "$remote_main" ]] || fail 'Fetch/push main differs'
 git merge-base --is-ancestor "$remote_main" "$head" || fail 'Remote main diverges'
 # Preserve the existing UPM branch history and use the exact prepared tarball.

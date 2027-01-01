@@ -105,6 +105,12 @@ printf '%s\n' "$upm_commit"
     added=[(n,b'fake') for n in voice_files]
     archive(added,mutate=lambda es:unified(es,'0.3.1')); load(arc,'0.3.1')
     archive(added,mutate=unified); load(arc,'0.3.2')
+    editor=[('Editor/World/'+n,b'fake') for n in ('GaussianWorldSettingsWindow.cs','GaussianWorldSceneMenu.cs','GaussianSplat.Unity.World.Editor.asmdef')]
+    archive(added+editor,mutate=lambda es:unified(es,'0.3.3')); load(arc,'0.3.3')
+    archive(added,mutate=lambda es:unified(es,'0.3.3'))
+    try: load(arc,'0.3.3')
+    except ValueError: pass
+    else: raise AssertionError('Missing World Editor setup accepted')
     for extra in ([('Runtime/Plugins/VoiceEngine.Core.dll',b'bad')], [('Runtime/Plugins/System.Runtime.CompilerServices.Unsafe.dll',b'bad')]):
         if 'Unsafe' in extra[0][0]:
             archive(added,mutate=lambda es:unified(es)+extra)
