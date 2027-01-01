@@ -29,6 +29,21 @@ VoiceWorldSession? voiceSession=null;
 Task? voiceStopping=null;
 #endif
 try{
+    // Create the font on the StereoKit frame thread, once, not once per label/frame.
+    var preferredFont=Environment.GetEnvironmentVariable("GS_AI_WORLD_FONT");
+    TextStyle? japaneseStyle=null;
+    try{
+        var fontPaths=JapaneseFontPaths.Candidates(preferredFont,AppContext.BaseDirectory,assets.Shaders,
+            Directory.GetCurrentDirectory(),JapaneseFontPaths.SystemPaths);
+        foreach(var path in fontPaths){
+            var font=Font.FromFile(path);
+            if(font==null)continue;
+            japaneseStyle=TextStyle.FromFont(font,.012f,new Color(1,1,1,1));
+            Console.WriteLine("AI World UI font: "+path);
+            break;
+        }
+    }catch(Exception e){Console.Error.WriteLine("AI World font: "+e.GetType().Name);}
+    if(!japaneseStyle.HasValue)Console.Error.WriteLine("Japanese UI font not loaded. Install fonts-ipafont-gothic or set GS_AI_WORLD_FONT.");
     var registry=new WorldRegistry(4);
     string hubProgress="";
     IWorldContent content=new LocalWorldContent(assets.Robot);
@@ -56,7 +71,10 @@ try{
         if(!placed){var h=Input.Head;ground=h.position.y-1.6f;panel=new Pose(h.position+h.Forward*.65f,h.orientation);chatPanel=new Pose(h.position+h.Forward*.65f+h.orientation*new Vec3(-.43f,0,0),h.orientation);placed=true;if(initialContent!=Guid.Empty&&hub)Run(()=>world.SummonAsync(initialContent,"Recovered Object",Spawn(),1,cancel.Token));}
         backend.Step(info.displayWidth,info.displayHeight);
         foreach(var task in tasks.ToArray())if(task.IsCompleted){if(task.IsFaulted){var error=task.Exception!.InnerException!;status=error is WorldStageException?error.Message:error.GetType().Name;Console.WriteLine(status);}else if(task.IsCanceled)status="Cancelled";else status="Operation completed";tasks.Remove(task);}
+        if(japaneseStyle.HasValue)UI.PushTextStyle(japaneseStyle.Value);
+        try{
         UI.WindowBegin("AI World Dialogue",ref chatPanel,new Vec2(.40f,0));
+        if(japaneseStyle.HasValue)UI.Label("日本語表示：こんにちは，召喚．");
         if(chatting!=null&&chatting.IsCompleted){answer=chatting.IsCanceled?"Cancelled; inspect world state.":chatting.IsFaulted?chatting.Exception!.GetBaseException().Message:chatting.Result;transcript.Add("AI",answer);historyIndex=transcript.Count-1;historyPage=0;chatting=null;chatCancel?.Dispose();chatCancel=null;}
         bool voiceActive=false;
 #if AIWORLD_VOICE
@@ -95,7 +113,7 @@ try{
             if(!voiceSession.GenerationAvailable&&voiceSession.Idle&&UI.Button("Allow next generation"))voiceSession.Arm();
             UI.Label("Generation grant: "+(voiceSession.GenerationAvailable?"one available":"used"));
             string Tail(string value)=>value.Length>240?value.Substring(value.Length-240):value;
-            UI.Label("Voice You: "+Tail(voiceSession.UserText));UI.Label("Voice AI: "+Tail(voiceSession.AssistantText));
+            UI.Text("Voice You: "+Tail(voiceSession.UserText),TextAlign.TopLeft);UI.Text("Voice AI: "+Tail(voiceSession.AssistantText),TextAlign.TopLeft);
             if(UI.Button("Stop voice")){voiceStopping=voiceSession.Stop();tasks.Add(voiceStopping);voiceSession=null;voiceStatus="Stopped; check Hub jobs if interrupted.";}
         }
 #else
@@ -106,7 +124,7 @@ try{
             if(UI.Button("Older")){historyIndex=Math.Max(0,historyIndex-1);historyPage=0;}UI.SameLine();if(UI.Button("Newer")){historyIndex=Math.Min(transcript.Count-1,historyIndex+1);historyPage=0;}
             var line=transcript.At(historyIndex);int pages=Math.Max(1,(line.Length+239)/240);historyPage=Math.Min(historyPage,pages-1);
             UI.Label($"Message {historyIndex+1}/{transcript.Count}, page {historyPage+1}/{pages}");
-            UI.Label(line.Substring(historyPage*240,Math.Min(240,line.Length-historyPage*240)));
+            UI.Text(line.Substring(historyPage*240,Math.Min(240,line.Length-historyPage*240)),TextAlign.TopLeft);
             if(UI.Button("Prev page"))historyPage=Math.Max(0,historyPage-1);UI.SameLine();if(UI.Button("Next page"))historyPage=Math.Min(pages-1,historyPage+1);
         }
         if(UI.Button("LLM settings"))showSettings=!showSettings;
@@ -159,6 +177,7 @@ try{
             if(UI.Button("Remove"))Run(()=>world.RemoveAsync(selected));
         }
         UI.WindowEnd();
+        }finally{if(japaneseStyle.HasValue)UI.PopTextStyle();}
     })){}
     return 0;
 }finally{cancel.Cancel();

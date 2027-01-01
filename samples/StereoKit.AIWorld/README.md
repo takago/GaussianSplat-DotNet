@@ -162,3 +162,18 @@ Default circle centers share one horizontal plane; rotation and scale animation
 remain. This changes neither the object placement nor summoning timing.
 Run `dotnet run -c Release --project tests/AIWorldSmoke` for CPU startup tests.
 Actual GPU appearance, voice and Unity/Quest are separate acceptance tests.
+
+## dev10: Japanese UI font (desktop)
+
+On Debian/Ubuntu/Linux Mint install `sudo apt install fonts-ipafont-gothic`
+(or use an existing Noto CJK font). The app searches for a local Japanese font
+at startup, applies one reusable style to both panels, and wraps voice/history
+text. The fixed Japanese label tests rendering independently of the voice API.
+The terminal reports the selected file. Missing fonts fall back to the default
+UI without disabling dialogue. `GS_AI_WORLD_FONT=/absolute/path/to/font.ttf`
+overrides the search. For a deployment with a locally acquired Noto Sans JP
+static TTF, place it in `samples/External/aiworld-fonts/NotoSansJP-Regular.ttf`;
+MSBuild copies it into `Fonts/` next to the executable. Font files are not
+provided in the source repository; respect their redistribution licenses and
+include their notices if distributing an app with them. Japanese IME, glyph
+coverage, actual renderer behavior and Quest/Unity remain device tests.

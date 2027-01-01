@@ -16,6 +16,16 @@ try{
     Check(defaults.Robot==robot&&defaults.Circle==circle&&defaults.Shaders==shaders,"Default startup assets independent of cwd");
     var explicitPaths=StartupAssets.Resolve(new[]{"app/BundledSamples/robot-animated.glb","app/BundledSamples/summoning-circle-flat.glb","app/Assets","--hub"},app,startupRoot);
     Check(explicitPaths==defaults,"Legacy three-path startup");
+    var fontDir=Path.Combine(app,"Fonts");Directory.CreateDirectory(fontDir);
+    var bundledFont=Path.Combine(fontDir,"NotoSansJP-Regular.ttf");File.WriteAllText(bundledFont,"");
+    var preferredFont=Path.Combine(startupRoot,"custom.ttf");File.WriteAllText(preferredFont,"");
+    var systemFont=Path.Combine(startupRoot,"system.ttf");File.WriteAllText(systemFont,"");
+    Check(JapaneseFontPaths.Candidates("custom.ttf",app,shaders,startupRoot,new[]{systemFont,bundledFont})
+        .SequenceEqual(new[]{preferredFont,bundledFont,systemFont}),"Japanese font priority and deduplication");
+    Check(JapaneseFontPaths.Candidates("missing.ttf",app,shaders,startupRoot,Array.Empty<string>())
+        .SequenceEqual(new[]{bundledFont}),"Japanese font fallback");
+    File.Delete(bundledFont);
+    Check(JapaneseFontPaths.Candidates(null,app,shaders,startupRoot,Array.Empty<string>()).Length==0,"Missing font is nonfatal");
     await Throws<ArgumentException>(()=>{StartupAssets.Resolve(new[]{"robot.glb"},app,startupRoot);return Task.CompletedTask;});
     File.Delete(Path.Combine(shaders,"gaussian.hlsl.sks"));
     await Throws<FileNotFoundException>(()=>{StartupAssets.Resolve(Array.Empty<string>(),app,startupRoot);return Task.CompletedTask;});

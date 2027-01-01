@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><OutputType>Exe</OutputType><Version>0.2.14-dev9</Version></PropertyGroup>
+  <PropertyGroup><OutputType>Exe</OutputType><Version>0.2.14-dev10</Version></PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/GaussianSplat.StereoKit/GaussianSplat.StereoKit.csproj" />
     <ProjectReference Include="../GaussianAIWorld.Hub/GaussianAIWorld.Hub.csproj" />
@@ -9,6 +9,9 @@
     <None Include="../GLB/summoning-circle-flat.glb" Link="BundledSamples/summoning-circle-flat.glb" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="../StereoKit.Viewer/bin/Release/net10.0/Assets/gaussian.hlsl.sks" Link="Assets/gaussian.hlsl.sks" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('../StereoKit.Viewer/bin/Release/net10.0/Assets/gaussian.hlsl.sks')" />
     <None Include="../StereoKit.Viewer/bin/Release/net10.0/Assets/gaussian.sks" Link="Assets/gaussian.sks" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('../StereoKit.Viewer/bin/Release/net10.0/Assets/gaussian.sks')" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="../External/aiworld-fonts/NotoSansJP-Regular.ttf" Link="Fonts/NotoSansJP-Regular.ttf" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('../External/aiworld-fonts/NotoSansJP-Regular.ttf')" />
   </ItemGroup>
   <PropertyGroup Condition="'$(AIWorldVoice)' == 'true'">
     <DefineConstants>$(DefineConstants);AIWORLD_VOICE</DefineConstants>
