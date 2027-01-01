@@ -113,7 +113,7 @@ try{
     Check(both.Hub.Profile().Signature==GaussianSplat.Core.Remote.SignaturePolicy.Disabled,"Explicit signature mode");
     both.Save(unified);Check(!File.Exists(legacy),"Legacy removed after successful save");
     var loaded=WorldSettings.LoadSaved(unified);Check(loaded.Llm.Key=="old-key"&&loaded.Hub.ApiKey=="hub-key"&&loaded.Hub.VerifyTls&&loaded.Llm.VerifyTls,"Unified roundtrip");
-    using(var json=JsonDocument.Parse(File.ReadAllText(unified))){Check(json.RootElement.GetProperty("llm").GetProperty("reasoningEffort").GetString()=="low"&&json.RootElement.GetProperty("hub").GetProperty("apiKey").GetString()=="hub-key","Unified JSON names");}
+    using(var settingsJson=JsonDocument.Parse(File.ReadAllText(unified))){Check(settingsJson.RootElement.GetProperty("llm").GetProperty("reasoningEffort").GetString()=="low"&&settingsJson.RootElement.GetProperty("hub").GetProperty("apiKey").GetString()=="hub-key","Unified JSON names");}
     loaded.Hub.SignatureMode="required";await Throws<System.IO.InvalidDataException>(()=>{_=loaded.Hub.Profile();return Task.CompletedTask;});
     loaded.Hub.SignatureMode="optional";loaded.Hub.ApiKey="";loaded.Save(unified);Check(WorldSettings.LoadSaved(unified).Hub.ApiKey=="","Clear Hub key");
     if(OperatingSystem.IsLinux())Check(File.GetUnixFileMode(unified)==(UnixFileMode.UserRead|UnixFileMode.UserWrite),"Unified private file");
