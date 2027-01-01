@@ -45,6 +45,8 @@ with tempfile.TemporaryDirectory(prefix='gaussian-upm-test-') as tmp:
         assert manifest['version'] == '0.3.0-preview1' and manifest['name'] == 'jp.takago.gaussiansplat'
         assert manifest['samples'][0]['path'] == 'Samples~/Examples'
         assert 'package/Samples~/Examples/Runtime/GaussianSummoningExample.cs' in names
+        assert tf.extractfile('package/Samples~/Examples/Models/README.md').read() == (repo/'samples/GLB/README.md').read_bytes()
+        assert b'Copyright (c) 2025 Adobe Inc.' in tf.extractfile('package/Third Party Notices/PROJECT.md').read()
         assert 'package/Samples~/Examples/Runtime/GaussianLoadBudgetControls.cs' in names
         assert 'package/Editor/GaussianHubSettingsWindow.cs' in names
         assert 'package/Editor/GaussianHubSettingsWindow.cs.meta' in names

@@ -1,6 +1,6 @@
 # Unity.SRD — Sony Spatial Reality Display sample (0.3.0-preview1 experimental)
 
-This is an optional Unity application example, not a new core library. Sony SDK 2.6.0 source/binaries are NOT redistributed. Hardware, Windows Unity compilation, camera event ordering and stereo rendering remain unverified. The example does not modify SRDManager, its cameras, URP or an existing scene's objects.
+This is an optional Unity application example, not a new core library. Sony SDK 2.6.0 source/binaries are NOT redistributed. Obtain the SDK separately and comply with the [Sony Unity plugin EULA](https://xyn.sony.net/ja/developer/spatial-reality-display/downloads/unity-plugin/eula). This repository does not grant rights to redistribute the SDK or a built SRD application; consult Sony for applicable distribution and commercial-use terms. Hardware, Windows Unity compilation, camera event ordering and stereo rendering remain unverified. The example does not modify SRDManager, its cameras, URP or an existing scene's objects.
 
 ## 準備
 

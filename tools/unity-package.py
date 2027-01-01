@@ -189,6 +189,7 @@ def stage(package, aiworld=False, voice=False):
         for folder in ('Runtime', 'Editor'):
             copy_glob(ROOT / f'samples/Unity.{sample}' / folder, '*.cs', examples / folder)
         copy(ROOT / f'samples/Unity.{sample}/README.md', examples / 'Guides' / f'{sample}.md')
+    copy(ROOT / 'samples/GLB/README.md', examples / 'Models/README.md')
     for model in MODELS:
         copy(ROOT / f'samples/GLB/{model}.glb', examples / 'Models' / f'{model}.glb')
     if aiworld:

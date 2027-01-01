@@ -38,6 +38,10 @@ Format and attribute math based on [Niantic SPZ](https://github.com/nianticlabs/
 MIT License
 
 Copyright (c) 2024 Niantic Labs
+Copyright (c) 2025 Niantic Labs
+Copyright (c) 2025 Adobe Inc.
+
+Additional file-level notices: [load-spz.cc](https://github.com/nianticlabs/spz/blob/467602e5fb483717f1b83a7cc3b63a11d1f1b6ab/src/cc/load-spz.cc) and [splat-types.h](https://github.com/nianticlabs/spz/blob/467602e5fb483717f1b83a7cc3b63a11d1f1b6ab/src/cc/splat-types.h) at the referenced commit. The MIT permission notice below applies to these attributions.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
