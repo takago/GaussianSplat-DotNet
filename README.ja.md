@@ -190,3 +190,7 @@ See [summoning sample](docs/SUMMONING.md) for Unity and StereoKit.
 ### Hubのプロンプトリファイン
 
 Text-to-3DGSの画像生成経路では `refine_prompt` を省略し，Hub側の既定動作に委ねます．Hub v0.7.7以降はHub LLMが割り当てられている場合に自動リファインします．旧Hubの既定動作は変更されません．画像アップロードとGaussianArtは従来どおりです．比較実験はHubのWebUIまたはREST APIで行えます．
+
+### AI World 開発候補 (dev16)
+
+[Unity API・音声・UPM](samples/Unity.AIWorld/DEV16.ja.md) と [Unity.SRD](samples/Unity.SRD/README.md)．実機受入前の候補．

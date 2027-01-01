@@ -213,3 +213,7 @@ See [summoning sample](docs/SUMMONING.md) for Unity and StereoKit.
 ### Hub prompt refinement
 
 Text-to-image-to-3DGS requests omit `refine_prompt`. With Hub v0.7.7 or later, the Hub automatically refines when a Hub LLM is assigned; older Hubs keep their existing default. No extra client UI or credentials are needed. Direct image uploads and GaussianArt are unchanged. For explicit refinement comparisons use Hub WebUI or REST.
+
+### AI World development preview (dev16)
+
+[Unity world/voice/UPM guide](samples/Unity.AIWorld/DEV16.ja.md) and [Unity.SRD](samples/Unity.SRD/README.md). Hardware acceptance remains pending.

@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using GaussianAIWorld;
+using Newtonsoft.Json.Linq;
 using GaussianSplat.Core;
 using GaussianSplat.Core.Remote;
 using GaussianSplat.Unity;
@@ -25,13 +26,18 @@ public class GaussianWorldController : MonoBehaviour, IWorldBackend
     public Transform worldRoot;
     [Min(0)] public float cameraEyeHeight=1.6f;
     [Range(1,64)] public int maxObjects=4;
-    public bool summoningEffect=true;
+    [Tooltip("Optional sample effect. Bare controllers default to immediate display.")]
+    public bool summoningEffect=false;
+    [Tooltip("Optional maximum rest-pose extent in world-root units (0 = disabled).")]
+    [Min(0)] public float fitModelExtent=0;
+    [Tooltip("Optional built-in text dialogue. Leave off when an external LLM or VRM owns the session.")]
+    public bool enableTextDialogue=false;
     [Tooltip("Maximum rendered Gaussians per newly loaded Object; desktop default 200k.")]
     [Range(1, 1048576)] public int objectGaussianBudget=200000;
     private const int CircleGaussianBudget=50000;
     private int ObjectBudget=>Mathf.Clamp(objectGaussianBudget,1,1048576);
     private const string Robot="GaussianSplatDotNet/robot-animated.glb", Circle="GaussianSplatDotNet/summoning-circle-flat.glb";
-    private sealed class Entry { public GaussianSplatPlayer Target,Circle; public float Started,RestRadius; public bool LoadingCircle, Installed; }
+    private sealed class Entry { public GaussianSplatPlayer Target,Circle; public float Started,RestRadius,Fit=1; public bool LoadingCircle, Installed; }
     private readonly Dictionary<Guid,Entry> entries=new Dictionary<Guid,Entry>();
     private readonly List<Task> tasks=new List<Task>();
     private readonly List<Task> circleTasks=new List<Task>();
@@ -111,7 +117,7 @@ public class GaussianWorldController : MonoBehaviour, IWorldBackend
             var cam=referenceCamera!=null?referenceCamera:Camera.main;if(cam!=null)ground=ToRegistryCoordinates(cam.transform.position).y-cameraEyeHeight;
             worldContent=content;world=new WorldOperations(registry,content,this);active=true;
             tools=new WorldTools(world,canGenerate,System.Console.WriteLine);
-            try{if(!string.IsNullOrWhiteSpace(llmSettings.Url))dialogue=llmSettings.Connect(tools);}catch(Exception e){chatStatus=e.GetType().Name;}
+            try{if(enableTextDialogue&&!string.IsNullOrWhiteSpace(llmSettings.Url))dialogue=llmSettings.Connect(tools);}catch(Exception e){chatStatus=e.GetType().Name;}
         }catch(Exception e){status="Startup: "+SafeError(e);StopSession();}
         Notify(SessionReady,active);
     }
@@ -132,6 +138,8 @@ public class GaussianWorldController : MonoBehaviour, IWorldBackend
             if(p.SourceCount>p.Count&&content.Path.EndsWith(".glb",StringComparison.OrdinalIgnoreCase))throw new InvalidOperationException("GLB exceeds budget.");
             p.Pause();if(p.ClipCount>0)p.Seek(0);
             var bounds=p.LocalBounds;e.RestRadius=bounds.center.magnitude+bounds.extents.magnitude;
+            float extent=Mathf.Max(bounds.size.x,Mathf.Max(bounds.size.y,bounds.size.z));
+            e.Fit=fitModelExtent>0&&extent>1e-6f?Mathf.Min(1,fitModelExtent/extent):1;
             e.Started=Time.unscaledTime;e.Installed=true;
         }catch{ReleasePlayer(p);e.Target=null;throw;}
     });
@@ -184,10 +192,11 @@ public class GaussianWorldController : MonoBehaviour, IWorldBackend
         var items=registry.List();foreach(var id in entries.Keys.ToArray())if(!items.Any(x=>x.InstanceId==id))Remove(id);
         foreach(var item in items){
             var e=GetEntry(item.InstanceId);var v=item.Position;var pos=new Vector3(v.X,v.Y,v.Z);var q=item.Orientation;var rot=new Quaternion(q.X,q.Y,q.Z,q.W);
+            if(!summoningEffect&&e.Circle!=null){ReleasePlayer(e.Circle);e.Circle=null;}
             if(summoningEffect&&!e.LoadingCircle&&(!e.Installed||Time.unscaledTime-e.Started<3.7f))circleTasks.Add(PrepareCircle(item.InstanceId,e));
             if(!e.Installed||e.Target==null||!e.Target.IsLoaded){if(e.Circle!=null&&e.Circle.IsLoaded){e.Circle.transform.localPosition=pos;e.Circle.SetAppearance(GaussianAppearance.Normal);}continue;}
-            var p=e.Target;float radius=e.RestRadius*item.Scale;
-            var t=Time.unscaledTime-e.Started;p.transform.localRotation=rot;p.transform.localScale=Vector3.one*item.Scale;
+            var p=e.Target;float radius=e.RestRadius*item.Scale*e.Fit;
+            var t=Time.unscaledTime-e.Started;p.transform.localRotation=rot;p.transform.localScale=Vector3.one*(item.Scale*e.Fit);
             if(summoningEffect&&t<3.7f){var f=GaussianSummoning.Evaluate(t,-radius,radius);p.transform.localPosition=pos+Vector3.up*(f.OffsetY-radius);p.SetAppearance(f.Clip?new GaussianAppearance(1,ClipPlane(pos-Vector3.up*radius)):GaussianAppearance.Normal);
                 if(e.Circle!=null&&e.Circle.IsLoaded){e.Circle.transform.localPosition=pos-Vector3.up*radius;e.Circle.SetAppearance(new GaussianAppearance(f.CircleOpacity));}}
             else{p.transform.localPosition=pos;p.SetAppearance(GaussianAppearance.Normal);if(!p.IsPlaying && p.ClipCount>0)p.Play();if(e.Circle!=null){ReleasePlayer(e.Circle);e.Circle=null;}}
@@ -266,6 +275,29 @@ public class GaussianWorldController : MonoBehaviour, IWorldBackend
         foreach(Action<string,string> callback in handler.GetInvocationList())try{callback(role,message);}catch(Exception e){Debug.LogWarning("AI World subscriber: "+e.GetType().Name);}
     }
     private void JobStarted(Guid id){jobEvents.Enqueue(id);System.Console.WriteLine("Job ID: "+id);}
+    // Optional tool binding for external dialogue owners. No LLM connection is created here.
+    public JArray GetToolSchema(){RequireActive();return (JArray)tools.Schema.DeepClone();}
+    public UserFrame CaptureUserFrame(){RequireActive();return Capture();}
+    public Task<JObject> ExecuteToolAsync(string name,string arguments,CancellationToken ct=default){
+        RequireActive();var frame=Capture();
+        return Track(WithCancellation(token=>tools.ExecuteAsync(name,arguments,frame,JobStarted,token),ct));
+    }
+    // Obtain the dispatcher on the main thread. Calls may subsequently originate on workers.
+    // Queue.Stop cancels queued requests; in-flight operations are tracked by the controller.
+    public Func<string,string,CancellationToken,Task<JObject>> CreateToolDispatcher(){
+        RequireActive();var ownerQueue=queue;
+        return async (name,args,ct)=>{
+            JObject result=null;
+            await ownerQueue.Post(async()=>{
+                ct.ThrowIfCancellationRequested();result=await ExecuteToolAsync(name,args,ct);
+            }).ConfigureAwait(false);
+            return result;
+        };
+    }
+    public VoiceSettings GetVoiceSettings(){RequireActive();var v=preferences.Voice;
+        return new VoiceSettings{Url=v.Url,Model=v.Model,ApiKey=v.ApiKey,Voice=v.Voice,Language=v.Language,TranscriptionModel=v.TranscriptionModel,VerifyTls=v.VerifyTls,GatewayExtensions=v.GatewayExtensions};
+    }
+    public void SaveVoiceSettings(VoiceSettings settings){RequireActive();if(UsesExplicitConfiguration)throw new InvalidOperationException("Host owns settings.");settings.Validate();preferences.Voice=settings;SaveSampleSettings();}
     public WorldObject[] ListObjects(){RequireActive();return registry.List();}
     public Task<ContentObject[]> SearchAsync(string query="",int offset=0,CancellationToken ct=default){
         RequireActive();return Track(WithCancellation(token=>world.SearchAsync(query,offset,token),ct));

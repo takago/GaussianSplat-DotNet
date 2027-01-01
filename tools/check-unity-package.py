@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Package layout/reproducibility tests with fake DLLs and NuGet metadata only."""
 import json
+import hashlib
+import io
 import pathlib
 import shutil
 import subprocess
@@ -11,7 +13,7 @@ import tempfile
 root = pathlib.Path(__file__).resolve().parents[1]
 with tempfile.TemporaryDirectory(prefix='gaussian-upm-test-') as tmp:
     repo = pathlib.Path(tmp) / 'repo'; repo.mkdir()
-    for folder in ('src/GaussianSplat.Unity', 'samples/Unity.Animation', 'samples/Unity.Simple', 'samples/Unity.Object', 'samples/Unity.Hub', 'samples/Unity.TextTo3D', 'samples/Unity.ImageTo3D', 'samples/GLB'):
+    for folder in ('src/GaussianSplat.Unity', 'samples/Unity.Animation', 'samples/Unity.Simple', 'samples/Unity.Object', 'samples/Unity.Hub', 'samples/Unity.TextTo3D', 'samples/Unity.ImageTo3D', 'samples/Unity.AIWorld', 'samples/Unity.SRD', 'samples/GLB'):
         shutil.copytree(root / folder, repo / folder, ignore=shutil.ignore_patterns('bin', 'obj'))
     for file in ('tools/unity-package.py', 'docs/UNITY.md', 'docs/THIRD-PARTY-NOTICES.md', 'Directory.Build.props', 'LICENSE', 'RELEASE_NOTES.md'):
         dest = repo / file; dest.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(root / file, dest)
@@ -31,8 +33,11 @@ with tempfile.TemporaryDirectory(prefix='gaussian-upm-test-') as tmp:
         libraries[name+'/'+version] = {'type':'package','path':path,'files':files}
     (core/'obj').mkdir(); (core/'obj/project.assets.json').write_text(json.dumps({'libraries':libraries,'packageFolders':{str(packages):{}}}))
     (repo / '.env').write_text('NEVER-PACK-ME'); (dlls/'Newtonsoft.Json.dll').write_text('not distributed')
-    def run(ok=True):
-        r = subprocess.run([sys.executable, str(repo/'tools/unity-package.py'), '--no-build'], capture_output=True, text=True)
+    for name in ('GaussianAIWorld.Shared','GaussianAIWorld.Hub.Unity'):
+        d=repo/'samples'/name/'bin/Release/netstandard2.1';d.mkdir(parents=True)
+        (d/(name+'.dll')).write_text('fake '+name)
+    def run(ok=True, *args):
+        r = subprocess.run([sys.executable, str(repo/'tools/unity-package.py'), '--no-build', *args], capture_output=True, text=True)
         assert (r.returncode == 0) == ok, r.stdout+r.stderr
     run(); output = repo/'dist/jp.takago.gaussiansplat-0.2.13.tgz'; original = output.read_bytes()
     with tarfile.open(output) as tf:
@@ -65,5 +70,35 @@ with tempfile.TemporaryDirectory(prefix='gaussian-upm-test-') as tmp:
     supplemental.write_bytes(license_text)
     lock=core/'obj/project.assets.json'; old=lock.read_text(); lock.write_text(old.replace('ZstdSharp.Port/0.9.1','ZstdSharp.Port/0.9.2'))
     run(ok=False); assert output.read_bytes() == original; lock.write_text(old)
+    # New variants are separate artifacts; neither replaces the stable package.
+    run(True,'--aiworld-preview')
+    preview=repo/'dist/jp.takago.gaussiansplat-0.2.14-dev16.tgz'
+    with tarfile.open(preview) as tf:
+        names=set(tf.getnames());assert 'package/Runtime/World/GaussianWorldController.cs' in names
+        assert 'package/Runtime/Plugins/GaussianAIWorld.Shared.dll' in names
+        assert 'package/Samples~/SRD/Runtime/SRDLocalProbe.cs' in names
+        assert 'package/Samples~/Examples/Models/summoning-circle-flat.glb' in names
+        assert not any('GaussianVoiceDialogue.cs' in n or 'SRDVoiceDemo.cs' in n for n in names)
+        assert 'package/Runtime/Plugins/System.Runtime.CompilerServices.Unsafe.dll' in names
+    voice=pathlib.Path(tmp)/'voice.tgz'
+    blobs={n:b'mock '+n.encode() for n in ('VoiceEngine.Core.dll','System.Text.Json.dll','System.Runtime.CompilerServices.Unsafe.dll')}
+    with tarfile.open(voice,'w:gz') as tf:
+        def add(n,b):
+            i=tarfile.TarInfo('package/'+n);i.size=len(b);tf.addfile(i,io.BytesIO(b))
+        add('package.json',json.dumps({'name':'jp.takago.voiceengine','version':'0.4.0'}).encode())
+        prefix='Runtime/Plugins/VoiceEngine/'
+        add(prefix+'manifest.json',json.dumps({'dlls':{n:hashlib.sha256(b).hexdigest() for n,b in blobs.items()}}).encode())
+        for n,b in blobs.items():add(prefix+n,b)
+    run(True,'--aiworld-preview','--voice-package',str(voice))
+    voiced=repo/'dist/jp.takago.gaussiansplat-0.2.14-dev16-voice.tgz'
+    with tarfile.open(voiced) as tf:
+        names=set(tf.getnames());manifest=json.load(tf.extractfile('package/package.json'))
+        assert manifest['dependencies']['jp.takago.voiceengine']=='0.4.0'
+        assert 'package/Samples~/Voice/Runtime/GaussianVoiceDialogue.cs' in names
+        assert 'package/Samples~/SRDVoice/Runtime/SRDVoiceDemo.cs' in names
+        assert not any(n.endswith('/System.Runtime.CompilerServices.Unsafe.dll') or n.endswith('/VoiceEngine.Core.dll') for n in names)
+        assert not any('SRDisplayUnityPlugin' in n for n in names)
+    assert output.read_bytes()==original
+    run(False,'--voice-package',str(voice))
     next(packages.rglob('*.nuspec')).unlink(); run(ok=False); assert output.read_bytes() == original
-print('PASS: mock UPM layout, DLL allowlist, dependency notices, stable GUIDs, reproducible archive, failed builds preserve old package')
+print('PASS: stable/preview/voice mock UPM layout, DLL allowlist, VoiceEngine hash manifest, dependency notices, stable GUIDs, reproducible archive, failed builds preserve old package')

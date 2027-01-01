@@ -48,7 +48,7 @@ public sealed class GaussianWorldPanel : MonoBehaviour
         float width=Mathf.Min(panelWidth,Mathf.Max(100,Screen.width-24));
         GUILayout.BeginArea(new Rect(12,12,width,collapsed?42:Mathf.Max(80,Screen.height-24)),GUI.skin.box);
         try{
-            GUILayout.BeginHorizontal();GUILayout.Label("Gaussian AI World  /  dev12");
+            GUILayout.BeginHorizontal();GUILayout.Label("Gaussian AI World  /  dev16");
             if(GUILayout.Button(collapsed?"Show":"Hide",GUILayout.Width(58)))collapsed=!collapsed;
             GUILayout.EndHorizontal();if(collapsed)return;
             if(controller==null){Label("Assign a GaussianWorldController.");return;}
@@ -79,6 +79,7 @@ public sealed class GaussianWorldPanel : MonoBehaviour
     }
     private void DrawObjects(){
         var items=controller.ListObjects();Label("Objects: "+items.Length);
+        controller.summoningEffect=GUILayout.Toggle(controller.summoningEffect,"Summoning effect (optional)");
         Label($"New object budget: {controller.GaussianBudget:N0}");
         GUILayout.BeginHorizontal();foreach(var budget in Budgets)if(GUILayout.Button((budget/1000)+"k"))Change(()=>controller.SetGaussianBudget(budget));GUILayout.EndHorizontal();
         foreach(var item in items){

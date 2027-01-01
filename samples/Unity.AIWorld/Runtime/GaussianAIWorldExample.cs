@@ -8,8 +8,10 @@ public sealed class GaussianAIWorldExample : GaussianWorldController
     [Tooltip("Optional Japanese font asset for the sample panel.")]
     public Font dialogueFont;
     public bool showExamplePanel=true;
+    private void Reset(){summoningEffect=true;enableTextDialogue=true;}
     protected override void Start()
     {
+        enableTextDialogue=true; // legacy sample, not the bare controller
         base.Start();
         if(showExamplePanel && GetComponent<GaussianWorldPanel>()==null)
         {

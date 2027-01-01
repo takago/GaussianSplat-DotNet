@@ -3,7 +3,7 @@ using GaussianSplat.Core.Remote;
 using StereoKit;
 using N=System.Numerics;
 
-const string usage="AIWorld [ROBOT.glb CIRCLE.glb ASSETS] [--xr] [--hub] [--service=UUID] [--model=auto|idol|gaussianart-static|gaussianart-animated] [--summon=CONTENT_UUID]";
+const string usage="AIWorld [ROBOT.glb CIRCLE.glb ASSETS] [--xr] [--hub] [--no-effects] [--service=UUID] [--model=auto|idol|gaussianart-static|gaussianart-animated] [--summon=CONTENT_UUID]";
 if(args.Contains("--help")){Console.WriteLine(usage);return 0;}
 StartupAssets assets;
 try{assets=StartupAssets.Resolve(args,AppContext.BaseDirectory,Directory.GetCurrentDirectory());}
@@ -51,7 +51,7 @@ try{
     if(hub){try{var profile=hubSettings.Profile();remote=new RemoteClient(profile,cache);content=new HubWorldContent(remote,service,model,x=>{Volatile.Write(ref hubProgress,x);Console.WriteLine(x);});}catch(Exception e){remote?.Dispose();remote=null;hub=false;canGenerate=false;loadStatus="Hub settings: "+e.GetType().Name;}}
 
     var shader=Shader.FromFile("gaussian.hlsl.sks")??Shader.FromFile("gaussian.sks")??throw new InvalidOperationException("Run make build.");
-    backend=new WorldBackend(registry,shader,assets.Circle,50000,!hub);
+    backend=new WorldBackend(registry,shader,assets.Circle,50000,!hub,!args.Contains("--no-effects"));
     var world=new WorldOperations(registry,content,backend);
     var tools=new WorldTools(world,canGenerate,Console.WriteLine);
     var settings=preferences.Llm;

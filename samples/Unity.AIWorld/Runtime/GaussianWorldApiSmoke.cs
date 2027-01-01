@@ -15,6 +15,7 @@ public sealed class GaussianWorldApiSmoke : MonoBehaviour
     private bool readyEvent,changedEvent,removedEvent;
     private int ownerThread;
     private Guid instance;
+    private GameObject testAnchor;
     private bool wrongThread;
     private void Awake(){
         if(controller==null)controller=GetComponent<GaussianWorldController>();
@@ -23,6 +24,8 @@ public sealed class GaussianWorldApiSmoke : MonoBehaviour
         controller.SessionReady+=OnReady;controller.ObjectChanged+=OnChanged;controller.ObjectRemoved+=OnRemoved;
         // Isolated test configuration: never writes Hub mode or credentials to disk.
         controller.ConfigureBeforeStart(new WorldSettings(),local:true);
+        if(controller.userAnchor==null){testAnchor=new GameObject("API Smoke Anchor");controller.userAnchor=testAnchor.transform;}
+        controller.summoningEffect=false;
     }
     private void CheckThread(){if(Thread.CurrentThread.ManagedThreadId!=ownerThread)wrongThread=true;}
     private void OnReady(bool ready){CheckThread();readyEvent=ready;}
@@ -38,7 +41,12 @@ public sealed class GaussianWorldApiSmoke : MonoBehaviour
         running=true;
         try{
             await Until(()=>controller.IsReady&&readyEvent);
-            Check(!controller.IsHubMode&&!controller.CanGenerate,"local policy");
+            Check(!controller.IsHubMode&&!controller.CanGenerate&&!controller.HasDialogue,"local policy / no dialogue");
+            var schema=controller.GetToolSchema();Check(schema.Count==7,"local tool schema");schema.Clear();
+            Check(controller.GetToolSchema().Count==7,"schema copy");
+            var dispatch=controller.CreateToolDispatcher();
+            var listing=await Task.Run(()=>dispatch("list_objects","{}",stop.Token));
+            Check((bool)listing["ok"],"external worker tool dispatcher");
             var results=await controller.SearchAsync("robot",ct:stop.Token);Check(results.Length==1,"local search");
             var obj=await controller.SummonAsync(results[0].Id,"API robot",new Vector3(0,.7f,2),relativeToUser:false,ct:stop.Token);
             instance=obj.InstanceId;Check(obj.ContentId==results[0].Id&&instance!=results[0].Id,"content vs instance");
@@ -58,6 +66,7 @@ public sealed class GaussianWorldApiSmoke : MonoBehaviour
     }
     private void OnDestroy(){
         stop.Cancel();if(controller!=null){controller.SessionReady-=OnReady;controller.ObjectChanged-=OnChanged;controller.ObjectRemoved-=OnRemoved;}
+        if(testAnchor!=null)Destroy(testAnchor);
         if(!running)stop.Dispose();
     }
 }

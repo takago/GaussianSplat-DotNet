@@ -57,6 +57,9 @@ public sealed class WorldOperations
     { if(contentId==Guid.Empty) throw new ArgumentException("Empty content UUID."); return RunAsync(Registry.Reserve(contentId,name,position,scale), token=>content.DownloadAsync(contentId,token),ct); }
     public Task<WorldObject> GenerateAndSummonAsync(string name,string prompt,Vector3 position,Action<Guid> jobStarted,float scale=1,CancellationToken ct=default)
     { if(string.IsNullOrWhiteSpace(prompt)||prompt.Length>4000) throw new ArgumentException("Invalid prompt."); if(jobStarted==null)throw new ArgumentNullException(nameof(jobStarted)); return RunAsync(Registry.Reserve(null,name,position,scale),token=>content.GenerateAsync(name,prompt,jobStarted,token),ct); }
+    // For ordinary C# callers, no tool schema, dialogue or generation callback is needed.
+    public Task<WorldObject> GenerateAndSummonAsync(string name,string prompt,Vector3 position,float scale=1,CancellationToken ct=default)
+        =>GenerateAndSummonAsync(name,prompt,position,_=>{},scale,ct);
     public string[] AllowedGeneratorModels => (content as IWorldGeneratorSelection)?.AllowedModels ?? Array.Empty<string>();
     public Task<WorldObject> GenerateWithModelAsync(string name,string prompt,string model,Vector3 position,Action<Guid> jobStarted,float scale=1,CancellationToken ct=default)
     {
