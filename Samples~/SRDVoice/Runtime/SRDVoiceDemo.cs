@@ -1,3 +1,5 @@
+// Sony SRD is an explicit opt-in; importing this sample without its SDK is safe.
+#if GAUSSIANSPLAT_SRD
 using UnityEngine;
 
 /// <summary>Small sample policy, not a dependency of GaussianSplat-DotNet. Explicitly start voice via the optional voice UI or host API.</summary>
@@ -20,3 +22,4 @@ public sealed class SRDVoiceDemo : MonoBehaviour
         // No automatic microphone start; the operator chooses when to connect.
     }
 }
+#endif

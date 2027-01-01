@@ -1,6 +1,6 @@
 {
   "name": "jp.takago.gaussiansplat",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "displayName": "GaussianSplat-DotNet",
   "description": "C# Gaussian Object loading, GLB animation and policy-based verified Hub access for Unity 6 URP. Requires an existing URP project. Includes World, tool and voice APIs.",
   "unity": "6000.0",
@@ -27,12 +27,12 @@
     },
     {
       "displayName": "SRD Local",
-      "description": "Requires Sony SRD Unity SDK 2.6.0; no voice.",
+      "description": "Safe to import without Sony SDK. To use: install SDK 2.6.0 and enable GAUSSIANSPLAT_SRD.",
       "path": "Samples~/SRD"
     },
     {
       "displayName": "SRD Voice",
-      "description": "Import SRD Local first. Experimental.",
+      "description": "Safe to import without Sony SDK. To use: import SRD Local and enable GAUSSIANSPLAT_SRD. Experimental.",
       "path": "Samples~/SRDVoice"
     }
   ]

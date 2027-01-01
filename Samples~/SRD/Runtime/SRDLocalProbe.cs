@@ -1,3 +1,5 @@
+// Sony SRD is an explicit opt-in; importing this sample without its SDK is safe.
+#if GAUSSIANSPLAT_SRD
 using System;
 using System.Threading;
 using System.Threading.Tasks;
@@ -34,3 +36,4 @@ public sealed class SRDLocalProbe : MonoBehaviour
     void OnDisable(){stop?.Cancel();if(loaded!=null){Destroy(loaded.gameObject);loaded=null;}}
     void OnDestroy(){stop?.Cancel();}
 }
+#endif

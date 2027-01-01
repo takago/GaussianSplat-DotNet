@@ -1,3 +1,14 @@
+# GaussianSplat-DotNet v0.3.2
+
+- Fix SDK-free Unity compilation after importing SRD Local or SRD Voice. All three SRD sample scripts compile only when `GAUSSIANSPLAT_SRD` is explicitly defined after installing the Sony SDK. The SDK is not redistributed.
+- The single UPM and VoiceEngine v0.4.1 dependency are unchanged in design. No separate voice package, no changes to rendering or voice algorithms.
+- Upgrading from v0.3.1: remove or move previously imported SRD samples outside Assets before reimporting; Unity does not update copied samples automatically. Avoid keeping duplicate versions of other imported sample scripts.
+- SRD hardware acceptance remains separate. Test the exact v0.3.2 UPM, including SDK-free sample imports and Unity voice, before publication. Optional Quest Viewer versionCode 42.
+
+See [release checklist](docs/V032-RELEASE-CHECK.md).
+
+---
+
 # GaussianSplat-DotNet v0.3.1
 
 - Single Unity UPM includes World APIs and voice runtime (`GaussianVoiceDialogue`, `GaussianVoiceTools`); no separate voice tarball or developer generation step for users.

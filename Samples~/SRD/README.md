@@ -1,12 +1,18 @@
-# Unity.SRD — Sony Spatial Reality Display sample (0.3.1 experimental)
+# Unity.SRD — Sony Spatial Reality Display sample (0.3.2 experimental)
 
 This is an optional Unity application example, not a new core library. Sony SDK 2.6.0 source/binaries are NOT redistributed. Obtain the SDK separately and comply with the [Sony Unity plugin EULA](https://xyn.sony.net/ja/developer/spatial-reality-display/downloads/unity-plugin/eula). This repository does not grant rights to redistribute the SDK or a built SRD application; consult Sony for applicable distribution and commercial-use terms. Hardware, Windows Unity compilation, camera event ordering and stereo rendering remain unverified. The example does not modify SRDManager, its cameras, URP or an existing scene's objects.
+
+## SDK がない環境
+
+SRD Local と SRD Voice は Sony SDK がなくても Import できる．既定では SRD 用 C# コードをコンパイルしないため，通常の描画・音声・World API に影響しない．SRD を使用するときだけ，SDK をインポートしてから `GAUSSIANSPLAT_SRD` を有効にする．このシンボルは SDK がないプロジェクトでは設定しない．
+
+旧 v0.3.1から更新するときは，Assets/Samples/GaussianSplat-DotNet/0.3.1 内の旧 SRD Local / SRD Voice サンプルを削除または Assets 外へ退避してから，再 Import する．Package Manager の更新は Assets にコピー済みのサンプルを自動更新しない．
 
 ## 準備
 
 1. Windows x64，Unity 6 URP，Sony Spatial Reality Display Settings，公式 Unity plugin v2.6.0.02120 を用意．Sony SDK のライセンスに従ってインポートする．
-2. VoiceEngine v0.4.1 を先に，GaussianSplat-DotNet v0.3.1 の共通 UPM を後に追加．導入方法は（`samples/Unity.AIWorld/DEV16.ja.md`）．旧ソースインストールと同時使用しない．
-3. Package Manager から Examples と SRD Local を Import．Examples の `GaussianSplat/Samples/Install bundled models` を実行．
+2. VoiceEngine v0.4.1 を先に，GaussianSplat-DotNet v0.3.2 の共通 UPM を後に追加．導入方法は（`samples/Unity.AIWorld/DEV16.ja.md`）．旧ソースインストールと同時使用しない．
+3. Package Manager から Examples と SRD Local を Import．音声サンプルも使う場合は SRD Voice も Import．Sony SDK の導入完了後，Edit > Project Settings > Player > Other Settings > Scripting Define Symbols に `GAUSSIANSPLAT_SRD` を追加し，Apply する（対象のビルドプラットフォームごと）．Examples の `GaussianSplat/Samples/Install bundled models` を実行．
 4. 公式 `SRDisplaySimpleSample` シーンを複製して開く．公式カメラ・モデルをそのまま残す．空の GameObject に `GaussianWorldController`, `SRDObjectPlacement` を追加．`Gaussian Shader` に `GaussianSplat/Unity/AnisotropicURP` を割り当て，`SRDObjectPlacement.manager` にシーン内の **SRDManager** をドラッグ．`controller` は同じ GameObject なら自動取得．
 5. 初回は `SRDLocalProbe` を追加し，`modelPath` にローカルの SPZ（絶対パスまたは StreamingAssets 相対）または既定 robot GLB を指定．Play で `SRD_LOCAL_LOAD_PASS` を確認．これはロード成功のみで，立体表示合格ではない．モデルの位置・スケールを比較し，左右眼の見え方と透過合成を確認する．
 

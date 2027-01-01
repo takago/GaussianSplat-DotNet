@@ -1,4 +1,4 @@
-# Gaussian AI World — v0.3.1 導入ガイド
+# Gaussian AI World — v0.3.2 導入ガイド
 
 ## 目的
 
@@ -20,14 +20,14 @@ dotnet build -c Release samples/GaussianAIWorld.Hub.Unity
 
 ## 新規 UPM プロジェクト（共通版）
 
-Unity 6 URP の新規プロジェクトを作成し，Package Manager の Install package from git URL で公開済みのタグを順に追加する（v0.3.1は公開後）．
+Unity 6 URP の新規プロジェクトを作成し，Package Manager の Install package from git URL で公開済みのタグを順に追加する（v0.3.2は公開後）．
 
 ```text
 https://github.com/takago/VoiceEngine-DotNet.git#upm-v0.4.1
-https://github.com/takago/GaussianSplat-DotNet.git#upm-v0.3.1
+https://github.com/takago/GaussianSplat-DotNet.git#upm-v0.3.2
 ```
 
-利用者によるパッケージ生成は不要．開発者は `make unity-package` で `dist/jp.takago.gaussiansplat-0.3.1.tgz` を作成できる．VoiceEngine UPM は先に導入する．旧ソースインストールの DLL／スクリプトや旧 Voice Dialogue サンプルと重複させない．Examples を Import し，`GaussianSplat/Samples/Install bundled models` で robot と flat circle を StreamingAssets に配置する．
+利用者によるパッケージ生成は不要．開発者は `make unity-package` で `dist/jp.takago.gaussiansplat-0.3.2.tgz` を作成できる．VoiceEngine UPM は先に導入する．旧ソースインストールの DLL／スクリプトや旧 Voice Dialogue サンプルと重複させない．Examples を Import し，`GaussianSplat/Samples/Install bundled models` で robot と flat circle を StreamingAssets に配置する．
 
 ## 普通のアプリから利用する
 
@@ -58,7 +58,7 @@ VoiceEngine v0.4.1 を固定依存とする．空欄の場合は音声認識モ�
 
 ## SRD
 
-[samples/Unity.SRD/README.md](../Unity.SRD/README.md) 参照．Sony SDK はパッケージに含めない．SRD Local サンプルは音声なしで import 可能．SRD Voice も共通UPMで提供する．
+[samples/Unity.SRD/README.md](../Unity.SRD/README.md) 参照．Sony SDK はパッケージに含めない．SRD Local と SRD Voice は SDK なしでも Import 可能で，既定ではコンパイル対象外．SRD を利用する場合のみ Sony SDK を導入し，`GAUSSIANSPLAT_SRD` を Player の Scripting Define Symbols に追加する．
 
 ## 受入条件
 
@@ -68,4 +68,4 @@ VoiceEngine v0.4.1 を固定依存とする．空欄の場合は音声認識モ�
 - SRD の Windows 実機で両眼別ソート，非対称投影，透明合成，SDK callback 順序，表示サイズを確認．
 - 生成物に SDK，認証情報，外部モデル，非公開データを含めない．
 
-v0.3.1は共通UPMの基本動作，Unity音声とStereoKit音声（VoiceEngine v0.4.1）を確認してから公開する．SRD実機の受入は別途行う．
+v0.3.2は共通UPMの基本動作，Unity音声とStereoKit音声（VoiceEngine v0.4.1）を確認してから公開する．SRD実機の受入は別途行う．
