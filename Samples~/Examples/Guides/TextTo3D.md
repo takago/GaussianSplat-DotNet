@@ -11,7 +11,7 @@ Hub administrator key in the saved profile or process environment. See [Unity.Hu
    also checks stale registrations. Select an Object service and model (connection and mock labeled),
    enter a name and prompt, and explicitly press Generate on Hub (new job).
    Append timestamp defaults to on; disable it for exact names.
-4. The job ID is shown and logged. Polling, signature verification, download, decode
+4. The job ID is shown and logged. Polling, manifest validation, download, decode
    and rendering are automatic. Existing model continues to play until replacement.
 5. Cancel local wait does not cancel the server job. Copy the job ID, use Resume
    existing job to continue without a new POST. If submission was not confirmed,

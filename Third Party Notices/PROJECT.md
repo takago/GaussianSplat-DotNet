@@ -38,6 +38,10 @@ Format and attribute math based on [Niantic SPZ](https://github.com/nianticlabs/
 MIT License
 
 Copyright (c) 2024 Niantic Labs
+Copyright (c) 2025 Niantic Labs
+Copyright (c) 2025 Adobe Inc.
+
+Additional file-level notices: [load-spz.cc](https://github.com/nianticlabs/spz/blob/467602e5fb483717f1b83a7cc3b63a11d1f1b6ab/src/cc/load-spz.cc) and [splat-types.h](https://github.com/nianticlabs/spz/blob/467602e5fb483717f1b83a7cc3b63a11d1f1b6ab/src/cc/splat-types.h) at the referenced commit. The MIT permission notice below applies to these attributions.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -90,16 +94,12 @@ See the [Unsafe package license and source](https://www.nuget.org/packages/Syste
 Before distributing a Unity package/binary, include all applicable upstream license
 and third-party notices from the restored packages, including Zstandard.
 
-## Unity Hub ES256 verification
-
-Unity's managed compatibility build uses [BouncyCastle.Cryptography 2.7.0](https://www.nuget.org/packages/BouncyCastle.Cryptography/2.7.0) under the Bouncy Castle license (MIT-style, with upstream third-party notices). See [upstream license](https://github.com/bcgit/bc-csharp/blob/master/LICENSE.md). The local installer copies a restored DLL, not a committed binary. Include the exact package's license and third-party notices before redistributing binaries or UPM packages. The .NET 10 backend continues to use framework ECDsa.
-
 ## Binary distribution (v0.2.6)
 
 `make unity-package` copies the exact restored dependency license/notice files
 and nuspecs from `project.assets.json`, and requires the version-specific full
 license texts under [UPM-NOTICES](UPM-NOTICES/SOURCES.md). It refuses a different
-ZstdSharp, Unsafe or Bouncy Castle version until the notices are updated. The
+ZstdSharp or Unsafe version until the notices are updated. The
 UPM package does not embed Newtonsoft.Json; Unity resolves it separately.
 
 `make apk-notices` (after building the APK) collects project notices, reviewed

@@ -14,16 +14,14 @@ namespace GaussianSplat.Unity
     {
         private sealed class Draft
         {
-            public string Name = "Hub", Url = "https://", Key = "", Pem = "";
+            public string Name = "Hub", Url = "https://", Key = "";
             public bool VerifyTls = true, AllowHttp;
-            public SignaturePolicy Signature = SignaturePolicy.Disabled;
             public Draft() { }
             public Draft(ServerProfile p)
-            { Name = p.Name; Url = p.Url; Key = p.ApiKey; Pem = p.PublicKeyPem;
-                VerifyTls = p.VerifyTls; AllowHttp = p.AllowInsecureHttp; Signature = p.Signature; }
+            { Name = p.Name; Url = p.Url; Key = p.ApiKey;
+                VerifyTls = p.VerifyTls; AllowHttp = p.AllowInsecureHttp; }
             public ServerProfile Profile() => new ServerProfile { Name = Name.Trim(), Url = Url.Trim(), ApiKey = Key,
-                VerifyTls = VerifyTls, AllowInsecureHttp = AllowHttp, Signature = Signature,
-                PublicKeyPem = Signature == SignaturePolicy.Disabled ? "" : Pem.Trim() };
+                VerifyTls = VerifyTls, AllowInsecureHttp = AllowHttp };
         }
         [NonSerialized] private List<Draft> drafts = new List<Draft>();
         private int selected = -1;
@@ -65,7 +63,7 @@ namespace GaussianSplat.Unity
                 drafts = profiles.Select(p => new Draft(p)).ToList(); selected = drafts.Count == 0 ? -1 : 0;
                 dirty = true; revealKey = false; status = "Imported into draft. Review the selected server and save.";
             }
-            catch (Exception e) { status = "Import rejected (" + e.GetType().Name + "). Check servers.json fields, API key and signature policy."; }
+            catch (Exception e) { status = "Import rejected (" + e.GetType().Name + "). Check servers.json fields, API key and TLS settings."; }
         }
         private static bool ConfirmUnsafe(IEnumerable<ServerProfile> profiles)
         {
@@ -83,7 +81,7 @@ namespace GaussianSplat.Unity
                 HubProfileStore.Save(HubProfileStore.DefaultPath(), profiles, selected);
                 dirty = false; status = "Saved. Stop and restart Play mode to use the selected Hub.";
             }
-            catch (Exception e) { status = "Save failed (" + e.GetType().Name + "). Check all profiles, URL, API key, public key and file access."; }
+            catch (Exception e) { status = "Save failed (" + e.GetType().Name + "). Check all profiles, URL, API key, TLS settings and file access."; }
         }
         private async void TestConnection()
         {
@@ -99,7 +97,7 @@ namespace GaussianSplat.Unity
                     status = await client.TestConnectionAsync(request.Token);
             }
             catch (OperationCanceledException) { status = "Connection test cancelled or timed out."; }
-            catch (Exception e) { status = "Connection test failed (" + e.GetType().Name + "). Check URL, API key, CA trust and signature policy."; }
+            catch (Exception e) { status = "Connection test failed (" + e.GetType().Name + "). Check URL, API key, CA trust and TLS settings."; }
             finally { if (request != null) { test = null; request.Dispose(); } if (this != null) Repaint(); }
         }
         private void OnGUI()
@@ -139,20 +137,10 @@ namespace GaussianSplat.Unity
                     {
                         p.VerifyTls = EditorGUILayout.Toggle("Verify TLS certificate", p.VerifyTls);
                         p.AllowHttp = EditorGUILayout.Toggle("Allow insecure HTTP", p.AllowHttp);
-                        p.Signature = (SignaturePolicy)EditorGUILayout.EnumPopup("Content signatures", p.Signature);
-                        if (p.Signature != SignaturePolicy.Disabled)
-                        {
-                            EditorGUILayout.LabelField("Trusted SPKI public key PEM (not private key)");
-                            p.Pem = EditorGUILayout.TextArea(p.Pem, GUILayout.MinHeight(65));
-                        }
                     }
                     if (EditorGUI.EndChangeCheck()) dirty = true;
                     if (!p.VerifyTls || p.Url.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
                         EditorGUILayout.HelpBox("Unsafe transport: API keys can be intercepted.", MessageType.Warning);
-                    if (p.Signature == SignaturePolicy.Disabled)
-                        EditorGUILayout.HelpBox("Content signature checks disabled. HTTPS verification and SHA-256 checks are independent and remain enabled unless explicitly changed.", MessageType.Info);
-                    else if (p.Signature == SignaturePolicy.Optional && string.IsNullOrWhiteSpace(p.Pem))
-                        EditorGUILayout.HelpBox("Optional without a trusted public key accepts unsigned content only. Signed content requires a trusted key.", MessageType.Info);
                     EditorGUILayout.BeginHorizontal();
                     if (GUILayout.Button("Test connection")) TestConnection();
                     if (GUILayout.Button("Remove selected") && EditorUtility.DisplayDialog("Remove profile?", "Remove from draft? Save to apply.", "Remove", "Cancel"))

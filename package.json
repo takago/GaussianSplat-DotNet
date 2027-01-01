@@ -1,12 +1,33 @@
 {
   "name": "jp.takago.gaussiansplat",
-  "version": "0.2.13",
+  "version": "0.3.0",
   "displayName": "GaussianSplat-DotNet",
-  "description": "C# Gaussian Object loading, GLB animation and policy-based verified Hub access for Unity 6 URP. Requires an existing URP project.",
+  "description": "C# Gaussian Object loading, GLB animation and policy-based verified Hub access for Unity 6 URP. Requires an existing URP project. Includes optional World and tool APIs.",
   "unity": "6000.0",
   "license": "MIT",
-  "author": {"name": "Takago Laboratory, Kanazawa Institute of Technology", "url": "https://github.com/takago"},
-  "documentationUrl": "https://github.com/takago/GaussianSplat-DotNet/blob/v0.2.13/docs/UNITY.md",
-  "dependencies": {"com.unity.nuget.newtonsoft-json": "3.2.2"},
-  "samples": [{"displayName": "Examples", "description": "Local Object, animation, Hub, TextTo3D and ImageTo3D examples with bundled GLBs.", "path": "Samples~/Examples"}]
+  "author": {
+    "name": "Takago Laboratory, Kanazawa Institute of Technology",
+    "url": "https://github.com/takago"
+  },
+  "documentationUrl": "https://github.com/takago/GaussianSplat-DotNet",
+  "dependencies": {
+    "com.unity.nuget.newtonsoft-json": "3.2.2"
+  },
+  "samples": [
+    {
+      "displayName": "Examples",
+      "description": "Local Object, animation, Hub, TextTo3D and ImageTo3D examples with bundled GLBs.",
+      "path": "Samples~/Examples"
+    },
+    {
+      "displayName": "AI World Guide",
+      "description": "World API and setup instructions.",
+      "path": "Samples~/AIWorld"
+    },
+    {
+      "displayName": "SRD Local",
+      "description": "Requires Sony SRD Unity SDK 2.6.0; no voice.",
+      "path": "Samples~/SRD"
+    }
+  ]
 }
