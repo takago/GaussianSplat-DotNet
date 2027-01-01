@@ -1,3 +1,14 @@
+# GaussianSplat-DotNet v0.3.1
+
+- Single Unity UPM includes World APIs and voice runtime (`GaussianVoiceDialogue`, `GaussianVoiceTools`); no separate voice tarball or developer generation step for users.
+- Install VoiceEngine v0.4.1 first, then GaussianSplat v0.3.1 using the respective Git UPM tags. VoiceEngine supplies Unsafe 6.1.2; no duplicate Unsafe or VoiceEngine DLLs in GaussianSplat UPM. The standalone source/renderer route is unchanged.
+- Voice components are opt-in; no microphone or AI connection starts merely by installing the package. SRD Local and SRD Voice are optional samples; no Sony SDK included.
+- Preserve v0.3.0 tags and published assets. Require fresh Unity normal and voice acceptance, StereoKit voice regression and actual archive license review before publication. SRD hardware remains experimental.
+
+See [release checklist](docs/V031-RELEASE-CHECK.md).
+
+---
+
 # GaussianSplat-DotNet v0.3.0
 
 Stable source and standard UPM release, based on dev16-fix2 and the license-reviewed preparation changes. Unity voice and SRD samples remain experimental; their hardware acceptance is not claimed. Previous release tags remain available.
