@@ -100,7 +100,7 @@ and third-party notices from the restored packages, including Zstandard.
 and nuspecs from `project.assets.json`, and requires the version-specific full
 license texts under [UPM-NOTICES](UPM-NOTICES/SOURCES.md). It refuses a different
 ZstdSharp or Unsafe version until the notices are updated. The
-UPM package does not embed Newtonsoft.Json; Unity resolves it separately.
+UPM package does not embed Newtonsoft.Json; Unity resolves it separately. From v0.3.1, the UPM also omits Unsafe and all VoiceEngine binaries; the independently installed VoiceEngine v0.4.1 package supplies its own Unsafe 6.1.2 and corresponding notices. Restored Unsafe 6.1.0 notices are retained as build/source provenance. See the VoiceEngine release at https://github.com/takago/VoiceEngine-DotNet/releases/tag/v0.4.1 .
 
 `make apk-notices` (after building the APK) collects project notices, reviewed
 [StereoKit and native dependency notices](APK-NOTICES/SOURCES.md), exact restored

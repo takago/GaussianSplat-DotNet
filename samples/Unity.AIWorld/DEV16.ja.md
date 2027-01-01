@@ -1,4 +1,4 @@
-# Gaussian AI World — v0.3.0 導入ガイド
+# Gaussian AI World — v0.3.1 導入ガイド
 
 ## 目的
 
@@ -18,17 +18,20 @@ dotnet build -c Release samples/GaussianAIWorld.Hub.Unity
 
 これは既存 v0.2.13 レンダラと GUID を維持する更新方法．旧 `AIWorldTestSetup.cs` が削除済み Inspector フィールドを参照しないこと．音声と UPM Runtime の試験は次の新規プロジェクトで行う．
 
-## 新規 UPM プロジェクト（通常版）
+## 新規 UPM プロジェクト（共通版）
 
-```bash
-make unity-package
+Unity 6 URP の新規プロジェクトを作成し，Package Manager の Install package from git URL で公開済みのタグを順に追加する（v0.3.1は公開後）．
+
+```text
+https://github.com/takago/VoiceEngine-DotNet.git#upm-v0.4.1
+https://github.com/takago/GaussianSplat-DotNet.git#upm-v0.3.1
 ```
 
-生成予定：`dist/jp.takago.gaussiansplat-0.3.0.tgz`．Unity 6 URP の新規プロジェクトで Add package from tarball を使用．公開後は `https://github.com/takago/GaussianSplat-DotNet.git#upm-v0.3.0` でも導入できる．安定版のタグは維持する．プレビューパッケージでは controller と既存共通 DLL が Runtime に入り，旧ソースインストールのスクリプト/DLL と同時に導入してはいけない．既存シーンの GUID 移行は未検証なので，旧プロジェクトでは上記ソース更新を継続する．Examples を Import し，`GaussianSplat/Samples/Install bundled models` で robot と flat circle を StreamingAssets に配置する．
+利用者によるパッケージ生成は不要．開発者は `make unity-package` で `dist/jp.takago.gaussiansplat-0.3.1.tgz` を作成できる．VoiceEngine UPM は先に導入する．旧ソースインストールの DLL／スクリプトや旧 Voice Dialogue サンプルと重複させない．Examples を Import し，`GaussianSplat/Samples/Install bundled models` で robot と flat circle を StreamingAssets に配置する．
 
 ## 普通のアプリから利用する
 
-GameObject に `GaussianWorldController` を追加．Shader，必要なら World Root と User Anchor を指定．LLM/VoiceEngine/GUI/魔法陣は不要．独自の設定は Awake で `ConfigureBeforeStart(settings, local:false)` を呼ぶ．API キーは環境変数または専用のユーザ設定ファイルから渡し，シーンに保存しない．`SessionReady` または `IsReady` を確認してメインスレッドから呼ぶ．
+GameObject に `GaussianWorldController` を追加．Shader，必要なら World Root と User Anchor を指定．LLM接続／音声コンポーネント／GUI／魔法陣は不要．UPMとしてはVoiceEngineを依存先とする．独自の設定は Awake で `ConfigureBeforeStart(settings, local:false)` を呼ぶ．API キーは環境変数または専用のユーザ設定ファイルから渡し，シーンに保存しない．`SessionReady` または `IsReady` を確認してメインスレッドから呼ぶ．
 
 ```csharp
 var cat = await world.GenerateAndSummonAsync("Cat", "かわいい白猫",
@@ -39,18 +42,11 @@ await world.RemoveObjectAsync(cat.InstanceId);
 
 既存の [API.ja.md](API.ja.md) の基本操作も利用可能．通常の生成 API は Hub の REST API と検証済みダウンロードを使う．ID はコンテンツとインスタンスを区別する．独自 LLM にツールを登録する場合は `GetToolSchema()`（コピー）と `CreateToolDispatcher()` を使う．dispatcher の作成はメインスレッド，呼び出しはワーカーから可能．フレームキューが主スレッドに実行を委譲する．別の API から同じ WorldOperations に到達するので二重実装しない．イベントは Unity のフレームで通知される．
 
-## 音声対応 UPM（オプション）
+## 音声対話（オプションのコンポーネント）
 
-VoiceEngine-DotNet v0.4.1 の公式 `jp.takago.voiceengine-0.4.1.tgz` を用意．
+音声対応版を別に作る必要はない．共通UPMの Runtime/Voice に `GaussianVoiceDialogue` と `GaussianVoiceTools` を含める．VoiceEngine v0.4.1 の Unsafe 6.1.2 を共用し，GaussianSplat側にはUnsafe DLLを入れない．旧rendererのソース導入版や旧Voice Dialogueサンプルのスクリプト，MotionAIのVoiceEngine同梱版などとの重複を避ける．Unity実環境のアセンブリ解決と動作は公開前に確認する．
 
-```bash
-python3 tools/unity-package.py --aiworld-preview \
-  --voice-package "$HOME/Downloads/jp.takago.voiceengine-0.4.1.tgz"
-```
-
-生成予定：`dist/jp.takago.gaussiansplat-0.3.0-voice.tgz`．VoiceEngine と既存 GaussianSplat がともに Unsafe DLL を同梱するため，この候補では VoiceEngine に依存し GaussianSplat 側の Unsafe DLL を省く．入力 VoiceEngine の名前/バージョンと対象 DLL の内蔵ハッシュを確認するが，Unity でのアセンブリ互換性は未検証．公式 VoiceEngine UPM を先にローカル tarball から追加し，続いて音声対応 GaussianSplat UPM を追加する．旧 renderer，通常版UPM，旧 AI World source install，MotionAI の VoiceEngine 同梱版などを同時にインポートしない．VRM アプリでの VoiceEngine DLL の単一化は別途確認する．
-
-Examples と Voice Dialogue サンプルを Import．既存の GaussianAIWorldExample と同じ GameObject に `GaussianVoiceDialogue` を追加し，専用 AudioSource を指定（未指定時は生成）．既存カメラに AudioListener が一つあることを確認．Play で右側の Voice settings に Realtime WSS URL，Model，API key 等を設定．TLS 検証を既定 ON とする．Start voice を押すまでマイクは開始しない．半二重は StereoKit の既存動作に合わせた初期方式．テキスト対話と音声対話はデモでは同時操作しない．
+Examples サンプルを Import．既存の GaussianAIWorldExample と同じ GameObject に `GaussianVoiceDialogue` を追加し，専用 AudioSource を指定（未指定時は生成）．既存カメラに AudioListener が一つあることを確認．Play で右側の Voice settings に Realtime WSS URL，Model，API key 等を設定．TLS 検証を既定 ON とする．Start voice を押すまでマイクは開始しない．半二重は StereoKit の既存動作に合わせた初期方式．テキスト対話と音声対話はデモでは同時操作しない．
 
 ### dev16-fix1：音声認識モデル設定
 
@@ -62,7 +58,7 @@ VoiceEngine v0.4.1 を固定依存とする．空欄の場合は音声認識モ�
 
 ## SRD
 
-[samples/Unity.SRD/README.md](../Unity.SRD/README.md) 参照．Sony SDK はパッケージに含めない．SRD Local サンプルは音声なしで import 可能．SRD Voice は音声版でのみ提供．
+[samples/Unity.SRD/README.md](../Unity.SRD/README.md) 参照．Sony SDK はパッケージに含めない．SRD Local サンプルは音声なしで import 可能．SRD Voice も共通UPMで提供する．
 
 ## 受入条件
 
@@ -72,4 +68,4 @@ VoiceEngine v0.4.1 を固定依存とする．空欄の場合は音声認識モ�
 - SRD の Windows 実機で両眼別ソート，非対称投影，透明合成，SDK callback 順序，表示サイズを確認．
 - 生成物に SDK，認証情報，外部モデル，非公開データを含めない．
 
-v0.3.0の通常版と実験用機能を区別する．Unity音声・SRD実機の受入は未完了．通常版UPMとStereoKit音声（v0.4.1）の実環境導入を確認した後に公開する．音声版はローカル実験用で，通常版と同時に導入しない．
+v0.3.1は共通UPMの基本動作，Unity音声とStereoKit音声（VoiceEngine v0.4.1）を確認してから公開する．SRD実機の受入は別途行う．

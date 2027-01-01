@@ -60,7 +60,7 @@ if source == upm:
 # Full preview UPM already contains World scripts and DLLs.
 if upm:
     dependency = str(deps.get('jp.takago.gaussiansplat', ''))
-    if '0.3.0' in dependency or '0.2.14-dev16' in dependency:
+    if '0.3.1' in dependency or '0.3.0' in dependency or '0.2.14-dev16' in dependency:
         fail('Full preview UPM already includes AI World; do not source-install it.')
     for package in (project/'Packages'/'jp.takago.gaussiansplat', *(project/'Library'/'PackageCache').glob('jp.takago.gaussiansplat@*')):
         if (package/'Runtime'/'World'/'GaussianWorldController.cs').is_file():

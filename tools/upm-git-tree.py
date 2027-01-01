@@ -14,7 +14,6 @@ REQUIRED = {
     'Runtime/GaussianSplat.Unity.asmdef', 'Editor/GaussianSplat.Unity.Editor.asmdef',
     'Runtime/Plugins/GaussianSplat.Unity.Core.dll',
     'Runtime/Plugins/ZstdSharp.dll',
-    'Runtime/Plugins/System.Runtime.CompilerServices.Unsafe.dll',
     'Shaders/GaussianAnisotropicURP.shader',
     'Samples~/Examples/Models/robot-animated.glb',
     'Third Party Notices/PROJECT.md',
@@ -57,6 +56,16 @@ def load(archive, version):
             or manifest.get('version') != version
             or not any(s.get('path') == 'Samples~/Examples' for s in manifest.get('samples', []))):
         raise ValueError('UPM manifest does not match release version/sample contract')
+    if version == '0.3.1':
+        voice_required = {'Runtime/Voice/GaussianSplat.Unity.Voice.asmdef',
+                          'Runtime/Voice/GaussianVoiceDialogue.cs', 'Runtime/Voice/GaussianVoiceTools.cs',
+                          'Runtime/Plugins/GaussianAIWorld.Shared.dll', 'Runtime/Plugins/GaussianAIWorld.Hub.Unity.dll'}
+        if voice_required - files.keys() or manifest.get('dependencies', {}).get('jp.takago.voiceengine') != '0.4.1':
+            raise ValueError('Missing unified voice runtime or dependency')
+        if any(p.endswith('/System.Runtime.CompilerServices.Unsafe.dll') or p.endswith('/VoiceEngine.Core.dll') for p in files):
+            raise ValueError('VoiceEngine owns its DLLs and Unsafe; duplicate dependency')
+    elif 'Runtime/Plugins/System.Runtime.CompilerServices.Unsafe.dll' not in files:
+        raise ValueError('Missing Unsafe for legacy UPM')
     return files
 
 

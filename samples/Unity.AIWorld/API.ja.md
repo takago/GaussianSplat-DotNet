@@ -1,4 +1,4 @@
-# Gaussian AI World Unity API — v0.3.0
+# Gaussian AI World Unity API — v0.3.1
 
 対象は PC の Unity 6 URP です．Sony 空間再現ディスプレイ SDK には依存しません．
 LLM・GUI・演出は任意で，通常のC# APIと独立しています．
@@ -6,7 +6,7 @@ Sony 実機や複数視点の描画互換性は別途検証が必要です．
 
 ## 導入
 
-新規プロジェクトでは `jp.takago.gaussiansplat-0.3.0.tgz` または `#upm-v0.3.0` を使用します．World APIはUPMのRuntimeに含まれます．旧AI Worldソースインストーラは併用しないでください．ExamplesをImportして `GaussianSplat/Samples/Install bundled models` を実行します．
+新規プロジェクトではVoiceEngine v0.4.1のUPMを先に導入し， `jp.takago.gaussiansplat-0.3.1.tgz` または `#upm-v0.3.1` を使用します．World APIはUPMのRuntimeに含まれます．旧AI Worldソースインストーラは併用しないでください．ExamplesをImportして `GaussianSplat/Samples/Install bundled models` を実行します．
 
 ### 既存プロジェクトの互換更新
 

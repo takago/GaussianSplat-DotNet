@@ -20,6 +20,7 @@ with tempfile.TemporaryDirectory() as temp:
         return subprocess.check_output(['git', *args], cwd=repo)
     git('init', '-q'); git('config', 'user.name', 'UPM test'); git('config', 'user.email', 'test@example.invalid')
     files = {name: ('fake ' + name).encode() for name in required}
+    files['Runtime/Plugins/System.Runtime.CompilerServices.Unsafe.dll'] = b'legacy unsafe'
     files['package.json'] = json.dumps({'name':'jp.takago.gaussiansplat', 'version':'0.2.8', 'samples':[{'path':'Samples~/Examples'}]}).encode()
     files['Runtime/Plugins/GaussianSplat.Unity.Core.dll'] = b'\x00\xff\x0d\x0a'
     arc = repo / 'package.tgz'
@@ -95,6 +96,26 @@ printf '%s\n' "$upm_commit"
     git('push','--atomic',str(remote),source+':refs/tags/v0.3.0-preview1',preview+':refs/tags/upm-v0.3.0-preview1')
     assert git('ls-remote',str(remote),'refs/heads/main','refs/heads/upm')==before
     assert git('ls-remote',str(remote),'refs/tags/upm-v0.3.0-preview1').split()[0].decode()==preview
+    # New single package: reject duplicate DLLs and require the actual voice runtime.
+    load=runpy.run_path(str(helper))['load']
+    voice_files=['Runtime/Voice/GaussianSplat.Unity.Voice.asmdef','Runtime/Voice/GaussianVoiceDialogue.cs','Runtime/Voice/GaussianVoiceTools.cs','Runtime/Plugins/GaussianAIWorld.Shared.dll','Runtime/Plugins/GaussianAIWorld.Hub.Unity.dll']
+    def unified(entries):
+        out=[(n,v) for n,v in entries if not n.endswith('/System.Runtime.CompilerServices.Unsafe.dll')]
+        return [(n,json.dumps({'name':'jp.takago.gaussiansplat','version':'0.3.1','dependencies':{'jp.takago.voiceengine':'0.4.1'},'samples':[{'path':'Samples~/Examples'}]}).encode() if n=='package.json' else v) for n,v in out]
+    added=[(n,b'fake') for n in voice_files]
+    archive(added,mutate=unified); load(arc,'0.3.1')
+    for extra in ([('Runtime/Plugins/VoiceEngine.Core.dll',b'bad')], [('Runtime/Plugins/System.Runtime.CompilerServices.Unsafe.dll',b'bad')]):
+        if 'Unsafe' in extra[0][0]:
+            archive(added,mutate=lambda es:unified(es)+extra)
+        else:
+            archive(added+extra,mutate=unified)
+        try: load(arc,'0.3.1')
+        except ValueError: pass
+        else: raise AssertionError('Duplicate voice dependency accepted')
+    archive(added[:-1],mutate=unified)
+    try: load(arc,'0.3.1')
+    except ValueError: pass
+    else: raise AssertionError('Missing World/voice file accepted')
     archive()
     for bad in ('../escape', '.git/config', 'servers.json', '.env', 'PACKAGE.JSON', 'package.json'):
         archive([(bad,b'bad')]); run(ok=False)

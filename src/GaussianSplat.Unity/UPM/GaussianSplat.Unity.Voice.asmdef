@@ -1,0 +1,9 @@
+{
+  "name": "GaussianSplat.Unity.Voice",
+  "rootNamespace": "GaussianSplat.Unity",
+  "references": [
+    "GaussianSplat.Unity",
+    "VoiceEngine.Runtime"
+  ],
+  "autoReferenced": true
+}
