@@ -19,6 +19,11 @@ public sealed class GaussianAIWorldExample : MonoBehaviour, IWorldBackend
     public bool localOnly;
     [Tooltip("Optional Japanese font asset. If empty, try installed system fonts.")]
     public Font dialogueFont;
+    [Tooltip("Maximum rendered Gaussians per newly loaded Object; desktop default 200k.")]
+    [Range(1, 1048576)] public int objectGaussianBudget=200000;
+    private const int CircleGaussianBudget=50000;
+    private static readonly int[] BudgetPresets={50000,100000,200000,300000,500000};
+    private int ObjectBudget=>Mathf.Clamp(objectGaussianBudget,1,1048576);
     public string generatorService="", generatorModel="auto";
     private const string Robot="GaussianSplatDotNet/robot-animated.glb", Circle="GaussianSplatDotNet/summoning-circle-flat.glb";
     private sealed class Entry { public GaussianSplatPlayer Target,Circle; public float Started,RestRadius; public bool LoadingCircle, Installed; }
@@ -28,6 +33,9 @@ public sealed class GaussianAIWorldExample : MonoBehaviour, IWorldBackend
     private FrameQueue queue;
     private WorldRegistry registry;
     private WorldOperations world;
+    private IWorldContent worldContent;
+    private bool qualityReloading;
+    private string qualityStatus="";
     private RemoteClient remote;
     private CancellationTokenSource cancel;
     private Guid selected,service;
@@ -66,21 +74,21 @@ public sealed class GaussianAIWorldExample : MonoBehaviour, IWorldBackend
                 content=new HubWorldContent(remote,service,hubSettings.Generator,x=>{Volatile.Write(ref hubProgress,x);System.Console.WriteLine(x);});
             }catch(Exception e){remote?.Dispose();remote=null;hubMode=false;canGenerate=false;hubConnectionStatus="Hub settings: "+e.GetType().Name;modeStatus="Hub configuration failed; local robot mode. Open Hub settings to correct and restart.";}}
             var cam=Camera.main;if(cam!=null)ground=cam.transform.position.y-1.6f;
-            world=new WorldOperations(registry,content,this);active=true;
+            worldContent=content;world=new WorldOperations(registry,content,this);active=true;
             tools=new WorldTools(world,canGenerate,System.Console.WriteLine);
             try{if(!string.IsNullOrWhiteSpace(llmSettings.Url))dialogue=llmSettings.Connect(tools);}catch(Exception e){chatStatus=e.GetType().Name;}
         }catch(Exception e){status="Startup: "+SafeError(e);StopSession();}
     }
-    private GaussianSplatPlayer NewPlayer(string label){
+    private GaussianSplatPlayer NewPlayer(string label,int budget){
         var go=new GameObject(label);go.SetActive(false);
         var p=go.AddComponent<GaussianSplatPlayer>();p.gaussianShader=gaussianShader;p.loadOnEnable=false;p.playOnLoad=false;
-        p.quality=GaussianObjectQuality.Custom;p.maxGaussians=50000;p.SetAppearance(new GaussianAppearance(0));go.SetActive(true);return p;
+        p.quality=GaussianObjectQuality.Custom;p.maxGaussians=budget;p.SetAppearance(new GaussianAppearance(0));go.SetActive(true);return p;
     }
     private Entry GetEntry(Guid id){if(!entries.TryGetValue(id,out var e)){e=new Entry();entries.Add(id,e);}return e;}
     private bool Live(Guid id)=>active&&registry.List().Any(x=>x.InstanceId==id);
     public Task InstallAsync(Guid id,PreparedObject content,CancellationToken ct)=>queue.Post(async()=>{
         ct.ThrowIfCancellationRequested();if(!Live(id))throw new OperationCanceledException();
-        var e=GetEntry(id);var p=NewPlayer("Object "+id);e.Target=p;
+        var e=GetEntry(id);var p=NewPlayer("Object "+id,ObjectBudget);e.Target=p;
         try{
             await p.LoadAsync(content.Path,ct,hubMode?(int?)content.GaussianCount:null);
             ct.ThrowIfCancellationRequested();if(!Live(id)||p==null)throw new OperationCanceledException();
@@ -94,10 +102,38 @@ public sealed class GaussianAIWorldExample : MonoBehaviour, IWorldBackend
     private void ReleasePlayer(GaussianSplatPlayer p){if(p!=null){p.Unload();Destroy(p.gameObject);}}
     private void Remove(Guid id){if(!entries.TryGetValue(id,out var e))return;entries.Remove(id);ReleasePlayer(e.Target);ReleasePlayer(e.Circle);e.Target=null;e.Circle=null;}
     private async Task PrepareCircle(Guid id,Entry e){
-        e.LoadingCircle=true;var p=NewPlayer("Circle "+id);e.Circle=p;
+        e.LoadingCircle=true;var p=NewPlayer("Circle "+id,CircleGaussianBudget);e.Circle=p;
         try{p.modelSize=1.55f;await p.LoadAsync(Circle,cancel.Token);if(!Live(id)||p==null||e.Circle!=p)throw new OperationCanceledException();p.Play();}
         catch(OperationCanceledException){ReleasePlayer(p);e.Circle=null;}
         catch(Exception e1){ReleasePlayer(p);e.Circle=null;circleStatus="Summoning effect: "+SafeError(e1);}
+    }
+    // Reload only a ready static Object, retaining its instance ID and transform.
+    // Animated GLB keeps the existing full-model requirement and is not reloaded here.
+    private bool CanReloadQuality(WorldObject item){
+        if(qualityReloading||item==null||item.State!=ObjectState.Ready||!item.ContentId.HasValue||!entries.TryGetValue(item.InstanceId,out var e)||!e.Installed||Time.unscaledTime-e.Started<3.7f)return false;
+        var p=e.Target;
+        if(p==null||!p.IsLoaded||p.IsLoading||p.ClipCount!=0||string.IsNullOrEmpty(p.LoadedPath)||p.LoadedPath.EndsWith(".glb",StringComparison.OrdinalIgnoreCase))return false;
+        return Mathf.Min(p.SourceCount,p.maxGaussians)!=Mathf.Min(p.SourceCount,ObjectBudget);
+    }
+    private async Task ReloadQuality(WorldObject item){
+        if(!CanReloadQuality(item))return;
+        var id=item.InstanceId;var e=entries[id];var p=e.Target;int previous=p.maxGaussians,budget=ObjectBudget;
+        var token=cancel.Token;qualityReloading=true;qualityStatus="Verifying cached Object...";
+        try{
+            // Use the normal verified download/cache path (not generation or an unchecked file reload).
+            var content=await worldContent.DownloadAsync(item.ContentId.Value,token);
+            token.ThrowIfCancellationRequested();
+            if(!Live(id)||p==null||!entries.TryGetValue(id,out var current)||current!=e||current.Target!=p)throw new OperationCanceledException();
+            if(content.ContentId!=item.ContentId.Value||content.GaussianCount!=p.SourceCount||content.Path.EndsWith(".glb",StringComparison.OrdinalIgnoreCase))throw new InvalidOperationException("Content identity mismatch.");
+            qualityStatus="Reloading Object quality...";
+            p.maxGaussians=budget;
+            // LoadAsync prepares the replacement before releasing the previous renderer.
+            await p.LoadAsync(content.Path,token,content.GaussianCount);
+            token.ThrowIfCancellationRequested();if(!Live(id)||p==null)throw new OperationCanceledException();
+            qualityStatus=$"Quality applied: {p.Count:N0} / {p.SourceCount:N0}";
+        }catch(OperationCanceledException){if(p!=null&&Live(id))p.maxGaussians=previous;qualityStatus="Quality change cancelled";}
+        catch(Exception error){if(p!=null&&Live(id))p.maxGaussians=previous;qualityStatus="Quality change: "+SafeError(error);}
+        finally{qualityReloading=false;}
     }
     private void Change(Action action){try{action();}catch(Exception e){status=SafeError(e);}}
     private void Run(Func<Task> action){try{tasks.Add(action());}catch(Exception e){status=SafeError(e);}}
@@ -151,9 +187,13 @@ public sealed class GaussianAIWorldExample : MonoBehaviour, IWorldBackend
     }
     private void OnGUI(){
         EnsureStyles();
-        GUILayout.BeginArea(new Rect(12,12,Mathf.Min(420,Mathf.Max(100,Screen.width-24)),Mathf.Max(100,Screen.height-24)),GUI.skin.box);scroll=GUILayout.BeginScrollView(scroll);GUILayout.Label("Gaussian AI World dev11");GUILayout.Label(modeStatus,wrappedLabel);GUILayout.Label(status,wrappedLabel);if(!string.IsNullOrEmpty(circleStatus))GUILayout.Label(circleStatus,wrappedLabel);
+        GUILayout.BeginArea(new Rect(12,12,Mathf.Min(420,Mathf.Max(100,Screen.width-24)),Mathf.Max(100,Screen.height-24)),GUI.skin.box);scroll=GUILayout.BeginScrollView(scroll);GUILayout.Label("Gaussian AI World dev11-fix1");GUILayout.Label(modeStatus,wrappedLabel);GUILayout.Label(status,wrappedLabel);if(!string.IsNullOrEmpty(circleStatus))GUILayout.Label(circleStatus,wrappedLabel);
         if(stopped)GUILayout.Label("Session stopped. Restart Play mode to reconnect.",wrappedLabel);
         if(active){
+            GUILayout.Label($"Object Gaussian budget: {ObjectBudget:N0}");
+            GUILayout.BeginHorizontal();foreach(int budget in BudgetPresets)if(GUILayout.Button((budget/1000)+"k"))objectGaussianBudget=budget;GUILayout.EndHorizontal();
+            GUILayout.Label("Applies to new Objects; select a ready static Object to reload it.",wrappedLabel);
+            if(!string.IsNullOrEmpty(qualityStatus))GUILayout.Label(qualityStatus,wrappedLabel);
             if(dialogue!=null){GUILayout.Label("LLM dialogue");chat=GUILayout.TextField(chat,4000,chatInput);
                 if(chatting==null){if(GUILayout.Button("Send")&&!string.IsNullOrWhiteSpace(chat)){try{var frame=Capture();chatCancel=CancellationTokenSource.CreateLinkedTokenSource(cancel.Token);transcript.Add("You",chat);chatScroll.y=float.MaxValue;chatting=dialogue.SendAsync(chat,frame,x=>Volatile.Write(ref chatStatus,x),id=>System.Console.WriteLine("Job ID: "+id),chatCancel.Token);tasks.Add(chatting);chat="";}catch(Exception e){chatStatus=SafeError(e);}}}
                 else if(GUILayout.Button("Cancel dialogue"))chatCancel?.Cancel();
@@ -183,9 +223,16 @@ public sealed class GaussianAIWorldExample : MonoBehaviour, IWorldBackend
             if(!hubMode){if(GUILayout.Button("Summon local robot"))Run(()=>world.SummonAsync(LocalWorldContent.RobotId,"Robot",Spawn(),1,cancel.Token));}
             else{query=GUILayout.TextField(query,200,chatInput);if(GUILayout.Button("Search Hub Objects"))Run(async()=>{results=await world.SearchAsync(query,0,cancel.Token);});foreach(var item in results.Take(8))if(GUILayout.Button(item.Name,objectButton))Run(()=>world.SummonAsync(item.Id,item.Name,Spawn(),1,cancel.Token));
                 if(canGenerate){nameText=GUILayout.TextField(nameText,160,chatInput);prompt=GUILayout.TextField(prompt,4000,chatInput);if(GUILayout.Button("Generate and summon"))Run(()=>world.GenerateAndSummonAsync(nameText,prompt,Spawn(),id=>System.Console.WriteLine("Job ID: "+id),1,cancel.Token));}}
-            foreach(var item in registry.List())if(GUILayout.Button(item.Name+" "+item.InstanceId.ToString("N").Substring(0,8)+" "+item.State,objectButton))selected=item.InstanceId;
+            foreach(var item in registry.List()){
+                string counts="";
+                if(entries.TryGetValue(item.InstanceId,out var entry)&&entry.Target!=null&&entry.Target.IsLoaded)counts=$" ({entry.Target.Count:N0}/{entry.Target.SourceCount:N0})";
+                if(GUILayout.Button(item.Name+" "+item.InstanceId.ToString("N").Substring(0,8)+" "+item.State+counts,objectButton))selected=item.InstanceId;
+            }
             var current=registry.List().FirstOrDefault(x=>x.InstanceId==selected);
             if(current!=null){
+                bool guiEnabled=GUI.enabled;GUI.enabled=guiEnabled&&CanReloadQuality(current);
+                if(GUILayout.Button("Apply budget to selected Object"))Run(()=>ReloadQuality(current));
+                GUI.enabled=guiEnabled;
                 GUILayout.BeginHorizontal();if(GUILayout.Button("Left"))Change(()=>world.Move(selected,current.Position-N.Vector3.Cross(N.Vector3.UnitY,Capture().Forward)*.2f));if(GUILayout.Button("Right"))Change(()=>world.Move(selected,current.Position+N.Vector3.Cross(N.Vector3.UnitY,Capture().Forward)*.2f));GUILayout.EndHorizontal();
                 GUILayout.BeginHorizontal();if(GUILayout.Button("Up"))Change(()=>world.Move(selected,current.Position+new N.Vector3(0,.2f,0)));if(GUILayout.Button("Down"))Change(()=>world.Move(selected,current.Position-new N.Vector3(0,.2f,0)));GUILayout.EndHorizontal();
                 if(GUILayout.Button("Rotate"))Change(()=>world.Rotate(selected,new N.Vector3(0,(current.RotationDegrees.Y+30)%360,0)));

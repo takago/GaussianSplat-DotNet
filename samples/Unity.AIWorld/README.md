@@ -79,3 +79,34 @@ For a first AI World installation, omit `--update`. Install exactly one base Gau
 7. Repeat with rotated camera and check user-relative left/right. Check the Console and operation status for errors; collect the first error and surrounding lines, OS/Unity versions, and test step. Redact keys, URLs with credentials, and private settings.
 
 VoiceEngine integration, world-space console, Android/Quest and actual Unity/Hub/LLM acceptance are deferred until this desktop baseline works. The runtime still uses a screen-space IMGUI panel. Rest-pose bounds are cached for the rise only; animation is not paused after the rise. The magic circle position follows the existing model-origin anchor semantics rather than performing floor collision detection.
+
+## dev11-fix1 — desktop Object quality
+
+The desktop AI World sample now defaults to a per-Object render budget of
+200,000 (previously 50,000). This is a cap, not a request to the Hub to generate
+more records. The Inspector's **Object Gaussian Budget** can set a custom value
+(1–1,048,576); the Play-mode panel offers 50k, 100k, 200k, 300k and 500k presets.
+A new Object uses the budget at renderer load time. Play-mode changes are not
+saved to the scene; change the Inspector outside Play and save the scene for a
+persistent default. The temporary summoning circle keeps its own 50k cap.
+
+The Object list shows rendered/source counts. To change a summoned static
+Object, wait for the rise to finish, select it, choose a preset, and press
+**Apply budget to selected Object**. The existing verified Hub download/cache
+path is reused (no new generation job). The instance ID and transform remain
+unchanged; only one quality reload is allowed at a time. The renderer prepares
+before replacing its previous model, and removal or stopping Play invalidates
+in-flight loads. No reload is needed when both budgets cover the full source.
+GLB retains the existing complete-model rule and is not eligible for this
+static reload; choose a sufficient budget before summoning it.
+
+Test on a desktop Unity URP project with a verified SPZ containing more than
+200k records: summon at 200k, move/rotate/scale it, switch to 50k, apply to the
+selected Object, then switch back to 200k or 300k and apply. Verify counts,
+unchanged instance/transform, no new generation job, and no duplicate Object.
+Try removing it and stopping Play while reloading; try a small model where the
+budget exceeds the source count, and confirm the flat circle still animates.
+Check FPS/GPU memory, especially with four Objects. These are manual acceptance
+steps, not measured performance results. Temporary overlap of old and new GPU
+resources can increase peak memory. This is manual per-Object quality selection,
+not frame-rate-adaptive LOD. StereoKit and the base renderer are unchanged.
