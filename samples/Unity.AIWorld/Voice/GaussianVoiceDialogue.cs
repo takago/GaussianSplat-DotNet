@@ -51,7 +51,7 @@ public sealed class GaussianVoiceDialogue : MonoBehaviour
         try{
             permit=new VoiceGenerationPermit();
             var cfg=new RealtimeSettings{Url=settings.Url,Model=settings.Model,ApiKey=settings.ApiKey,Voice=settings.Voice,
-                TranscriptionLanguage=settings.Language,TranscriptionModel=settings.TranscriptionModel,GatewayExtensions=settings.GatewayExtensions,
+                TranscriptionLanguage=settings.Language,TranscriptionModel=settings.NormalizedTranscriptionModel(),
                 SkipTlsVerification=!settings.VerifyTls,HalfDuplex=true,ResponseTimeoutSeconds=600,AecRecordWav=false,AecLogEvents=false};
             cfg.Instructions=WorldDialogue.SystemPrompt+" Voice mode: one generation grant per explicit operator action; never retry automatically. "+additionalInstructions;
             var session=new RealtimeEngine(cfg);engine=session;
@@ -100,8 +100,9 @@ public sealed class GaussianVoiceDialogue : MonoBehaviour
                     GUILayout.Label("Model");draft.Model=GUILayout.TextField(draft.Model);
                     GUILayout.Label("API key");draft.ApiKey=GUILayout.PasswordField(draft.ApiKey,'*');
                     GUILayout.Label("Voice");draft.Voice=GUILayout.TextField(draft.Voice);
-                    GUILayout.Label("Transcription language / model");draft.Language=GUILayout.TextField(draft.Language);draft.TranscriptionModel=GUILayout.TextField(draft.TranscriptionModel);
-                    draft.VerifyTls=GUILayout.Toggle(draft.VerifyTls,"Verify TLS (recommended)");draft.GatewayExtensions=GUILayout.Toggle(draft.GatewayExtensions,"Gateway extensions");
+                    GUILayout.Label("Transcription language");draft.Language=GUILayout.TextField(draft.Language);
+                    GUILayout.Label("Transcription model (blank: default)");draft.TranscriptionModel=GUILayout.TextField(draft.TranscriptionModel);
+                    draft.VerifyTls=GUILayout.Toggle(draft.VerifyTls,"Verify TLS (recommended)");
                     if(GUILayout.Button("Save voice settings + key locally"))try{controller.SaveVoiceSettings(draft);status="Saved";}catch(Exception e){status=e.GetType().Name;}
                     GUI.enabled=before;
                 }

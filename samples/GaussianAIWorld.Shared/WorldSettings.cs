@@ -29,6 +29,7 @@ public sealed class WorldSettings
         if(new FileInfo(path).Length>32768)throw new InvalidDataException("Settings too large.");
         var value=JsonConvert.DeserializeObject<WorldSettings>(File.ReadAllText(path),JsonSettings)??throw new InvalidDataException("Invalid settings.");
         if(value.Llm==null||value.Hub==null||value.Voice==null)throw new InvalidDataException("Invalid settings sections.");
+        value.Voice.TranscriptionModel=value.Voice.NormalizedTranscriptionModel();
         return value;
     }
     public static WorldSettings Load(string path)
@@ -42,6 +43,7 @@ public sealed class WorldSettings
     {
         if(!string.IsNullOrWhiteSpace(Llm.Url))Llm.Validate();
         if(!string.IsNullOrWhiteSpace(Voice.Url))Voice.Validate();
+        Voice.TranscriptionModel=Voice.NormalizedTranscriptionModel();
         DialogueSettings.WritePrivate(path,JsonConvert.SerializeObject(this,JsonSettings));
         // The unified file is now authoritative; remove the obsolete plaintext copy.
         var legacy=Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!,"llm.json");

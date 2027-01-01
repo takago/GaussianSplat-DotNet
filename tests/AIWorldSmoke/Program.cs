@@ -148,6 +148,23 @@ try{
     var loaded=WorldSettings.LoadSaved(unified);Check(loaded.Llm.Key=="old-key"&&loaded.Hub.ApiKey=="hub-key"&&loaded.Hub.VerifyTls&&loaded.Llm.VerifyTls,"Unified roundtrip");
     using(var settingsJson=JsonDocument.Parse(File.ReadAllText(unified))){Check(settingsJson.RootElement.GetProperty("llm").GetProperty("reasoningEffort").GetString()=="low"&&settingsJson.RootElement.GetProperty("hub").GetProperty("apiKey").GetString()=="hub-key","Unified JSON names");}
     Check(loaded.Voice.ApiKey=="voice-key"&&loaded.Voice.VerifyTls,"Voice settings roundtrip");
+    Check(loaded.Voice.TranscriptionModel=="","Optional transcription model default");
+    using(var json=JsonDocument.Parse(File.ReadAllText(unified))){var voice=json.RootElement.GetProperty("voice");Check(!voice.TryGetProperty("transcriptionModel",out _)&&!voice.TryGetProperty("gatewayExtensions",out _),"Omit blank model and obsolete extension flag");}
+    // Preserve explicitly selected legacy model, ignore removed flag on load, and remove on save.
+    var oldJson=Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(unified));
+    var oldVoice=(Newtonsoft.Json.Linq.JObject)oldJson["voice"]!;
+    oldVoice["gatewayExtensions"]=false;oldVoice["transcriptionModel"]="whisper-1";
+    File.WriteAllText(unified,oldJson.ToString());
+    loaded=WorldSettings.LoadSaved(unified);Check(loaded.Voice.TranscriptionModel=="whisper-1"&&loaded.Voice.ApiKey=="voice-key","Legacy voice migration");
+    loaded.Voice.TranscriptionModel="  custom-stt  ";loaded.Save(unified);
+    using(var json=JsonDocument.Parse(File.ReadAllText(unified))){var voice=json.RootElement.GetProperty("voice");Check(voice.GetProperty("transcriptionModel").GetString()=="custom-stt"&&!voice.TryGetProperty("gatewayExtensions",out _),"Save explicit model without legacy flag");}
+    loaded=WorldSettings.LoadSaved(unified);Check(loaded.Voice.TranscriptionModel=="custom-stt","Explicit model roundtrip");
+    loaded.Voice.TranscriptionModel="  ";loaded.Save(unified);
+    using(var json=JsonDocument.Parse(File.ReadAllText(unified)))Check(!json.RootElement.GetProperty("voice").TryGetProperty("transcriptionModel",out _),"Clear model override");
+    oldVoice["transcriptionModel"]=Newtonsoft.Json.Linq.JValue.CreateNull();File.WriteAllText(unified,oldJson.ToString());
+    loaded=WorldSettings.LoadSaved(unified);Check(loaded.Voice.TranscriptionModel=="","Legacy null model normalized");
+    loaded.Voice.TranscriptionModel=new string('x',257);await Throws<ArgumentException>(()=>{loaded.Voice.Validate();return Task.CompletedTask;});
+    loaded.Voice.TranscriptionModel="";
     var permit=new VoiceGenerationPermit();Check(permit.TryConsume()&&!permit.TryConsume(),"Single voice generation grant");permit.Arm();Check(permit.TryConsume(),"Explicit grant reset");
     loaded.Hub.ApiKey="";loaded.Save(unified);Check(WorldSettings.LoadSaved(unified).Hub.ApiKey=="","Clear Hub key");
     if(OperatingSystem.IsLinux())Check(File.GetUnixFileMode(unified)==(UnixFileMode.UserRead|UnixFileMode.UserWrite),"Unified private file");

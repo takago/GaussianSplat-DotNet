@@ -97,9 +97,8 @@ try{
             UI.Label("Realtime API key");UI.Input("voice-key",ref voiceSettings.ApiKey,new Vec2(.35f,0),TextContext.Password);
             UI.Label("Voice (optional)");UI.Input("voice-name",ref voiceSettings.Voice,new Vec2(.35f,0));
             UI.Label("Transcription language");UI.Input("voice-lang",ref voiceSettings.Language,new Vec2(.35f,0));
-            UI.Label("Transcription model");UI.Input("voice-stt",ref voiceSettings.TranscriptionModel,new Vec2(.35f,0));
+            UI.Label("Transcription model (blank: default)");UI.Input("voice-stt",ref voiceSettings.TranscriptionModel,new Vec2(.35f,0));
             if(UI.Button("Verify voice TLS: "+(voiceSettings.VerifyTls?"ON":"OFF (unsafe)")))voiceSettings.VerifyTls=!voiceSettings.VerifyTls;
-            if(UI.Button("Gateway extensions: "+(voiceSettings.GatewayExtensions?"ON":"OFF")))voiceSettings.GatewayExtensions=!voiceSettings.GatewayExtensions;
             if(UI.Button("Save voice settings + key")){try{SaveSettings();voiceStatus="Saved privately";}catch(Exception e){voiceStatus=e.GetType().Name;}}
         }
 #if AIWORLD_VOICE

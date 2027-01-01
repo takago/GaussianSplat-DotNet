@@ -113,8 +113,14 @@ dotnet run -c Release -p:AIWorldVoice=true --project samples/StereoKit.AIWorld
 Normal builds without AIWorldVoice=true retain text mode and do not require
 VoiceEngine packages. Voice settings share settings.json with llm and hub.
 Use the actual Realtime WSS URL (not the Chat Completions URL), model, API key,
-optional voice, language and transcription model. Gateway extensions default on
-for the lab gateway; turn off for standard Realtime providers. Save explicitly.
+optional voice, language and transcription model (blank means no explicit model
+selection). The obsolete Gateway extensions setting is ignored when loading old
+settings and removed when saving. Existing nonempty transcription model values
+are preserved; clear the field to request the default. Save explicitly.
+The pinned VoiceEngine v0.4.0 still uses its own legacy protocol defaults and does
+not transmit a selected transcription model when its internal extensions are on.
+Actual optional model selection and standard protocol operation require the
+updated VoiceEngine; this change only prepares the AI World configuration.
 Start voice explicitly enables microphone capture. Stop releases audio/session;
 mute and interrupt are provided. Initial mode is half duplex; no recording is
 saved by this sample. Voice and text use the same WorldTools and registry but

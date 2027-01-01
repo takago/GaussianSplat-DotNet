@@ -295,7 +295,7 @@ public class GaussianWorldController : MonoBehaviour, IWorldBackend
         };
     }
     public VoiceSettings GetVoiceSettings(){RequireActive();var v=preferences.Voice;
-        return new VoiceSettings{Url=v.Url,Model=v.Model,ApiKey=v.ApiKey,Voice=v.Voice,Language=v.Language,TranscriptionModel=v.TranscriptionModel,VerifyTls=v.VerifyTls,GatewayExtensions=v.GatewayExtensions};
+        return new VoiceSettings{Url=v.Url,Model=v.Model,ApiKey=v.ApiKey,Voice=v.Voice,Language=v.Language,TranscriptionModel=v.TranscriptionModel,VerifyTls=v.VerifyTls};
     }
     public void SaveVoiceSettings(VoiceSettings settings){RequireActive();if(UsesExplicitConfiguration)throw new InvalidOperationException("Host owns settings.");settings.Validate();preferences.Voice=settings;SaveSampleSettings();}
     public WorldObject[] ListObjects(){RequireActive();return registry.List();}

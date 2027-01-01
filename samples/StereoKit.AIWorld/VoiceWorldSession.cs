@@ -30,7 +30,7 @@ internal sealed class VoiceWorldSession
     public VoiceWorldSession(VoiceSettings settings,WorldTools tools,UserFrame initial)
     {
         settings.Validate();this.tools=tools;frame=initial;
-        var cfg=new RealtimeSettings{Url=settings.Url,Model=settings.Model,ApiKey=settings.ApiKey,Voice=settings.Voice,TranscriptionLanguage=settings.Language,TranscriptionModel=settings.TranscriptionModel,GatewayExtensions=settings.GatewayExtensions,SkipTlsVerification=!settings.VerifyTls,HalfDuplex=true,ResponseTimeoutSeconds=600,AecRecordWav=false,AecLogEvents=true};
+        var cfg=new RealtimeSettings{Url=settings.Url,Model=settings.Model,ApiKey=settings.ApiKey,Voice=settings.Voice,TranscriptionLanguage=settings.Language,TranscriptionModel=settings.NormalizedTranscriptionModel(),SkipTlsVerification=!settings.VerifyTls,HalfDuplex=true,ResponseTimeoutSeconds=600,AecRecordWav=false,AecLogEvents=true};
         cfg.Instructions=WorldDialogue.SystemPrompt+" Voice mode: a generation grant is consumed by the first attempt; ask the user to press Allow next generation before another. User-relative coordinates refer to the current head yaw at tool execution. Do not assume fixed world position from earlier turns. Never retry generation automatically.";
         engine=new RealtimeEngine(cfg);
         audio=new StereoKitRealtimeAudio(engine);

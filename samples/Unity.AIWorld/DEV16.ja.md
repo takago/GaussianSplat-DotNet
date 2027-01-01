@@ -52,6 +52,12 @@ python3 tools/unity-package.py --aiworld-preview \
 
 Examples と Voice Dialogue サンプルを Import．既存の GaussianAIWorldExample と同じ GameObject に `GaussianVoiceDialogue` を追加し，専用 AudioSource を指定（未指定時は生成）．既存カメラに AudioListener が一つあることを確認．Play で右側の Voice settings に Realtime WSS URL，Model，API key 等を設定．TLS 検証を既定 ON とする．Start voice を押すまでマイクは開始しない．半二重は StereoKit の既存動作に合わせた初期方式．テキスト対話と音声対話はデモでは同時操作しない．
 
+### dev16-fix1：音声認識モデル設定
+
+Unity と StereoKit の Voice settings では `Transcription model (blank: default)` を任意指定できる．空欄はモデル指定なしとして扱い，settings.json の `voice.transcriptionModel` を省略する．旧設定の `gatewayExtensions` は読み込み時に無視され，再保存時に削除される．既存の `whisper-1` などの明示値は保持するため，既定動作に戻す場合は空欄にして保存する．
+
+VoiceEngine へは空文字列または指定されたモデル名を渡し，Gateway 固有のフラグは渡さない．ただし現時点の固定依存 v0.4.0 には内部の旧仕様が残る（既定の拡張モードではモデル名を送信しない）．実際の API 送信での省略・モデル指定は改修後の VoiceEngine に依存する．依存バージョンとパッケージ生成設定は新リリース確認後に更新する．旧版で保存した拡張フラグが false でも新設定には引き継がれない点に注意．
+
 独自の音声/VRMアプリでは `GaussianVoiceDialogue` は不要．既存 RealtimeEngine に対してメインスレッドで `GaussianVoiceTools.Register(engine, world, permit)` を接続前に呼ぶ．他の VRM 等のツールも同じエンジンに登録可能（ツール名衝突は呼び出し側で避ける）．既存の `VoiceGenerationPermit` を使い，生成は最初の1回と，アイドル時の明示的な再許可1回ずつ．音声のみの無制限生成は実装していない．音声生成ツールの応答は生成完了を待つため，生成中の連続音声対話は保証しない．中断はローカル待機をキャンセルしても Hub ジョブを取り消さない．Hub 履歴を確認してから再生成する．Gateway の障害MCPサーバは無効化した状態で試験する．
 
 ## SRD
