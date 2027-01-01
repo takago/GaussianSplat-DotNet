@@ -225,3 +225,10 @@ See [summoning sample](../docs/SUMMONING.md) for the local/Hub rise and fade pre
 ### Hub prompt refinement
 
 Text-to-image-to-3DGS requests omit `refine_prompt`. With Hub v0.7.7 or later, the Hub automatically refines when a Hub LLM is assigned; older Hubs keep their existing default. No extra client UI or credentials are needed. Direct image uploads and GaussianArt are unchanged. For explicit refinement comparisons use Hub WebUI or REST.
+
+## Gaussian AI World (v0.2.14-dev1 foundation)
+
+See [shared World foundation](GaussianAIWorld.Shared/README.md) for the new
+sample-only registry, asynchronous operation contracts, Hub adapter and tool schemas.
+This is not yet a runnable XR sample. Run `dotnet run -c Release --project tests/AIWorldSmoke`
+for CPU-only development checks. Existing samples and release workflows are unchanged.

@@ -1,0 +1,67 @@
+using System;
+using System.Numerics;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace GaussianAIWorld;
+
+public sealed class ContentObject
+{
+    public Guid Id {get;} public string Name {get;}
+    public ContentObject(Guid id,string name) { Id=id; Name=name; }
+}
+public sealed class PreparedObject
+{
+    public Guid ContentId {get;} public string Path {get;} public int GaussianCount {get;}
+    public PreparedObject(Guid id,string path,int count) { ContentId=id; Path=path; GaussianCount=count; }
+}
+public interface IWorldContent
+{
+    Task<ContentObject[]> SearchAsync(string query,int offset,CancellationToken ct);
+    Task<PreparedObject> DownloadAsync(Guid contentId,CancellationToken ct);
+    Task<PreparedObject> GenerateAsync(string name,string prompt,Action<Guid> jobStarted,CancellationToken ct);
+}
+// Install is a frame-thread dispatch contract, not direct GPU access from the worker.
+// Implementations must discard provisional resources on cancellation/failure.
+public interface IWorldBackend
+{
+    Task InstallAsync(Guid instanceId,PreparedObject content,CancellationToken ct);
+    // Remove must be idempotent and invalidate any in-flight installation for this ID.
+    Task RemoveAsync(Guid instanceId);
+}
+public sealed class WorldOperations
+{
+    readonly IWorldContent content; readonly IWorldBackend backend;
+    public WorldRegistry Registry {get;}
+    public WorldOperations(WorldRegistry registry,IWorldContent content,IWorldBackend backend)
+    { Registry=registry??throw new ArgumentNullException(nameof(registry)); this.content=content??throw new ArgumentNullException(nameof(content)); this.backend=backend??throw new ArgumentNullException(nameof(backend)); }
+    public Task<ContentObject[]> SearchAsync(string query,int offset,CancellationToken ct=default)
+    { if(query==null||query.Length>200||offset<0) throw new ArgumentException("Invalid search."); return content.SearchAsync(query,offset,ct); }
+    public Task<WorldObject> SummonAsync(Guid contentId,string name,Vector3 position,float scale=1,CancellationToken ct=default)
+    { if(contentId==Guid.Empty) throw new ArgumentException("Empty content UUID."); return RunAsync(Registry.Reserve(contentId,name,position,scale), token=>content.DownloadAsync(contentId,token),ct); }
+    public Task<WorldObject> GenerateAndSummonAsync(string name,string prompt,Vector3 position,Action<Guid> jobStarted,float scale=1,CancellationToken ct=default)
+    { if(string.IsNullOrWhiteSpace(prompt)||prompt.Length>4000) throw new ArgumentException("Invalid prompt."); if(jobStarted==null)throw new ArgumentNullException(nameof(jobStarted)); return RunAsync(Registry.Reserve(null,name,position,scale),token=>content.GenerateAsync(name,prompt,jobStarted,token),ct); }
+    async Task<WorldObject> RunAsync(WorldObject item,Func<CancellationToken,Task<PreparedObject>> prepare,CancellationToken ct)
+    {
+        try {
+            ct.ThrowIfCancellationRequested();
+            var model=await Task.Run(()=>prepare(ct),ct).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+            if(model.ContentId==Guid.Empty||(item.ContentId.HasValue&&item.ContentId.Value!=model.ContentId))throw new InvalidOperationException("Content identity mismatch.");
+            if(!Array.Exists(Registry.List(),x=>x.InstanceId==item.InstanceId))throw new OperationCanceledException("Instance removed.");
+            await backend.InstallAsync(item.InstanceId,model,ct).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+            if(!Registry.TryComplete(item.InstanceId,model.ContentId,out var ready))throw new OperationCanceledException("Instance removed.");
+            return ready!;
+        } catch {
+            Registry.Abandon(item.InstanceId);
+            await backend.RemoveAsync(item.InstanceId).ConfigureAwait(false);
+            throw;
+        }
+    }
+    public WorldObject[] ListObjects()=>Registry.List();
+    public WorldObject Move(Guid id,Vector3 absolute)=>Registry.Move(id,absolute);
+    public WorldObject Rotate(Guid id,Vector3 degrees)=>Registry.Rotate(id,degrees);
+    public WorldObject Scale(Guid id,float multiplier)=>Registry.Scale(id,multiplier);
+    public async Task<bool> RemoveAsync(Guid id) { if(!Registry.Remove(id))return false; await backend.RemoveAsync(id).ConfigureAwait(false); return true; }
+}
