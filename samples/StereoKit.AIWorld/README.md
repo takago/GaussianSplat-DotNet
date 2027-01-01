@@ -11,3 +11,19 @@ Click Summon local robot twice, select each instance, move/rotate/scale/remove i
 Use existing GS_HUB_URL and private GS_API_KEY/CA settings. Append --hub for catalogue listing and summoning; append --service=UUID --model=idol for an explicit red dragon generation button (real job, possible cost). Use StereoKit.TextTo3D -- list to identify the generator. The dev2 spatial test panel lists the first eight results; text search/entry comes with dialogue UI. Job UUID appears on stdout. Removal is local only; shutdown cancels local waits, not server jobs. No POST retries.
 
 CPU decoding is on workers; GPU install and drawing happen on the frame thread. The existing renderer does not expose deterministic disposal, so CompleteSort and dropping references follow the existing sample lifecycle. GPU memory reclamation and frame performance need measurement. Initial circle scene decode is synchronous before the frame loop; rendering/sorting and GPU upload still cost frame time. Independent circles add temporary memory. Objects have 50k budget each; no global transparency sort. Circle height can adjust when bounds arrive; positions refer to model origin, not floor contact.
+
+## dev3: LLM dialogue
+
+Set `GS_LLM_URL` (OpenAI-compatible base URL including `/v1`), `GS_LLM_MODEL`,
+optional `GS_LLM_API_KEY` and `GS_LLM_EFFORT` (`auto` omits the field). Trusted
+HTTPS or loopback HTTP only; use the OS CA store. The endpoint must support
+Chat Completions tool calls. Launch as before and type into the LLM dialogue
+field. Local mode supports search/summon of the bundled robot and all world edits.
+Generation is advertised only with `--hub --service=UUID`; the selected Hub
+model is fixed by the host. Sending explicit generation requests may consume
+resources. Cancel stops local waiting, not a submitted Hub job; job UUIDs are
+printed to the terminal. Do not retry an ambiguous submission. One generation
+attempt per user turn, 12 tool calls and 8 LLM rounds maximum. Manual controls
+remain available while the dialogue waits. The user frame is sampled at Send.
+The latest answer is displayed (up to 800 characters); Japanese glyph coverage
+and input method behavior depend on StereoKit/runtime and need verification.

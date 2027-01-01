@@ -49,6 +49,23 @@ Check(ran==1,"Stopped queue does not run work");
 var local=new LocalWorldContent("robot.glb");
 Check((await local.SearchAsync("robot",0,default)).Single().Id==LocalWorldContent.RobotId,"Local fixture search");
 await Throws<NotSupportedException>(()=>local.GenerateAsync("x","x",_=>{},default));
+var tools=new WorldTools(world,true);
+var noGeneration=new WorldTools(world,false);
+Check(noGeneration.Schema.Count==7,"Local generation not advertised");
+var invalid=await tools.ExecuteAsync("list_objects","{\"extra\":1}",frame,_=>{},default);
+Check(!(bool)invalid["ok"]!,"Reject unknown arguments");
+var summonArgs=new Newtonsoft.Json.Linq.JObject{["content_id"]=id.ToString(),["name"]="Test",["position"]=new Newtonsoft.Json.Linq.JObject{["x"]=1,["y"]=2,["z"]=3},["frame"]="user",["scale"]=1};
+var summoned=await tools.ExecuteAsync("summon_object",summonArgs.ToString(),frame,_=>{},default);
+Check((bool)summoned["ok"]!&&Vector3.Distance(registry.List().Single().Position,new Vector3(5,2,2))<1e-5f,"Tool dispatch relative position");
+var instance=registry.List().Single().InstanceId;
+var scaled=await tools.ExecuteAsync("scale_object","{\"instance_id\":\""+instance+"\",\"scale\":2}",frame,_=>{},default);
+Check((bool)scaled["ok"]!&&registry.Get(instance).Scale==2,"Scale tool");
+using(var mock=new DialogueMock())using(var dialogue=new WorldDialogue(tools,"http://localhost:1234/v1","fake",handler:mock)){
+    var response=await dialogue.SendAsync("list objects",frame,_=>{},_=>{},default);
+    Check(response=="Done"&&mock.Calls==2,"LLM tool round trip");
+}
+await world.RemoveAsync(instance);
+Console.WriteLine("PASS: AIWorld tool dispatch and mocked OpenAI dialogue");
 Console.WriteLine("PASS: AIWorld frame queue and local fixture");
 Console.WriteLine("PASS: AIWorld CPU registry, transforms, capacity, failure, cancellation, schemas (fake backend and Hub)");
 
@@ -64,4 +81,18 @@ sealed class FakeBackend:IWorldBackend
     public bool Fail; public HashSet<Guid> Installed=new();
     public Task InstallAsync(Guid id,PreparedObject model,CancellationToken ct){if(Fail)throw new InvalidOperationException("Fake failure");Installed.Add(id);return Task.CompletedTask;}
     public Task RemoveAsync(Guid id){Installed.Remove(id);return Task.CompletedTask;}
+}
+
+sealed class DialogueMock:System.Net.Http.HttpMessageHandler
+{
+    public int Calls;
+    protected override async Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage request,CancellationToken ct)
+    {
+        Calls++;
+        var body=Newtonsoft.Json.Linq.JObject.Parse(await request.Content!.ReadAsStringAsync());
+        if(Calls==2){var messages=(Newtonsoft.Json.Linq.JArray)body["messages"]!;var last=messages.Last!;
+            if((string?)last["role"]!="tool"||(string?)last["tool_call_id"]!="call_1"||!(bool)Newtonsoft.Json.Linq.JObject.Parse((string)last["content"]!)["ok"]!)throw new Exception("Tool response missing");}
+        var json=Calls==1?"{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"list_objects\",\"arguments\":\"{}\"}}]}}]}":"{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"Done\"}}]}";
+        return new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.OK){Content=new System.Net.Http.StringContent(json)};
+    }
 }

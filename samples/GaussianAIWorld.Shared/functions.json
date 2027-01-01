@@ -71,7 +71,7 @@
     "type": "function",
     "function": {
       "name": "search_objects",
-      "description": "Search Hub Object names by literal substring.",
+      "description": "Search available content names by literal substring (Hub or local fixture).",
       "parameters": {
         "type": "object",
         "properties": {
@@ -96,7 +96,7 @@
     "type": "function",
     "function": {
       "name": "summon_object",
-      "description": "Summon an existing Hub content UUID as a new instance.",
+      "description": "Summon an existing content UUID returned by search as a new instance.",
       "parameters": {
         "type": "object",
         "properties": {

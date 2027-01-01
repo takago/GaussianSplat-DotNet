@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><OutputType>Exe</OutputType><Version>0.2.14-dev2</Version></PropertyGroup>
+  <PropertyGroup><OutputType>Exe</OutputType><Version>0.2.14-dev3</Version></PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/GaussianSplat.StereoKit/GaussianSplat.StereoKit.csproj" />
     <ProjectReference Include="../GaussianAIWorld.Hub/GaussianAIWorld.Hub.csproj" />

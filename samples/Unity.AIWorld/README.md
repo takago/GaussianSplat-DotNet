@@ -11,3 +11,14 @@ The installer adds only two new managed assemblies and the sample script; it doe
 For Hub mode, configure the existing Hub Settings and enable Use Hub on the component before Play. Search and summon existing Objects; set the generator service UUID and model in the Inspector to enable explicit generation. The Hub performs prompt refinement. Keys are never serialized by this sample. Generation can incur cost; job ID is printed. No automatic POST retry. Remove stops display, not the remote job. Stop Play cancels local waits. Check the Hub history if a submission is ambiguous.
 
 Four registered instances maximum, 50k Gaussians per Object; independent temporary circles require additional GPU memory. These limits are provisional, not validated performance targets. No Quest/IL2CPP support claimed. Existing UPM packaging and release script are unchanged. This sample requires compilation and live validation.
+
+## dev3: LLM dialogue
+
+Same `GS_LLM_*` environment variables as StereoKit.AIWorld. Launch the Unity
+Editor from a shell inheriting those variables. The existing screen-space IMGUI
+panel has a dialogue field and Send/Cancel buttons; XR world-space UI is deferred.
+If dev2 is installed, close Unity, back up `Assets/GaussianAIWorldDev2` and its
+`.meta` outside Assets, then run the installer. The installer deliberately refuses
+to overwrite existing files. Existing scenes may need the component reattached
+if Unity generates new script GUIDs; preserve the old script .meta when replacing
+an existing installation. The installed UPM package supplies Newtonsoft.Json.
