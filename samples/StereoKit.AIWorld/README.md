@@ -49,3 +49,23 @@ Generate Object uses Idol in auto mode. Search and manual generation have
 editable text fields. Try an ordinary dragon, then an animated blue magic
 circle in separate turns. Signature policy, no-retry behavior and budget
 limits are unchanged; an animated GLB must fit the renderer budget.
+
+## dev6: dialogue and settings
+
+The separate dialogue and Object panels remain usable while generation is
+pending. Dialogue history is paged (40 messages, up to 4000 characters each).
+Open LLM settings, enter base URL, model, API key and effort, then Apply LLM
+(new conversation). Save settings + key writes the draft to
+`~/.config/gaussian-ai-world/llm.json`. The key is stored in plaintext, not in
+source control; the dedicated directory and file are restricted to 0700/0600
+on Linux/macOS. On Windows the file inherits the user's directory ACL; verify
+access before saving secrets. Clear the key and save to remove it from the
+active settings file (not a secure erase of old copies). A nonempty GS_LLM_URL
+selects the complete environment profile on startup instead of the saved one;
+unset it to use saved settings. Editing the URL clears the draft key to avoid
+sending it to a different host. Test draft LLM uses GET /models only, not
+inference; gateways that omit this endpoint may still support dialogue.
+Hub settings still come from the existing environment convention; Test Hub
+checks the current connection. Hub progress appears in the Object panel.
+No change to TLS or signature defaults. Japanese glyphs/IME and actual XR
+layout still require device verification. Voice is not included yet.

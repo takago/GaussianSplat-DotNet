@@ -100,6 +100,13 @@ using(var remote=new GaussianSplat.Core.Remote.RemoteClient(new GaussianSplat.Co
     Check(!(bool)result["ok"]!&&(bool)result["generation_completed"]!&&hubHttp.Posts==1,"Animated generator selected and signature policy preserved");
     Check(hubHttp.Form.Contains("model=gaussianart-animated")&&hubHttp.Form.Contains("prompt=")&&!hubHttp.Form.Contains("source_prompt=")&&!hubHttp.Form.Contains("refine_prompt="),"Art request contract");
 }
+var prefs=new DialogueSettings{Url="https://llm.invalid/v1",Model="example",Key="test-secret",Effort="auto"};
+var prefFile=Path.Combine(Path.GetTempPath(),"aiworld-"+Guid.NewGuid().ToString("N"),"settings.json");
+try{prefs.Save(prefFile);prefs.Model="updated";prefs.Save(prefFile);var loaded=DialogueSettings.LoadSaved(prefFile);Check(loaded.Key=="test-secret"&&loaded.Model=="updated","Settings roundtrip key and replace");if(OperatingSystem.IsLinux()){Check(File.GetUnixFileMode(prefFile)==(UnixFileMode.UserRead|UnixFileMode.UserWrite),"Private settings file");Check(File.GetUnixFileMode(Path.GetDirectoryName(prefFile)!)==(UnixFileMode.UserRead|UnixFileMode.UserWrite|UnixFileMode.UserExecute),"Private settings directory");}prefs.Key="";prefs.Save(prefFile);Check(DialogueSettings.LoadSaved(prefFile).Key=="","Clear saved key");}
+finally{Directory.Delete(Path.GetDirectoryName(prefFile)!,true);}
+var transcript=new DialogueTranscript();for(int i=0;i<45;i++)transcript.Add("You",i.ToString());Check(transcript.Count==40&&transcript.At(0)=="You: 5","Bounded transcript");transcript.Clear();Check(transcript.Count==0,"Clear transcript");
+using(var probe=new WorldDialogue(new WorldTools(world,false),"https://llm.invalid/v1","example","test",handler:new ProbeMock())){Check((await probe.TestConnectionAsync(default)).Contains("HTTP 200"),"Read-only probe");}
+Console.WriteLine("PASS: AIWorld settings, transcript and read-only LLM probe");
 Console.WriteLine("PASS: AIWorld generator selection and host restrictions");
 Console.WriteLine("PASS: AIWorld partial generation result and recovery");
 Console.WriteLine("PASS: AIWorld tool dispatch and mocked OpenAI dialogue");
@@ -147,5 +154,14 @@ sealed class HubFailureMock(Guid job,Guid service,string model="idol"):System.Ne
         else if(path=="/v1/objects/"+job)data=new{manifest=new{id=job},signature="untrusted"};
         else throw new Exception("Unexpected mock route");
         return new System.Net.Http.HttpResponseMessage(status){Content=new System.Net.Http.StringContent(System.Text.Json.JsonSerializer.Serialize(data))};
+    }
+}
+
+sealed class ProbeMock:System.Net.Http.HttpMessageHandler
+{
+    protected override Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage request,CancellationToken ct)
+    {
+        if(request.Method!=System.Net.Http.HttpMethod.Get||request.RequestUri!.AbsolutePath!="/v1/models"||request.Headers.Authorization?.Parameter!="test")throw new Exception("Unexpected probe request");
+        return Task.FromResult(new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.OK));
     }
 }

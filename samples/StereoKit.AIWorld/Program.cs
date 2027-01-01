@@ -17,29 +17,60 @@ using var cancel=new CancellationTokenSource();RemoteClient? remote=null;WorldBa
 var tasks=new List<Task>();
 try{
     var registry=new WorldRegistry(4);
+    string hubProgress="";
     IWorldContent content=new LocalWorldContent(Path.GetFullPath(args[0]));
-    if(hub){remote=new RemoteClient(ServerProfile.FromHubEnvironment("AI World",service!=Guid.Empty),Environment.GetEnvironmentVariable("GS_HUB_CACHE")??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),".cache","gaussiansplat-samples"));content=new HubWorldContent(remote,service,model,Console.WriteLine);}
+    if(hub){remote=new RemoteClient(ServerProfile.FromHubEnvironment("AI World",service!=Guid.Empty),Environment.GetEnvironmentVariable("GS_HUB_CACHE")??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),".cache","gaussiansplat-samples"));content=new HubWorldContent(remote,service,model,x=>{Volatile.Write(ref hubProgress,x);Console.WriteLine(x);});}
     var shader=Shader.FromFile("gaussian.hlsl.sks")??Shader.FromFile("gaussian.sks")??throw new InvalidOperationException("Run make build.");
     backend=new WorldBackend(registry,shader,args[1],50000,!hub);
     var world=new WorldOperations(registry,content,backend);
+    var tools=new WorldTools(world,canGenerate,Console.WriteLine);
+    var settingsPath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),".config","gaussian-ai-world","llm.json");
+    var settings=new DialogueSettings();var transcript=new DialogueTranscript();int historyIndex=-1;int historyPage=0;
+    bool showSettings=false;Pose chatPanel=default;string connectionStatus="";Task<string>? probing=null;
+
     string status="Ready",query="",prompt="A red dragon",chat="",answer="",chatStatus=""; Task<string>? chatting=null; CancellationTokenSource? chatCancel=null;
-    try{dialogue=WorldDialogue.FromEnvironment(new WorldTools(world,canGenerate,Console.WriteLine));}catch(Exception e){chatStatus=e.Message;}ContentObject[] results=Array.Empty<ContentObject>();
+    try{settings=DialogueSettings.Load(settingsPath);if(!string.IsNullOrWhiteSpace(settings.Url))dialogue=settings.Connect(tools);}catch(Exception e){chatStatus=e.GetType().Name;}ContentObject[] results=Array.Empty<ContentObject>();
     Guid selected=Guid.Empty;Pose panel=default;bool placed=false;N.Vector3 heading=N.Vector3.UnitZ;float ground=0;
     void Run(Func<Task> action){try{tasks.Add(action());}catch(Exception e){status=e.Message;}}
     UserFrame Capture(){var h=Input.Head;var f=h.Forward;var v=new N.Vector3(f.x,0,-f.z);if(v.LengthSquared()>1e-6f)heading=N.Vector3.Normalize(v);var origin=new N.Vector3(h.position.x,ground,-h.position.z);return new UserFrame(origin,heading);}
     N.Vector3 Spawn(){int i=world.ListObjects().Length;return Capture().Resolve(new N.Vector3((i%2==0?-.55f:.55f),.7f,1.8f+i/2*.8f));}
+    async Task<string> TestDraft(){using var probe=settings.Connect(tools);return await probe.TestConnectionAsync(cancel.Token);}
     while(SK.Step(()=>{
         var info=SK.System;if(info.displayWidth<=0||info.displayHeight<=0)return;
-        if(!placed){var h=Input.Head;ground=h.position.y-1.6f;panel=new Pose(h.position+h.Forward*.65f,h.orientation);placed=true;if(initialContent!=Guid.Empty)Run(()=>world.SummonAsync(initialContent,"Recovered Object",Spawn(),1,cancel.Token));}
+        if(!placed){var h=Input.Head;ground=h.position.y-1.6f;panel=new Pose(h.position+h.Forward*.65f,h.orientation);chatPanel=new Pose(h.position+h.Forward*.65f+h.orientation*new Vec3(-.43f,0,0),h.orientation);placed=true;if(initialContent!=Guid.Empty)Run(()=>world.SummonAsync(initialContent,"Recovered Object",Spawn(),1,cancel.Token));}
         backend.Step(info.displayWidth,info.displayHeight);
         foreach(var task in tasks.ToArray())if(task.IsCompleted){if(task.IsFaulted){var error=task.Exception!.InnerException!;status=error is WorldStageException?error.Message:error.GetType().Name;Console.WriteLine(status);}else if(task.IsCanceled)status="Cancelled";else status="Operation completed";tasks.Remove(task);}
-        UI.WindowBegin("Gaussian AI World dev5",ref panel,new Vec2(.40f,0));UI.Label(status);
-        if(chatting!=null&&chatting.IsCompleted){answer=chatting.IsCanceled?"Cancelled; inspect world state.":chatting.IsFaulted?chatting.Exception!.GetBaseException().Message:chatting.Result;chatting=null;chatCancel?.Dispose();chatCancel=null;}
+        UI.WindowBegin("AI World Dialogue dev6",ref chatPanel,new Vec2(.40f,0));
+        if(chatting!=null&&chatting.IsCompleted){answer=chatting.IsCanceled?"Cancelled; inspect world state.":chatting.IsFaulted?chatting.Exception!.GetBaseException().Message:chatting.Result;transcript.Add("AI",answer);historyIndex=transcript.Count-1;historyPage=0;chatting=null;chatCancel?.Dispose();chatCancel=null;}
         if(dialogue!=null){UI.Label("LLM dialogue");UI.Input("chat",ref chat,new Vec2(.35f,0));
-            if(chatting==null){if(UI.Button("Send")&&!string.IsNullOrWhiteSpace(chat)){chatCancel=CancellationTokenSource.CreateLinkedTokenSource(cancel.Token);var input=chat;chat="";chatting=dialogue.SendAsync(input,Capture(),x=>Volatile.Write(ref chatStatus,x),id=>Console.WriteLine("Job ID: "+id),chatCancel.Token);tasks.Add(chatting);}}
+            if(chatting==null){if(UI.Button("Send")&&!string.IsNullOrWhiteSpace(chat)){chatCancel=CancellationTokenSource.CreateLinkedTokenSource(cancel.Token);var input=chat;transcript.Add("You",input);historyIndex=transcript.Count-1;historyPage=0;chat="";chatting=dialogue.SendAsync(input,Capture(),x=>Volatile.Write(ref chatStatus,x),id=>Console.WriteLine("Job ID: "+id),chatCancel.Token);tasks.Add(chatting);}}
             else if(UI.Button("Cancel dialogue"))chatCancel?.Cancel();
-            UI.Label(Volatile.Read(ref chatStatus));UI.Label(answer.Length>800?answer.Substring(0,800):answer);
-        }else UI.Label("LLM disabled. Set GS_LLM_URL / GS_LLM_MODEL. "+chatStatus);
+            UI.Label(Volatile.Read(ref chatStatus));
+        }else UI.Label("LLM disabled. Open settings. "+chatStatus);
+        if(transcript.Count>0){
+            if(UI.Button("Older")){historyIndex=Math.Max(0,historyIndex-1);historyPage=0;}UI.SameLine();if(UI.Button("Newer")){historyIndex=Math.Min(transcript.Count-1,historyIndex+1);historyPage=0;}
+            var line=transcript.At(historyIndex);int pages=Math.Max(1,(line.Length+239)/240);historyPage=Math.Min(historyPage,pages-1);
+            UI.Label($"Message {historyIndex+1}/{transcript.Count}, page {historyPage+1}/{pages}");
+            UI.Label(line.Substring(historyPage*240,Math.Min(240,line.Length-historyPage*240)));
+            if(UI.Button("Prev page"))historyPage=Math.Max(0,historyPage-1);UI.SameLine();if(UI.Button("Next page"))historyPage=Math.Min(pages-1,historyPage+1);
+        }
+        if(UI.Button("LLM settings"))showSettings=!showSettings;
+        if(probing!=null&&probing.IsCompleted){connectionStatus=probing.IsFaulted?"Connection test: "+probing.Exception!.GetBaseException().GetType().Name:probing.IsCanceled?"Test cancelled":probing.Result;probing=null;}
+        if(showSettings){
+            UI.Label("Base URL");var oldUrl=settings.Url;UI.Input("llm-url",ref settings.Url,new Vec2(.35f,0));if(oldUrl!=settings.Url)settings.Key="";UI.Label("Model");UI.Input("llm-model",ref settings.Model,new Vec2(.35f,0));
+            UI.Label("API key (saved locally on Save)");UI.Input("llm-key",ref settings.Key,new Vec2(.35f,0),TextContext.Password);
+            UI.Label("Reasoning effort");UI.Input("llm-effort",ref settings.Effort,new Vec2(.35f,0));
+            if(chatting==null&&probing==null){
+                if(UI.Button("Apply LLM (new conversation)")){try{var next=settings.Connect(tools);dialogue?.Dispose();dialogue=next;transcript.Clear();historyIndex=-1;chatStatus="Ready";connectionStatus="Applied";}catch(Exception e){connectionStatus=e.GetType().Name;}}
+                if(UI.Button("Save settings + key")){try{settings.Save(settingsPath);connectionStatus="Saved locally (includes API key)";}catch(Exception e){connectionStatus=e.GetType().Name;}}
+                if(UI.Button("Test draft LLM")){probing=TestDraft();tasks.Add(probing);}
+            }
+            UI.Label(connectionStatus);
+        }
+        UI.WindowEnd();
+        UI.WindowBegin("AI World Objects dev6",ref panel,new Vec2(.40f,0));UI.Label(status);
+        if(hub){UI.Label(Volatile.Read(ref hubProgress));if(UI.Button("Test Hub"))Run(async()=>{var message=await remote!.TestConnectionAsync(cancel.Token);Volatile.Write(ref hubProgress,message);});}
+
         if(!hub){if(UI.Button("Summon local robot"))Run(()=>world.SummonAsync(LocalWorldContent.RobotId,"Robot",Spawn(),1,cancel.Token));}
         else{
             // Empty query lists first page.

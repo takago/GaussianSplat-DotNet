@@ -106,9 +106,23 @@ public sealed class WorldDialogue : IDisposable
     public WorldDialogue(WorldTools tools,string url,string model,string key="",string effort="auto",HttpMessageHandler? handler=null)
     {
         this.tools=tools;this.model=model;this.key=key;this.effort=effort;
-        if(string.IsNullOrWhiteSpace(model))throw new ArgumentException("Set GS_LLM_MODEL.");
-        if(!Uri.TryCreate(url.TrimEnd('/')+"/chat/completions",UriKind.Absolute,out var uri)||!string.IsNullOrEmpty(uri.UserInfo)||!string.IsNullOrEmpty(uri.Query)||!string.IsNullOrEmpty(uri.Fragment)||(uri.Scheme!="https"&&!(uri.Scheme=="http"&&uri.IsLoopback)))throw new ArgumentException("Use trusted HTTPS or loopback HTTP LLM base URL ending in /v1.");
-        endpoint=uri;http=new HttpClient(handler??new HttpClientHandler{AllowAutoRedirect=false}){Timeout=TimeSpan.FromMinutes(3)};
+        endpoint=ValidateEndpoint(url,model,effort);http=new HttpClient(handler??new HttpClientHandler{AllowAutoRedirect=false}){Timeout=TimeSpan.FromMinutes(3)};
+    }
+    public static Uri ValidateEndpoint(string url,string model,string effort)
+    {
+        if(string.IsNullOrWhiteSpace(model)||model.Length>512)throw new ArgumentException("Set a valid LLM model.");
+        if(string.IsNullOrWhiteSpace(url)||url.Length>2048||!Uri.TryCreate(url.TrimEnd('/')+"/chat/completions",UriKind.Absolute,out var uri)||!string.IsNullOrEmpty(uri.UserInfo)||!string.IsNullOrEmpty(uri.Query)||!string.IsNullOrEmpty(uri.Fragment)||(uri.Scheme!="https"&&!(uri.Scheme=="http"&&uri.IsLoopback)))throw new ArgumentException("Use trusted HTTPS or loopback HTTP LLM base URL ending in /v1.");
+        if(effort==null||effort.Length>64)throw new ArgumentException("Invalid reasoning effort.");
+        return uri;
+    }
+    // Read-only capability probe; no inference or tools. Some gateways do not implement /models.
+    public async Task<string> TestConnectionAsync(CancellationToken ct)
+    {
+        using var timeout=CancellationTokenSource.CreateLinkedTokenSource(ct);timeout.CancelAfter(TimeSpan.FromSeconds(15));
+        using var req=new HttpRequestMessage(HttpMethod.Get,new Uri(endpoint,"../models"));
+        if(!string.IsNullOrEmpty(key))req.Headers.Authorization=new AuthenticationHeaderValue("Bearer",key);
+        using var response=await http.SendAsync(req,HttpCompletionOption.ResponseHeadersRead,timeout.Token).ConfigureAwait(false);
+        return "LLM /models HTTP "+(int)response.StatusCode+(response.IsSuccessStatusCode?" (endpoint reachable; inference not tested)":" (check endpoint/key or provider support)");
     }
     public static WorldDialogue? FromEnvironment(WorldTools tools){var url=Environment.GetEnvironmentVariable("GS_LLM_URL");return string.IsNullOrWhiteSpace(url)?null:new WorldDialogue(tools,url!,Environment.GetEnvironmentVariable("GS_LLM_MODEL")??"",Environment.GetEnvironmentVariable("GS_LLM_API_KEY")??"",Environment.GetEnvironmentVariable("GS_LLM_EFFORT")??"auto");}
     public async Task<string> SendAsync(string input,UserFrame frame,Action<string> progress,Action<Guid> jobStarted,CancellationToken ct)

@@ -30,3 +30,14 @@ GaussianArt. Leave `generatorService` empty to resolve the service per model.
 A nonempty service restricts all requests to that UUID. Manual generation
 uses Idol in auto mode. Existing serialized settings may retain `idol`.
 Reinstall the sample DLLs and script when upgrading; back up the project first.
+
+## dev6
+
+The screen-space panel adds LLM settings, password-masked key entry, connection
+probe, scrollable transcript and Hub progress. Apply starts a new conversation;
+Save settings + key persists the draft (including the plaintext key) under
+`Application.persistentDataPath/GaussianAIWorld/llm.json`. The dedicated folder
+and file are restricted on Linux/macOS; Windows uses inherited ACLs. The saved
+profile is used when GS_LLM_URL is unset. Hub settings continue to use the
+existing Unity Hub Settings. See StereoKit dev6 notes for security and probe
+semantics. Spatial Unity UI, IME and real Unity validation remain pending.
