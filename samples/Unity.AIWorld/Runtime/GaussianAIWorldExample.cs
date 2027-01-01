@@ -14,8 +14,9 @@ using N=System.Numerics;
 public sealed class GaussianAIWorldExample : MonoBehaviour, IWorldBackend
 {
     public Shader gaussianShader;
-    public bool useHub;
-    [Tooltip("Ignore saved/environment Hub settings for an offline robot test.")]
+    [Tooltip("Prefer Hub at startup unless Local Only or a saved mode override is set.")]
+    public bool useHub=true;
+    [Tooltip("Offline robot test when no saved runtime mode override is set.")]
     public bool localOnly;
     [Tooltip("Optional Japanese font asset. If empty, try installed system fonts.")]
     public Font dialogueFont;
@@ -45,6 +46,16 @@ public sealed class GaussianAIWorldExample : MonoBehaviour, IWorldBackend
     private float ground;
     private N.Vector3 heading=N.Vector3.UnitZ;
     private bool active,hubMode,canGenerate,stopped;
+    // Non-secret, Unity-specific preference. Do not change shared/StereoKit settings.
+    private const string ModePreferenceKey="GaussianAIWorld.StartupMode";
+    private const int InspectorMode=0, HubMode=1, LocalMode=2;
+    private int startupMode;
+    private string StartupModeLabel=>startupMode==HubMode?"Hub":startupMode==LocalMode?"Local only":"Inspector / saved Hub URL";
+    private void SaveStartupMode(int mode){
+        if(mode==InspectorMode)PlayerPrefs.DeleteKey(ModePreferenceKey);
+        else PlayerPrefs.SetInt(ModePreferenceKey,mode);
+        PlayerPrefs.Save();startupMode=mode;
+    }
     private Font ownedFont;
     private GUIStyle wrappedLabel,chatInput,objectButton;
     private string modeStatus="Starting",circleStatus="";
@@ -64,8 +75,12 @@ public sealed class GaussianAIWorldExample : MonoBehaviour, IWorldBackend
             settingsPath=System.IO.Path.Combine(Application.persistentDataPath,"GaussianAIWorld","settings.json");
             try{preferences=WorldSettings.Load(settingsPath);}catch(Exception e){connectionStatus="Settings load: "+e.GetType().Name;}
             hubSettings=preferences.Hub;llmSettings=preferences.Llm;
-            IWorldContent content=new LocalWorldContent(Robot);hubMode=!localOnly&&(useHub||!string.IsNullOrWhiteSpace(hubSettings.Url));
-            modeStatus=hubMode?"Hub mode (connection not yet tested)":localOnly?"Local robot mode (Hub disabled by Inspector)":"Local robot mode";
+            startupMode=PlayerPrefs.GetInt(ModePreferenceKey,InspectorMode);
+            if(startupMode!=HubMode&&startupMode!=LocalMode)startupMode=InspectorMode;
+            bool offline=startupMode==LocalMode||(startupMode==InspectorMode&&localOnly);
+            IWorldContent content=new LocalWorldContent(Robot);
+            hubMode=!offline&&(startupMode==HubMode||useHub||!string.IsNullOrWhiteSpace(hubSettings.Url));
+            modeStatus=hubMode?"Hub mode (connection not yet tested)":offline?"Local robot mode (explicit offline selection)":"Local robot mode (no Hub configured)";
             if(hubMode){try{
                 var profile=string.IsNullOrWhiteSpace(hubSettings.Url)?GaussianHubClient.ResolveProfile():hubSettings.Profile();
                 if(string.IsNullOrWhiteSpace(hubSettings.Url)){hubSettings.Url=profile.Url;hubSettings.ApiKey=profile.ApiKey;hubSettings.VerifyTls=profile.VerifyTls;hubSettings.AllowLoopbackHttp=profile.AllowInsecureHttp;hubSettings.Generator=generatorModel;hubSettings.Service=generatorService;}
@@ -187,9 +202,17 @@ public sealed class GaussianAIWorldExample : MonoBehaviour, IWorldBackend
     }
     private void OnGUI(){
         EnsureStyles();
-        GUILayout.BeginArea(new Rect(12,12,Mathf.Min(420,Mathf.Max(100,Screen.width-24)),Mathf.Max(100,Screen.height-24)),GUI.skin.box);scroll=GUILayout.BeginScrollView(scroll);GUILayout.Label("Gaussian AI World dev11-fix1");GUILayout.Label(modeStatus,wrappedLabel);GUILayout.Label(status,wrappedLabel);if(!string.IsNullOrEmpty(circleStatus))GUILayout.Label(circleStatus,wrappedLabel);
+        GUILayout.BeginArea(new Rect(12,12,Mathf.Min(420,Mathf.Max(100,Screen.width-24)),Mathf.Max(100,Screen.height-24)),GUI.skin.box);scroll=GUILayout.BeginScrollView(scroll);GUILayout.Label("Gaussian AI World dev11-fix2");GUILayout.Label(modeStatus,wrappedLabel);GUILayout.Label(status,wrappedLabel);if(!string.IsNullOrEmpty(circleStatus))GUILayout.Label(circleStatus,wrappedLabel);
         if(stopped)GUILayout.Label("Session stopped. Restart Play mode to reconnect.",wrappedLabel);
         if(active){
+            GUILayout.Label("Startup mode: "+StartupModeLabel,wrappedLabel);
+            GUILayout.BeginHorizontal();
+            if(GUILayout.Button("Use Hub next Play"))Change(()=>SaveStartupMode(HubMode));
+            if(GUILayout.Button("Local only next Play"))Change(()=>SaveStartupMode(LocalMode));
+            GUILayout.EndHorizontal();
+            if(GUILayout.Button("Use Inspector mode next Play"))Change(()=>SaveStartupMode(InspectorMode));
+            GUILayout.Label("Mode changes are saved. Restart Play to apply.",wrappedLabel);
+            GUILayout.Label(hubMode?(canGenerate?"Generation tools: enabled":"Generation tools: disabled (Hub API key required)"):"Generation tools: disabled (Local mode)",wrappedLabel);
             GUILayout.Label($"Object Gaussian budget: {ObjectBudget:N0}");
             GUILayout.BeginHorizontal();foreach(int budget in BudgetPresets)if(GUILayout.Button((budget/1000)+"k"))objectGaussianBudget=budget;GUILayout.EndHorizontal();
             GUILayout.Label("Applies to new Objects; select a ready static Object to reload it.",wrappedLabel);
@@ -216,7 +239,7 @@ public sealed class GaussianAIWorldExample : MonoBehaviour, IWorldBackend
                 hubSettings.VerifyTls=GUILayout.Toggle(hubSettings.VerifyTls,"Verify Hub TLS (OFF is unsafe)");hubSettings.AllowLoopbackHttp=GUILayout.Toggle(hubSettings.AllowLoopbackHttp,"Allow loopback HTTP");
                 GUILayout.Label("Generator (auto recommended)");hubSettings.Generator=GUILayout.TextField(hubSettings.Generator);GUILayout.Label("Service UUID (optional)");hubSettings.Service=GUILayout.TextField(hubSettings.Service);
                 if(hubProbe==null&&GUILayout.Button("Test draft Hub")){hubProbe=hubSettings.TestAsync(System.IO.Path.Combine(Application.persistentDataPath,"server-cache"),cancel.Token);tasks.Add(hubProbe);}
-                if(GUILayout.Button("Save all settings (restart Hub)")){try{SaveSettings();hubConnectionStatus="Saved. Restart Play mode to apply Hub settings.";}catch(Exception e){hubConnectionStatus=e.GetType().Name;}}
+                if(GUILayout.Button("Save Hub settings and use Hub (restart Play)")){try{SaveSettings();SaveStartupMode(HubMode);hubConnectionStatus="Saved. Restart Play mode to use Hub.";}catch(Exception e){hubConnectionStatus=e.GetType().Name;}}
                 GUILayout.Label(hubConnectionStatus,wrappedLabel);
             }
             if(hubMode){GUILayout.Label(Volatile.Read(ref hubProgress),wrappedLabel);if(GUILayout.Button("Test Hub"))Run(async()=>{var message=await remote.TestConnectionAsync(cancel.Token);Volatile.Write(ref hubProgress,message);});}

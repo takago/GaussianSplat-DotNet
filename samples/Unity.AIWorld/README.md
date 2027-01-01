@@ -110,3 +110,24 @@ Check FPS/GPU memory, especially with four Objects. These are manual acceptance
 steps, not measured performance results. Temporary overlap of old and new GPU
 resources can increase peak memory. This is manual per-Object quality selection,
 not frame-rate-adaptive LOD. StereoKit and the base renderer are unchanged.
+
+## dev11-fix2 — persistent startup mode
+
+New components prefer Hub by default. Existing scenes retain serialized Inspector
+values, including `Local Only` from earlier offline test setup. To override those
+values, select **Use Hub next Play** in the runtime panel and restart Play.
+**Local only next Play** deliberately selects the offline robot test instead;
+**Use Inspector mode next Play** clears the override. These choices are stored
+in Unity PlayerPrefs (no credentials), scoped to the application's preferences,
+not in the scene or shared settings. They take effect only on session restart.
+Saving Hub settings via **Save Hub settings and use Hub (restart Play)** also
+selects Hub. A failed Hub setup still reports an explicit local fallback and
+does not erase the saved choice. The panel reports whether generation tools are
+enabled. TLS and API key handling are unchanged.
+
+Acceptance: start with a scene serialized as Local Only, select Hub next Play,
+stop/start Play and verify Hub mode, including after restarting the Editor.
+Select Local only next Play and restart; confirm generation tools are disabled.
+Clear the override and verify the Inspector controls the startup choice again.
+With an invalid Hub profile, verify the fallback notice and retained Hub choice.
+These are manual Unity checks; not an Editor-tested change.
