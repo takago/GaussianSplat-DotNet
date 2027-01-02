@@ -81,6 +81,12 @@ Check(ran==1,"Stopped queue does not run work");
 var local=new LocalWorldContent("robot.glb");
 Check((await local.SearchAsync("robot",0,default)).Single().Id==LocalWorldContent.RobotId,"Local fixture search");
 await Throws<NotSupportedException>(()=>local.GenerateAsync("x","x",_=>{},default));
+// Verify the actual embedded resource, not only the copied schema fixture.
+using(var embeddedSchema=typeof(WorldTools).Assembly.GetManifestResourceStream("GSdnt.WorldRuntime.functions.json")){
+    Check(embeddedSchema!=null,"Embedded WorldTools schema resource name");
+    using var embeddedJson=JsonDocument.Parse(embeddedSchema!);
+    Check(embeddedJson.RootElement.GetRawText()==json.RootElement.GetRawText(),"Embedded tool schema matches source fixture");
+}
 var tools=new WorldTools(world,true);
 var noGeneration=new WorldTools(world,false);
 Check(noGeneration.Schema.Count==7,"Local generation not advertised");
