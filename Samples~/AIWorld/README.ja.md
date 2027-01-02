@@ -1,10 +1,10 @@
-# Gaussian AI World — v0.3.2 導入ガイド
+# Gaussian AI World — v0.3.3 導入ガイド
 
 ## 目的
 
 Unity/StereoKit で共通の `WorldOperations` と `WorldRegistry` を再利用する．新しい独立ライブラリは追加しない．既存の `GaussianAIWorld.Shared` と Hub アダプタのアセンブリ名を維持する．`WorldTools` は JSON 引数の検証と共通 API の橋渡しであり，LLM セッションそのものではない．`WorldDialogue` と音声セッションは利用時だけ接続する．既存の `GaussianWorldController` は Unity の描画・ライフサイクルアダプタであり，StereoKit の `WorldBackend` と同一クラスにはしない．
 
-`GaussianWorldController` 単体は通常の C# API だけで利用できる．`enableTextDialogue` と `summoningEffect` は新規コントローラの既定では無効．旧 `GaussianAIWorldExample` はテキスト対話を有効にし，既存のシリアライズ済み演出設定を維持する（新規 Inspector 追加時は Reset で有効）．標準パネルの Objects タブで演出を切り替えられる．StereoKit サンプルは既存の既定を保ち，`--no-effects` で演出を省略できる．Hub／Local は従来通り GUI 設定のみで管理する．200k 初期値・品質切替も維持．
+`GaussianWorldController` 単体は通常の C# API だけで利用できる．`enableTextDialogue` と `summoningEffect` は新規コントローラの既定では無効．旧 `GaussianAIWorldExample` はテキスト対話を有効にし，既存のシリアライズ済み演出設定を維持する（新規 Inspector 追加時は Reset で有効）．標準パネルの Objects タブで演出を切り替えられる．StereoKit サンプルは既存の既定を保ち，`--no-effects` で演出を省略できる．Hub／Local は Editor の接続設定と実行時GUIで共通の設定を使用する．200k 初期値・品質切替も維持．
 
 ## 既存の dev12 プロジェクトを更新する（まずはこちらで回帰試験）
 
@@ -20,14 +20,20 @@ dotnet build -c Release samples/GaussianAIWorld.Hub.Unity
 
 ## 新規 UPM プロジェクト（共通版）
 
-Unity 6 URP の新規プロジェクトを作成し，Package Manager の Install package from git URL で公開済みのタグを順に追加する（v0.3.2は公開後）．
+Unity 6 URP の新規プロジェクトを作成し，Package Manager の Install package from git URL で公開済みのタグを順に追加する（v0.3.3は公開後）．
 
 ```text
 https://github.com/takago/VoiceEngine-DotNet.git#upm-v0.4.1
-https://github.com/takago/GaussianSplat-DotNet.git#upm-v0.3.2
+https://github.com/takago/GaussianSplat-DotNet.git#upm-v0.3.3
 ```
 
-利用者によるパッケージ生成は不要．開発者は `make unity-package` で `dist/jp.takago.gaussiansplat-0.3.2.tgz` を作成できる．VoiceEngine UPM は先に導入する．旧ソースインストールの DLL／スクリプトや旧 Voice Dialogue サンプルと重複させない．Examples を Import し，`GaussianSplat/Samples/Install bundled models` で robot と flat circle を StreamingAssets に配置する．
+利用者によるパッケージ生成は不要．開発者は `make unity-package` で `dist/jp.takago.gaussiansplat-0.3.3.tgz` を作成できる．VoiceEngine UPM は先に導入する．旧ソースインストールの DLL／スクリプトや旧 Voice Dialogue サンプルと重複させない．AI World の2つのメニューからは Examples の Import なしで robot と flat circle を StreamingAssets に配置する（既存ファイルは上書きしない）．他のサンプルは従来通り Examples を Import する．
+
+## Play 前の設定とデモ
+
+`GaussianSplat > AI World Connection Settings` で Hub，Text LLM，Realtime voice のURL・モデル・APIキーを設定する．Hub URLが空の場合は既存の共有Hubプロファイルを使用する．環境変数によるHub/LLM上書きは従来通り優先される．Test connection は Hub の情報取得，LLMの `/models`，Realtimeのセッション接続のみを確認し，推論・マイク・生成は実行しない．Save settings で既存のユーザローカル設定ファイルに保存する（平文，OS権限による保護，AssetsやPrefabには保存しない）．Local robot only を有効にすればオフラインのロボット試験が可能．
+
+`GaussianSplat > Samples > Gaussian AI World (Text)` または `(Voice)` を選ぶとカメラ，World Root，コントローラ，パネルと，音声版では専用AudioSource・Voice Dialogueを持つ新規シーンを作成する．保存されていないシーンについてはUnityの確認画面を表示する．Play後，音声版は Start voice を明示的に押す．既存シーンには `GameObject > GaussianSplat > World Controller` を使用できる．Inspectorにも接続設定を開くボタンがある．
 
 ## 普通のアプリから利用する
 
@@ -46,7 +52,7 @@ await world.RemoveObjectAsync(cat.InstanceId);
 
 音声対応版を別に作る必要はない．共通UPMの Runtime/Voice に `GaussianVoiceDialogue` と `GaussianVoiceTools` を含める．VoiceEngine v0.4.1 の Unsafe 6.1.2 を共用し，GaussianSplat側にはUnsafe DLLを入れない．旧rendererのソース導入版や旧Voice Dialogueサンプルのスクリプト，MotionAIのVoiceEngine同梱版などとの重複を避ける．Unity実環境のアセンブリ解決と動作は公開前に確認する．
 
-Examples サンプルを Import．既存の GaussianAIWorldExample と同じ GameObject に `GaussianVoiceDialogue` を追加し，専用 AudioSource を指定（未指定時は生成）．既存カメラに AudioListener が一つあることを確認．Play で右側の Voice settings に Realtime WSS URL，Model，API key 等を設定．TLS 検証を既定 ON とする．Start voice を押すまでマイクは開始しない．半二重は StereoKit の既存動作に合わせた初期方式．テキスト対話と音声対話はデモでは同時操作しない．
+音声デモのメニューを使用するか，既存の World Controller と同じ GameObject に `GaussianVoiceDialogue` を追加し，専用 AudioSource を指定（未指定時は生成）．既存カメラに AudioListener が一つあることを確認．Realtime WSS URL，Model，API key 等は Play 前に接続設定画面で設定できる．TLS 検証を既定 ON とする．Start voice を押すまでマイクは開始しない．半二重は StereoKit の既存動作に合わせた初期方式．テキスト対話と音声対話はデモでは同時操作しない．
 
 ### dev16-fix1：音声認識モデル設定
 
@@ -68,4 +74,4 @@ VoiceEngine v0.4.1 を固定依存とする．空欄の場合は音声認識モ�
 - SRD の Windows 実機で両眼別ソート，非対称投影，透明合成，SDK callback 順序，表示サイズを確認．
 - 生成物に SDK，認証情報，外部モデル，非公開データを含めない．
 
-v0.3.2は共通UPMの基本動作，Unity音声とStereoKit音声（VoiceEngine v0.4.1）を確認してから公開する．SRD実機の受入は別途行う．
+v0.3.3は共通UPMの基本動作，Unity音声とStereoKit音声（VoiceEngine v0.4.1）を確認してから公開する．SRD実機の受入は別途行う．

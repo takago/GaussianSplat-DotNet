@@ -54,16 +54,25 @@ public class GaussianWorldController : MonoBehaviour, IWorldBackend
     private float ground;
     private N.Vector3 heading=N.Vector3.UnitZ;
     private bool active,hubMode,canGenerate,stopped;
-    // The runtime panel is the sole owner of mode selection. Keep the fix2 key
-    // to preserve explicit Hub/Local choices; missing or legacy Inspector (0) means Hub.
+    // Editor and runtime share one user-local settings file and mode preference.
+    // Keep the fix2 key to preserve explicit Hub/Local choices.
     private const string ModePreferenceKey="GaussianAIWorld.StartupMode";
     private const int HubMode=1, LocalMode=2;
+    // These APIs are also available before Play, without a scene or a session.
+    public static string LocalSettingsPath=>System.IO.Path.Combine(Application.persistentDataPath,"GaussianAIWorld","settings.json");
+    public static WorldSettings LoadLocalSettings(bool includeEnvironment=false)=>includeEnvironment?WorldSettings.Load(LocalSettingsPath):WorldSettings.LoadSaved(LocalSettingsPath);
+    public static void SaveLocalSettings(WorldSettings settings){
+        if(settings==null)throw new ArgumentNullException(nameof(settings));
+        if(!string.IsNullOrWhiteSpace(settings.Hub.Url))_=settings.Hub.Profile();
+        settings.Save(LocalSettingsPath);
+    }
+    public static bool LocalModeSelected=>PlayerPrefs.GetInt(ModePreferenceKey,HubMode)==LocalMode;
+    public static void SetLocalMode(bool local){PlayerPrefs.SetInt(ModePreferenceKey,local?LocalMode:HubMode);PlayerPrefs.Save();}
     private int startupMode;
     private string StartupModeLabel=>startupMode==LocalMode?"Local only":"Hub";
     private void SaveStartupMode(int mode){
         if(mode!=HubMode&&mode!=LocalMode)throw new ArgumentOutOfRangeException(nameof(mode));
-        PlayerPrefs.SetInt(ModePreferenceKey,mode);
-        PlayerPrefs.Save();startupMode=mode;
+        SetLocalMode(mode==LocalMode);startupMode=mode;
     }
     private string modeStatus="Starting",circleStatus="";
     // Never expose arbitrary transport/provider exception text (may contain URLs or secrets).
@@ -78,7 +87,7 @@ public class GaussianWorldController : MonoBehaviour, IWorldBackend
     private WorldSettings preferences=new WorldSettings();
     private HubSettings hubSettings=new HubSettings();
     private WorldTools tools;
-    private string settingsPath,connectionStatus="",hubProgress="",hubConnectionStatus="";
+    private string connectionStatus="",hubProgress="",hubConnectionStatus="";
     private WorldDialogue dialogue;
     private CancellationTokenSource chatCancel;
     private string chatStatus="";
@@ -98,11 +107,10 @@ public class GaussianWorldController : MonoBehaviour, IWorldBackend
         started=true;mainThread=Thread.CurrentThread.ManagedThreadId;sceneRoot=worldRoot;
         try{
             queue=new FrameQueue();registry=new WorldRegistry(Mathf.Clamp(maxObjects,1,64));cancel=new CancellationTokenSource();
-            settingsPath=System.IO.Path.Combine(Application.persistentDataPath,"GaussianAIWorld","settings.json");
             if(explicitSettings!=null)preferences=explicitSettings;
-            else try{preferences=WorldSettings.Load(settingsPath);}catch(Exception e){connectionStatus="Settings load: "+e.GetType().Name;}
+            else try{preferences=LoadLocalSettings(includeEnvironment:true);}catch(Exception e){connectionStatus="Settings load: "+e.GetType().Name;}
             hubSettings=preferences.Hub;llmSettings=preferences.Llm;
-            startupMode=explicitSettings!=null?(explicitLocal?LocalMode:HubMode):(PlayerPrefs.GetInt(ModePreferenceKey,HubMode)==LocalMode?LocalMode:HubMode);
+            startupMode=explicitSettings!=null?(explicitLocal?LocalMode:HubMode):(LocalModeSelected?LocalMode:HubMode);
             IWorldContent content=new LocalWorldContent(Robot);
             hubMode=startupMode==HubMode;
             modeStatus=hubMode?"Hub mode (connection not yet tested)":"Local robot mode (explicit offline selection)";
@@ -372,7 +380,7 @@ public class GaussianWorldController : MonoBehaviour, IWorldBackend
         RequireActive();return Track(WithCancellation(token=>settings.TestAsync(System.IO.Path.Combine(Application.persistentDataPath,"server-cache"),token),ct));
     }
     // Sample UI opt-in persistence only; embedding hosts can supply their own settings.
-    internal void SaveSampleSettings(){RequireActive();if(UsesExplicitConfiguration)throw new InvalidOperationException("Host owns settings.");if(!string.IsNullOrWhiteSpace(hubSettings.Url))_=hubSettings.Profile();preferences.Save(settingsPath);}
+    internal void SaveSampleSettings(){RequireActive();if(UsesExplicitConfiguration)throw new InvalidOperationException("Host owns settings.");SaveLocalSettings(preferences);}
     internal void SelectNextMode(bool hub){RequireActive();if(UsesExplicitConfiguration)throw new InvalidOperationException("Host owns settings.");SaveStartupMode(hub?HubMode:LocalMode);}
 
     private void StopSession(){if(stopped)return;stopped=true;active=false;cancel?.Cancel();queue?.Stop();foreach(var id in entries.Keys.ToArray())Remove(id);

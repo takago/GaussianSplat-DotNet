@@ -31,7 +31,7 @@ namespace GaussianSplat.Unity.Samples
         private bool rising;
         private double elapsed;
         private float minY,maxY;
-        private const string CirclePath="GaussianSplatDotNet/magic-circle.glb";
+        private const string CirclePath="GaussianSplatDotNet/summoning-circle-flat.glb";
         private const string RobotPath="GaussianSplatDotNet/robot-animated.glb";
         private const float PlaneY=-.45f;
 

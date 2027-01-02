@@ -1,3 +1,14 @@
+# GaussianSplat-DotNet v0.3.3
+
+- Edit-mode AI World connection settings for Hub, text LLM and Realtime voice, with masked local credentials, Save/Reload and bounded endpoint/session probes. No microphone or inference starts during the probes. Existing environment overrides and Hub profile fallback are retained.
+- New text and voice demo scene menus, no Examples import needed for these two menus; copy the bundled robot and flat circle only if missing. Standard Inspector links and a GameObject menu for embedding a bare World Controller into an existing scene. Existing sample, renderer and StereoKit APIs are retained.
+- VoiceEngine v0.4.1 remains the single UPM dependency for voice and shared Unsafe; no extra package build for users. Sony SDK remains optional and excluded from distribution. Existing SRD placement adapter and host cameras are preserved; stereo hardware acceptance is separate.
+- Unity Editor/voice acceptance is required for the exact new package. Optional Quest Viewer versionCode 43; no new APK by default.
+
+See [release checklist](docs/V033-RELEASE-CHECK.md).
+
+---
+
 # GaussianSplat-DotNet v0.3.2
 
 - Fix SDK-free Unity compilation after importing SRD Local or SRD Voice. All three SRD sample scripts compile only when `GAUSSIANSPLAT_SRD` is explicitly defined after installing the Sony SDK. The SDK is not redistributed.

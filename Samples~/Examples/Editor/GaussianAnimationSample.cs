@@ -37,7 +37,7 @@ namespace GaussianSplat.Unity.Samples
         // missing bundled files into the same portable location as the legacy installer.
         private static readonly string[] BundledModels = {
             "robot-animated.glb", "torus-animated.glb", "torus-static.glb",
-            "magic-circle.glb", "magic-circle-namuamidabutsu.glb"
+            "magic-circle.glb", "magic-circle-namuamidabutsu.glb", "summoning-circle-flat.glb"
         };
         [MenuItem("GaussianSplat/Samples/Install bundled models")]
         private static void InstallModelsMenu() => EnsureBundledModels();
@@ -45,7 +45,7 @@ namespace GaussianSplat.Unity.Samples
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) return false;
             string target = Path.Combine(Application.streamingAssetsPath, "GaussianSplatDotNet");
-            // Preview packages also supply the optional flat circle. Do not require it for stable renderer packages.
+            // All current samples require the complete bundled model set.
             bool haveBase = BundledModels.All(name => File.Exists(Path.Combine(target, name)));
             string imported = Path.Combine(Application.dataPath, "Samples", "GaussianSplat-DotNet");
             try
@@ -66,9 +66,6 @@ namespace GaussianSplat.Unity.Samples
                     string destination = Path.Combine(target, name);
                     if (!File.Exists(destination)) File.Copy(Path.Combine(sources[0], name), destination, false);
                 }
-                string flat = "summoning-circle-flat.glb";
-                if (File.Exists(Path.Combine(sources[0],flat)) && !File.Exists(Path.Combine(target,flat)))
-                    File.Copy(Path.Combine(sources[0],flat),Path.Combine(target,flat),false);
                 AssetDatabase.Refresh();
                 return true;
             }

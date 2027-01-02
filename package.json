@@ -1,6 +1,6 @@
 {
   "name": "jp.takago.gaussiansplat",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "displayName": "GaussianSplat-DotNet",
   "description": "C# Gaussian Object loading, GLB animation and policy-based verified Hub access for Unity 6 URP. Requires an existing URP project. Includes World, tool and voice APIs.",
   "unity": "6000.0",
