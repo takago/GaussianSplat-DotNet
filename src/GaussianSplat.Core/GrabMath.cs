@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace GaussianSplat.Core;
+namespace GSdnt.Core;
 
 // No Android or StereoKit dependencies: also compiled by CoreSmoke.
 public static class GrabMath

@@ -1,33 +1,33 @@
 using System;
 using System.IO;
 using System.Linq;
-using GaussianSplat.Unity;
+using GSdnt;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-namespace GaussianSplat.Unity.Samples
+namespace GSdnt.Samples
 {
-    internal static class GaussianAnimationSample
+    internal static class AnimationMenu
     {
-        [MenuItem("GaussianSplat/Samples/Robot animation")]
+        [MenuItem("GSdnt/Samples/Robot animation")]
         private static void Robot() => Create("robot-animated.glb");
-        [MenuItem("GaussianSplat/Samples/Torus animation")]
+        [MenuItem("GSdnt/Samples/Torus animation")]
         private static void Torus() => Create("torus-animated.glb");
-        [MenuItem("GaussianSplat/Samples/Magic circle animation")]
+        [MenuItem("GSdnt/Samples/Magic circle animation")]
         private static void Circle() => Create("magic-circle.glb");
-        [MenuItem("GaussianSplat/Samples/Nembutsu animation")]
+        [MenuItem("GSdnt/Samples/Nembutsu animation")]
         private static void Nembutsu() => Create("magic-circle-namuamidabutsu.glb");
-        [MenuItem("GaussianSplat/Samples/Static torus")]
+        [MenuItem("GSdnt/Samples/Static torus")]
         private static void Static() => Create("torus-static.glb");
-        [MenuItem("GaussianSplat/Samples/Open local Gaussian GLB")]
+        [MenuItem("GSdnt/Samples/Open local Gaussian GLB")]
         private static void Local()
         {
             string path = EditorUtility.OpenFilePanel("Open trusted local Gaussian GLB", "", "glb");
             if (!string.IsNullOrEmpty(path)) Create(path);
         }
-        [MenuItem("GaussianSplat/Samples/Open local Gaussian Object")]
+        [MenuItem("GSdnt/Samples/Open local Gaussian Object")]
         private static void LocalObject()
         {
             string path = EditorUtility.OpenFilePanelWithFilters("Open trusted local Gaussian Object", "", new[] { "Static Gaussian models", "spz,ply,splat" });
@@ -39,7 +39,7 @@ namespace GaussianSplat.Unity.Samples
             "robot-animated.glb", "torus-animated.glb", "torus-static.glb",
             "magic-circle.glb", "magic-circle-namuamidabutsu.glb", "summoning-circle-flat.glb"
         };
-        [MenuItem("GaussianSplat/Samples/Install bundled models")]
+        [MenuItem("GSdnt/Samples/Install bundled models")]
         private static void InstallModelsMenu() => EnsureBundledModels();
         private static bool EnsureBundledModels()
         {
@@ -85,14 +85,14 @@ namespace GaussianSplat.Unity.Samples
             if (shader == null || !shader.isSupported) { Debug.LogError("Gaussian shader unavailable. Inspect Unity shader errors."); return; }
             if (!CreateScene()) return;
             var obj = new GameObject("Gaussian animation");
-            var player = obj.AddComponent<GaussianSplatPlayer>();
+            var player = obj.AddComponent<Player>();
             player.gaussianShader = shader; player.modelPath = relative;
-            obj.AddComponent<GaussianAnimationControls>();
+            obj.AddComponent<AnimationControls>();
             Selection.activeGameObject = obj;
             EditorSceneManager.MarkSceneDirty(obj.scene);
             Debug.Log("GaussianSplat sample ready. Scene preview shows the initial pose; press Play to animate.");
         }
-        [MenuItem("GaussianSplat/Samples/Runtime load (C#)")]
+        [MenuItem("GSdnt/Samples/Runtime load (C#)")]
         private static void RuntimeLoad()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) return;
@@ -100,34 +100,34 @@ namespace GaussianSplat.Unity.Samples
             if (shader == null || !shader.isSupported) { Debug.LogError("Gaussian URP shader unavailable."); return; }
             if (!EnsureBundledModels() || !CreateScene()) return;
             var obj = new GameObject("Runtime load example");
-            obj.AddComponent<GaussianSimpleExample>().gaussianShader = shader;
+            obj.AddComponent<SimpleDemo>().gaussianShader = shader;
             Selection.activeGameObject = obj;
             EditorSceneManager.MarkSceneDirty(obj.scene);
         }
-        [MenuItem("GaussianSplat/Samples/Gaussian Summoning")]
+        [MenuItem("GSdnt/Samples/Gaussian Summoning")]
         private static void Summoning()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) return;
             var shader=Shader.Find("GaussianSplat/Unity/AnisotropicURP");
             if (shader==null || !shader.isSupported || !EnsureBundledModels() || !CreateScene()) return;
             var obj=new GameObject("Gaussian Summoning");
-            obj.AddComponent<GaussianSummoningExample>().gaussianShader=shader;
+            obj.AddComponent<Summon>().gaussianShader=shader;
             Selection.activeGameObject=obj; EditorSceneManager.MarkSceneDirty(obj.scene);
         }
-        [MenuItem("GaussianSplat/Samples/Hub Objects")]
+        [MenuItem("GSdnt/Samples/Hub Objects")]
         private static void HubObjects()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) return;
             var shader = Shader.Find("GaussianSplat/Unity/AnisotropicURP");
             if (shader == null || !shader.isSupported || !CreateScene()) return;
             var obj = new GameObject("Hub Objects");
-            obj.AddComponent<GaussianHubExample>().gaussianShader = shader;
+            obj.AddComponent<HubDemo>().gaussianShader = shader;
             Selection.activeGameObject = obj;
             EditorSceneManager.MarkSceneDirty(obj.scene);
         }
-        [MenuItem("GaussianSplat/Samples/Text to 3D (Hub)")]
+        [MenuItem("GSdnt/Samples/Text to 3D (Hub)")]
         private static void TextTo3D() => CreateGeneration(false);
-        [MenuItem("GaussianSplat/Samples/Image to 3D (Hub)")]
+        [MenuItem("GSdnt/Samples/Image to 3D (Hub)")]
         private static void ImageTo3D() => CreateGeneration(true);
         private static void CreateGeneration(bool camera)
         {
@@ -135,7 +135,7 @@ namespace GaussianSplat.Unity.Samples
             var shader = Shader.Find("GaussianSplat/Unity/AnisotropicURP");
             if (shader == null || !shader.isSupported || !CreateScene()) return;
             var obj = new GameObject(camera ? "Image to 3D" : "Text to 3D");
-            var sample = obj.AddComponent<GaussianGenerationExample>();
+            var sample = obj.AddComponent<GenerationDemo>();
             sample.gaussianShader = shader; sample.imageMode = camera;
             Selection.activeGameObject = obj;
             EditorSceneManager.MarkSceneDirty(obj.scene);

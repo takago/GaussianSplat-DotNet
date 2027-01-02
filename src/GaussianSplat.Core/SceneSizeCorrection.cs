@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace GaussianSplat.Core;
+namespace GSdnt.Core;
 
 /// <summary>Developer-only post-selection correction. No source mutation or live renderer changes.</summary>
 public readonly record struct SceneScaleStats(int Expanded,int GuardLimited,double MeanScale,double MaxScale,double AreaRatio,double AnalysisMilliseconds,double ApplyMilliseconds,bool CacheHit=false,double ProjectedAreaRatio=1);

@@ -1,4 +1,4 @@
-namespace GaussianSplat.Core;
+namespace GSdnt.Core;
 
 // Only the small .NET 6+ API surface required by the shared file loaders.
 // .NET 10 builds continue to use their framework PriorityQueue and ReadExactly.

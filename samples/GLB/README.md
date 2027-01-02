@@ -17,13 +17,13 @@ Spec: https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Khronos/KHR_
 
 Both have a 12-second clip and were exported by the original C# CLI before its removal. The source remains at [v0.2.1](https://github.com/takago/GaussianSplat-DotNet/tree/v0.2.1/samples/GaussianArt). Select them under **+ Add Object** in the unified Viewer. Sample2 incorporates fixed glyph masks from Noto Serif CJK JP Bold (SIL OFL 1.1); see [notices](../../docs/THIRD-PARTY-NOTICES.md).
 
-## AI World summoning effect
+## World summoning effect
 
 `summoning-circle-flat.glb` is a derived 9,648-splat version of Astral Resonance.
 All Gaussian centers are on local Y=0, layer offsets and translation animation
 are removed, and yaw rotations and the core scale animation are retained.
 The Gaussians still have finite covariance/thickness. Recreate with
 `python3 samples/GLB/flatten-circle.py` from the repository root. The original
-art samples remain unchanged. This effect is the default in StereoKit AI World, Unity AI World and the Unity
+art samples remain unchanged. This effect is the default in StereoKit World, Unity World and the Unity
 Gaussian Summoning sample. The standalone Magic circle animation sample
 continues to use the original three-layer artwork.

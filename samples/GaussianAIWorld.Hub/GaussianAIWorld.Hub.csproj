@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><Version>0.3.3</Version></PropertyGroup>
+  <PropertyGroup><Version>0.3.4</Version></PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../GaussianAIWorld.Shared/GaussianAIWorld.Shared.csproj" />
     <ProjectReference Include="../../src/GaussianSplat.Core/GaussianSplat.Core.csproj" />

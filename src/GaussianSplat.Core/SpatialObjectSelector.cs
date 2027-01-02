@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace GaussianSplat.Core;
+namespace GSdnt.Core;
 
 /// <summary>Experimental fixed Object selection. No change to Gaussian attributes or Scene selection.
 /// The grid measures center distribution, not exact ellipsoid overlap or screen visibility.</summary>

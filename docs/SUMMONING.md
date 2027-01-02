@@ -9,10 +9,10 @@ No separate particle system or magic-circle service is required.
 ## Unity 6 URP
 
 Install the UPM package (maintainer: the local Git URL printed by `publish.sh
-prepare`; public release: `https://github.com/takago/GaussianSplat-DotNet.git#upm-v0.3.3`).
-Import only the matching Examples sample. Choose **GaussianSplat > Samples >
+prepare`; public release: `https://github.com/takago/GaussianSplat-DotNet.git#upm-v0.3.4`).
+Import only the matching Examples sample. Choose **GSdnt > Samples >
 Gaussian Summoning**, then Play. First click **Summon bundled robot (no Hub)**.
-For remote content, configure **GaussianSplat > Hub Settings**, then Search Hub
+For remote content, configure **GSdnt > Hub Settings**, then Search Hub
 Objects and click a result. Replay displayed Object repeats the effect.
 Use the **Text** or **Image** tab, refresh generators, select a service and model,
 enter an Object name and prompt or local JPEG/PNG path, then explicitly press
@@ -23,7 +23,7 @@ not the server job. If submission is ambiguous, inspect Hub history before retry
 
 The sample uses the saved profile for the entire component lifetime. Configure
 quality and timing on the sample component before entering Play. The final
-Object is a normal GaussianSplatPlayer GameObject, usable with ordinary Transform.
+Object is a normal Player GameObject, usable with ordinary Transform.
 
 ## StereoKit desktop (Linux simulator or PC OpenXR)
 

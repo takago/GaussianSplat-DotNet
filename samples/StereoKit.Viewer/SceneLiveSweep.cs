@@ -1,8 +1,8 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Numerics;
-using GaussianSplat.Core;
-using GaussianSplat.StereoKit;
+using GSdnt.Core;
+using GSdnt.StereoKit;
 using StereoKit;
 
 // Real asynchronous Update/Draw; synthetic head pose drives prediction, not moving model pose.

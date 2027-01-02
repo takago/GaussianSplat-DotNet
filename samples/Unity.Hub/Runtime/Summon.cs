@@ -2,20 +2,21 @@ using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using GaussianSplat.Core;
-using GaussianSplat.Core.Remote;
+using GSdnt.Core;
+using GSdnt.Core.Remote;
 using UnityEngine;
 using N = System.Numerics;
 
-namespace GaussianSplat.Unity.Samples
+namespace GSdnt.Samples
 {
     // Desktop URP sample. Select a verified Hub Object, or replay the bundled robot locally.
-    public sealed class GaussianSummoningExample : MonoBehaviour
+    [AddComponentMenu("GSdnt/Samples/Summon")]
+    public sealed class Summon : MonoBehaviour
     {
         public Shader gaussianShader;
         public float riseSeconds=3f, fadeSeconds=.7f;
-        public GaussianObjectQuality quality=GaussianObjectQuality.Balanced;
-        private GaussianSplatPlayer circle, target;
+        public ObjectQuality quality=ObjectQuality.Balanced;
+        private Player circle, target;
         private CancellationTokenSource work;
         private ServerProfile profile;
         private RemoteManifest[] items=Array.Empty<RemoteManifest>();
@@ -35,10 +36,10 @@ namespace GaussianSplat.Unity.Samples
         private const string RobotPath="GaussianSplatDotNet/robot-animated.glb";
         private const float PlaneY=-.45f;
 
-        private GaussianSplatPlayer NewHidden(string name)
+        private Player NewHidden(string name)
         {
             var obj=new GameObject(name); obj.SetActive(false); obj.transform.SetParent(transform,false);
-            var p=obj.AddComponent<GaussianSplatPlayer>();
+            var p=obj.AddComponent<Player>();
             p.gaussianShader=gaussianShader; p.loadOnEnable=false; p.playOnLoad=false;
             p.SetAppearance(new GaussianAppearance(0)); obj.SetActive(true); return p;
         }
@@ -47,7 +48,7 @@ namespace GaussianSplat.Unity.Samples
             if(circle!=null && circle.IsLoaded) return;
             var p=NewHidden("Summoning circle");
             try {
-                p.modelSize=1.55f; p.quality=GaussianObjectQuality.Full;
+                p.modelSize=1.55f; p.quality=ObjectQuality.Full;
                 await p.LoadAsync(CirclePath,ct); ct.ThrowIfCancellationRequested();
                 p.transform.localPosition=new Vector3(0,PlaneY,0);
                 p.Play(); circle=p;
@@ -67,8 +68,8 @@ namespace GaussianSplat.Unity.Samples
             }
         }
         private void Search(int start) => Run(async ct=> {
-            profile ??= GaussianHubClient.ResolveProfile();
-            using(var hub=GaussianHubClient.FromProfile(profile)) {
+            profile ??= HubClient.ResolveProfile();
+            using(var hub=HubClient.FromProfile(profile)) {
                 status=await hub.TestConnectionAsync(ct);
                 var page=await hub.ListAsync(query,start,ct); ct.ThrowIfCancellationRequested();
                 items=page.Items;offset=page.Offset;total=page.Total;
@@ -76,8 +77,8 @@ namespace GaussianSplat.Unity.Samples
             }
         });
         private void DiscoverGenerators() => Run(async ct=> {
-            profile ??= GaussianHubClient.ResolveProfile();
-            using(var hub=GaussianHubClient.FromProfile(profile)) {
+            profile ??= HubClient.ResolveProfile();
+            using(var hub=HubClient.FromProfile(profile)) {
                 status=await hub.TestConnectionAsync(ct);
                 var discovery=await hub.Jobs.DiscoverAsync(ct,s=>generationStatus=s);
                 ct.ThrowIfCancellationRequested();
@@ -96,13 +97,13 @@ namespace GaussianSplat.Unity.Samples
                 if(!image && string.IsNullOrWhiteSpace(text)) throw new ArgumentException("Prompt required.");
                 byte[] bytes=null; string media=null;
                 if(image) {
-                    var snapshot=await Task.Run(()=>GaussianCameraCapture.ReadPhoto(photo),ct);
+                    var snapshot=await Task.Run(()=>CameraCapture.ReadPhoto(photo),ct);
                     bytes=snapshot.Bytes; media=snapshot.MediaType;
                 }
                 ct.ThrowIfCancellationRequested();
                 await EnsureCircle(ct); ShowCircle();
-                profile ??= GaussianHubClient.ResolveProfile();
-                using(var hub=GaussianHubClient.FromProfile(profile)) {
+                profile ??= HubClient.ResolveProfile();
+                using(var hub=HubClient.FromProfile(profile)) {
                     status=await hub.TestConnectionAsync(ct);
                     var actual=await hub.Jobs.ResolveAsync(choice.Id,choice.Model,ct,s=>generationStatus=s);
                     if(!actual.Supported || !actual.Available || actual.Kind!="object" || actual.Format!=choice.Format ||
@@ -121,14 +122,14 @@ namespace GaussianSplat.Unity.Samples
             if(!Guid.TryParse(jobIdText,out var id) || id==Guid.Empty) { status="Enter a valid job UUID."; return; }
             Run(async ct=> {
                 await EnsureCircle(ct); ShowCircle();
-                profile ??= GaussianHubClient.ResolveProfile();
-                using(var hub=GaussianHubClient.FromProfile(profile)) {
+                profile ??= HubClient.ResolveProfile();
+                using(var hub=HubClient.FromProfile(profile)) {
                     status=await hub.TestConnectionAsync(ct);
                     await WaitAndSummon(hub,id,null,ct);
                 }
             });
         }
-        private async Task WaitAndSummon(GaussianHubClient hub,Guid id,string expectedFormat,CancellationToken ct) {
+        private async Task WaitAndSummon(HubClient hub,Guid id,string expectedFormat,CancellationToken ct) {
             status="Waiting for generated Object...";
             var file=await hub.Objects.WaitAsync(id,s=>generationStatus=s,ct,
                 p=>generationStatus=$"Downloading {p.Received:N0}/{p.Total:N0} bytes",expectedFormat);
@@ -141,12 +142,12 @@ namespace GaussianSplat.Unity.Samples
             await EnsureCircle(ct); ShowCircle();
             await LoadAndRise(async (player,token)=> {
                 if(id.HasValue) {
-                    profile ??= GaussianHubClient.ResolveProfile();
-                    using(var hub=GaussianHubClient.FromProfile(profile)) await hub.LoadAsync(player,id.Value,token);
+                    profile ??= HubClient.ResolveProfile();
+                    using(var hub=HubClient.FromProfile(profile)) await hub.LoadAsync(player,id.Value,token);
                 } else await player.LoadAsync(RobotPath,token);
             },ct);
         });
-        private async Task LoadAndRise(Func<GaussianSplatPlayer,CancellationToken,Task> load,CancellationToken ct) {
+        private async Task LoadAndRise(Func<Player,CancellationToken,Task> load,CancellationToken ct) {
             ct.ThrowIfCancellationRequested();
             var p=NewHidden("Summoned Object"); p.quality=quality;
             try {

@@ -1,4 +1,4 @@
-namespace GaussianSplat.StereoKit;
+namespace GSdnt.StereoKit;
 
 public enum ViewerDeviceProfile { Baseline, Quest2, Quest3, Quest3S }
 public enum ObjectQualityPreset { Fast, Balanced, High, Ultra }

@@ -1,8 +1,8 @@
 using StereoKit;
-using GaussianSplat.Core;
+using GSdnt.Core;
 using System.Numerics;
 
-namespace GaussianSplat.StereoKit;
+namespace GSdnt.StereoKit;
 
 // Capture on a fresh pinch inside the model's approximate bounds. Keep capture
 // until release/tracking loss, even when the fingers move outside the bounds.

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 
-namespace GaussianAIWorld;
+namespace GSdnt.WorldRuntime;
 
 // Canonical frame: +X right, +Y up, +Z forward; metres, degrees.
 // Backend adapters must reflect Z and conjugate rotation when crossing handedness.

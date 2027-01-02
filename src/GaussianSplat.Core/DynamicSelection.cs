@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace GaussianSplat.Core;
+namespace GSdnt.Core;
 
 /// <summary>Single symmetric selection camera in host world coordinates. Not an XR eye projection.</summary>
 public readonly record struct SelectionView(Matrix4x4 View, float VerticalFov, int Width, int Height,

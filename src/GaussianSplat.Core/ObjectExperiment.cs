@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace GaussianSplat.Core;
+namespace GSdnt.Core;
 
 /// <summary>Opt-in development settings; separate from persisted quality presets.</summary>
 public sealed record ObjectExperiment(ObjectSelectionMode Mode=ObjectSelectionMode.Uniform, bool MatchDynamicGuard=false)

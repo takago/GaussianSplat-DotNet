@@ -1,4 +1,4 @@
-using GaussianSplat.Core.Remote;
+using GSdnt.Core.Remote;
 
 // The prompt goes to Hub, not directly to an LLM or image generator.
 // Commands: list, generate (explicit new job), resume (existing job, no new charge).

@@ -3,7 +3,7 @@ using System.Text.Json;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace GaussianSplat.Core;
+namespace GSdnt.Core;
 
 /// <summary>Placement relative to the horizontal head heading, independent of XR session origin.</summary>
 public sealed record ViewerHome(float[] Position,float[] Rotation,float Scale,float Pitch,float Yaw,float Roll,bool Scene,string ModelStamp)

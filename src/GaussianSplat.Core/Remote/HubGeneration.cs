@@ -1,12 +1,12 @@
 #if GAUSSIANSPLAT_UNITY_GLB
-using GaussianSplat.Unity.Compatibility;
+using GSdnt.Compatibility;
 #else
 using System.Text.Json;
 #endif
 using System.Net.Http.Headers;
 using System.Net;
 using System.Globalization;
-namespace GaussianSplat.Core.Remote;
+namespace GSdnt.Core.Remote;
 
 /// <summary>Generation jobs using the same fixed-origin transport as the verified catalogue.</summary>
 public sealed class HubGeneration {

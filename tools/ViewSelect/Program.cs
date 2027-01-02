@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
-using GaussianSplat.Core;
+using GSdnt.Core;
 
 const string usage = "ViewSelect MODEL.splat --cameras cameras.json --output subset.splat [--camera-index 0] [--count 50000] [--radius 3] [--max-sigma-fraction 0.2] [--include-ids true] [--cost-penalty 0]";
 if (args.Length == 0 || args is ["--help"] or ["-h"]) { Console.WriteLine(usage); return args.Length == 0 ? 2 : 0; }

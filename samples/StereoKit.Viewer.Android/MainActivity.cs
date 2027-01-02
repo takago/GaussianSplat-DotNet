@@ -4,7 +4,7 @@ using Android.Content.PM;
 using Android.OS;
 using Android.Widget;
 
-namespace GaussianSplat.Quest;
+namespace GSdnt.Quest;
 
 [Activity(Name="jp.takago.gaussiansplat.viewer.MainActivity", Label="GaussianSplat Viewer", MainLauncher=true,
     Exported=true, LaunchMode=LaunchMode.SingleTask, ConfigurationChanges=ConfigChanges.Orientation|ConfigChanges.ScreenSize|ConfigChanges.KeyboardHidden,

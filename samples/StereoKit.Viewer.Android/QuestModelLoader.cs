@@ -1,6 +1,6 @@
-using GaussianSplat.Core;
+using GSdnt.Core;
 using StereoKit;
-namespace GaussianSplat.Quest;
+namespace GSdnt.Quest;
 
 internal sealed record Loaded(string Path, GaussianModel Model, GltfScene? Scene, GltfPlayer? Player, bool Linearize, Vec3 FitCenter=default, float FitSpan=0, (Vec3 P,Vec3 F,Vec3 U)[]? Views=null);
 

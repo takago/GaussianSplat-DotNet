@@ -1,5 +1,5 @@
-using GaussianSplat.Core;
-using GaussianSplat.Core.Remote;
+using GSdnt.Core;
+using GSdnt.Core.Remote;
 
 internal static class HubSamples
 {

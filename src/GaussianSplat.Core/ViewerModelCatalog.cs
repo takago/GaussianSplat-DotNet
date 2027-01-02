@@ -1,4 +1,4 @@
-namespace GaussianSplat.Core;
+namespace GSdnt.Core;
 
 /// <summary>The unified model picker lists only explicitly categorized files.
 /// Explicit command-line startup retains compatibility with old flat files.</summary>

@@ -1,7 +1,7 @@
 using System;
 using System.Numerics;
 
-namespace GaussianSplat.Core;
+namespace GSdnt.Core;
 
 /// <summary>Per-object appearance. Plane is in WORLD coordinates, dot(n,p)+d >= 0 retained.
 /// Normal is normalized together with d. No change to the source Gaussian records.</summary>

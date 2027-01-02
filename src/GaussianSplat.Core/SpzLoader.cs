@@ -4,7 +4,7 @@ using System.Numerics;
 using ZstdSharp;
 using ZstdSharp.Unsafe;
 
-namespace GaussianSplat.Core;
+namespace GSdnt.Core;
 
 /// <summary>Output coordinates for an extension-free, RUB-encoded SPZ.</summary>
 public enum SpzCoordinates { Rdf, Rub }

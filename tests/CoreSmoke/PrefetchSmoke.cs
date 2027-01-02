@@ -1,6 +1,6 @@
 using System.Numerics;
 using System.Text;
-using GaussianSplat.Core;
+using GSdnt.Core;
 
 internal static class PrefetchSmoke
 {

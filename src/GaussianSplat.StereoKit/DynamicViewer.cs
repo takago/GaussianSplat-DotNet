@@ -1,8 +1,8 @@
-using GaussianSplat.Core;
+using GSdnt.Core;
 using StereoKit;
 using System.Diagnostics;
 
-namespace GaussianSplat.StereoKit;
+namespace GSdnt.StereoKit;
 
 /// <summary>Shared sample UI and frame loop; does not own SK initialization.</summary>
 public sealed partial class DynamicViewer : IDisposable

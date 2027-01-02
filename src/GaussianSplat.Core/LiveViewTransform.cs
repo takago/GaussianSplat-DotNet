@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace GaussianSplat.Core;
+namespace GSdnt.Core;
 
 /// <summary>Rigid transform for a live subset whose centers are relative to reference.Position.
 /// All matrices use System.Numerics row-vector convention.</summary>

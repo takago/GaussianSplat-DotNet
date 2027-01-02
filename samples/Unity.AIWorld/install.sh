@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Add/update AI World in an existing v0.2.13 Unity installation. Close Unity first.
+# Add/update World in an existing v0.2.13 Unity installation. Close Unity first.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd -P)
 update=false
@@ -18,6 +18,6 @@ trap 'rm -rf -- "$stage"' EXIT
 mkdir -p "$stage/code/Plugins"
 cp samples/GaussianAIWorld.Shared/bin/Release/netstandard2.1/GaussianAIWorld.Shared.dll "$stage/code/Plugins/"
 cp samples/GaussianAIWorld.Hub.Unity/bin/Release/netstandard2.1/GaussianAIWorld.Hub.Unity.dll "$stage/code/Plugins/"
-cp samples/Unity.AIWorld/Runtime/{GaussianAIWorldExample,GaussianWorldController,GaussianWorldPanel,GaussianWorldApiSmoke}.cs "$stage/code/"
+cp samples/Unity.AIWorld/Runtime/{WorldDemo,World,Panel,WorldApiSmoke}.cs "$stage/code/"
 cp samples/GLB/summoning-circle-flat.glb "$stage/"
 python3 "$root/samples/Unity.AIWorld/install-assets.py" "$project" "$update" "$stage"

@@ -1,5 +1,5 @@
 using System.Security.Cryptography;
-namespace GaussianSplat.Core.Remote;
+namespace GSdnt.Core.Remote;
 internal static class RemoteHash {
     internal static string Hex(byte[] bytes)=>BitConverter.ToString(bytes).Replace("-", "").ToLowerInvariant();
     internal static byte[] Bytes(byte[] data) {using var hash=new Hasher();hash.AppendData(data,0,data.Length);return hash.GetHashAndReset();}

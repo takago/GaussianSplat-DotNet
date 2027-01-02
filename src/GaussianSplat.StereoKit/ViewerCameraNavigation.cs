@@ -1,4 +1,4 @@
-namespace GaussianSplat.StereoKit;
+namespace GSdnt.StereoKit;
 
 // Capture camera list navigation, independent of the active render session.
 internal static class ViewerCameraNavigation

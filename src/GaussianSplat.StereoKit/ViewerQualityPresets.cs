@@ -1,6 +1,6 @@
-using GaussianSplat.Core;
+using GSdnt.Core;
 
-namespace GaussianSplat.StereoKit;
+namespace GSdnt.StereoKit;
 
 // Viewer policy only: the public renderer API and DynamicQuality JSON schema remain unchanged.
 internal enum ViewerQualityPreset { Fast, Balanced, High }

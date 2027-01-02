@@ -1,6 +1,6 @@
 {
   "name": "GaussianSplat.Unity.Editor",
-  "rootNamespace": "GaussianSplat.Unity",
+  "rootNamespace": "GSdnt",
   "references": ["GaussianSplat.Unity"],
   "includePlatforms": ["Editor"],
   "autoReferenced": true

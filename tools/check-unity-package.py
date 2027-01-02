@@ -37,19 +37,19 @@ with tempfile.TemporaryDirectory(prefix='gaussian-upm-test-') as tmp:
     def run(ok=True, *args):
         r = subprocess.run([sys.executable, str(repo/'tools/unity-package.py'), '--no-build', *args], capture_output=True, text=True)
         assert (r.returncode == 0) == ok, r.stdout+r.stderr
-    run(); output = repo/'dist/jp.takago.gaussiansplat-0.3.3.tgz'; original = output.read_bytes()
+    run(); output = repo/'dist/jp.takago.gaussiansplat-0.3.4.tgz'; original = output.read_bytes()
     with tarfile.open(output) as tf:
         names = set(tf.getnames()); manifest = json.load(tf.extractfile('package/package.json'))
-        assert manifest['version'] == '0.3.3' and manifest['name'] == 'jp.takago.gaussiansplat'
+        assert manifest['version'] == '0.3.4' and manifest['name'] == 'jp.takago.gaussiansplat'
         assert manifest['samples'][0]['path'] == 'Samples~/Examples'
-        assert 'package/Samples~/Examples/Runtime/GaussianSummoningExample.cs' in names
+        assert 'package/Samples~/Examples/Runtime/Summon.cs' in names
         assert tf.extractfile('package/Samples~/Examples/Models/README.md').read() == (repo/'samples/GLB/README.md').read_bytes()
         assert b'Copyright (c) 2025 Adobe Inc.' in tf.extractfile('package/Third Party Notices/PROJECT.md').read()
-        assert 'package/Samples~/Examples/Runtime/GaussianLoadBudgetControls.cs' in names
-        assert 'package/Editor/GaussianHubSettingsWindow.cs' in names
-        assert 'package/Editor/GaussianHubSettingsWindow.cs.meta' in names
+        assert 'package/Samples~/Examples/Runtime/LoadBudgetControls.cs' in names
+        assert 'package/Editor/HubSettingsWindow.cs' in names
+        assert 'package/Editor/HubSettingsWindow.cs.meta' in names
         assert manifest['dependencies'] == {'com.unity.nuget.newtonsoft-json':'3.2.2','jp.takago.voiceengine':'0.4.1'}
-        for path in ('Runtime/GaussianSplat.Unity.asmdef', 'Editor/GaussianSplat.Unity.Editor.asmdef', 'Runtime/GaussianSplatPlayer.cs', 'Runtime/GaussianHubClient.cs', 'Shaders/GaussianAnisotropicURP.shader', 'Samples~/Examples/Runtime/GaussianGenerationExample.cs', 'Samples~/Examples/Runtime/GaussianCameraCapture.cs', 'Samples~/Examples/Editor/GaussianAnimationSample.cs', 'Samples~/Examples/Models/robot-animated.glb', 'LICENSE.md', 'CHANGELOG.md'):
+        for path in ('Runtime/GaussianSplat.Unity.asmdef', 'Editor/GaussianSplat.Unity.Editor.asmdef', 'Runtime/Player.cs', 'Runtime/HubClient.cs', 'Shaders/GaussianAnisotropicURP.shader', 'Samples~/Examples/Runtime/GenerationDemo.cs', 'Samples~/Examples/Runtime/CameraCapture.cs', 'Samples~/Examples/Editor/AnimationMenu.cs', 'Samples~/Examples/Models/robot-animated.glb', 'LICENSE.md', 'CHANGELOG.md'):
             assert 'package/'+path in names, path
         for dll in ('GaussianSplat.Unity.Core.dll', 'ZstdSharp.dll', 'GaussianAIWorld.Shared.dll', 'GaussianAIWorld.Hub.Unity.dll'):
             assert 'package/Runtime/Plugins/'+dll in names
@@ -72,34 +72,42 @@ with tempfile.TemporaryDirectory(prefix='gaussian-upm-test-') as tmp:
     run(ok=False); assert output.read_bytes() == original; lock.write_text(old)
     # Compatibility flag produces the identical full preview.
     run(True,'--aiworld-preview'); assert output.read_bytes() == original
-    preview=repo/'dist/jp.takago.gaussiansplat-0.3.3.tgz'
+    preview=repo/'dist/jp.takago.gaussiansplat-0.3.4.tgz'
     with tarfile.open(preview) as tf:
-        names=set(tf.getnames());assert 'package/Runtime/World/GaussianWorldController.cs' in names
+        names=set(tf.getnames());assert 'package/Runtime/World/World.cs' in names
         assert 'package/Runtime/Plugins/GaussianAIWorld.Shared.dll' in names
-        for name in ('GaussianWorldSettingsWindow.cs','GaussianWorldSceneMenu.cs','GaussianSplat.Unity.World.Editor.asmdef'):
+        assert manifest['displayName'] == 'GSdnt (GaussianSplat-DotNet)'
+        for path, cls in (('Runtime/Player.cs','Player'), ('Runtime/World/World.cs','World'), ('Runtime/World/Panel.cs','Panel'), ('Runtime/Voice/Voice.cs','Voice')):
+            source=tf.extractfile('package/'+path).read().decode()
+            assert 'namespace GSdnt' in source and 'class '+cls in source and 'AddComponentMenu("GSdnt/'+cls+'")' in source, path
+        for asmdef in ('Runtime/GaussianSplat.Unity.asmdef','Runtime/Voice/GaussianSplat.Unity.Voice.asmdef'):
+            assert json.load(tf.extractfile('package/'+asmdef))['rootNamespace']=='GSdnt'
+        assert 'package/Samples~/World/API.ja.md' in names
+        assert not any(n.endswith(('/GaussianSplatPlayer.cs','/GaussianWorldController.cs','/GaussianVoiceDialogue.cs')) for n in names)
+        for name in ('ConnectionSettingsWindow.cs','WorldSceneMenu.cs','GaussianSplat.Unity.World.Editor.asmdef'):
             assert 'package/Editor/World/'+name in names
             assert 'package/Editor/World/'+name+'.meta' in names
         editor_asm=json.load(tf.extractfile('package/Editor/World/GaussianSplat.Unity.World.Editor.asmdef'))
         assert editor_asm['includePlatforms']==['Editor'] and 'GaussianSplat.Unity.Voice' in editor_asm['references']
-        scene_menu=tf.extractfile('package/Editor/World/GaussianWorldSceneMenu.cs').read().decode()
-        assert 'Gaussian AI World (Text)' in scene_menu and 'Gaussian AI World (Voice)' in scene_menu
+        scene_menu=tf.extractfile('package/Editor/World/WorldSceneMenu.cs').read().decode()
+        assert 'World Demo (Text)' in scene_menu and 'World Demo (Voice)' in scene_menu
         assert 'SaveCurrentModifiedScenesIfUserWantsTo' in scene_menu
-        assert 'SRD.Core' not in scene_menu and 'SRD.Core' not in tf.extractfile('package/Editor/World/GaussianWorldSettingsWindow.cs').read().decode()
+        assert 'SRD.Core' not in scene_menu and 'SRD.Core' not in tf.extractfile('package/Editor/World/ConnectionSettingsWindow.cs').read().decode()
 
-        assert 'package/Samples~/SRD/Runtime/SRDLocalProbe.cs' in names
+        assert 'package/Samples~/SRD/Runtime/LocalProbe.cs' in names
         flat_path = 'package/Samples~/Examples/Models/summoning-circle-flat.glb'
         assert tf.extractfile(flat_path).read() == (repo/'samples/GLB/summoning-circle-flat.glb').read_bytes()
-        for source in ('Runtime/World/GaussianWorldController.cs', 'Samples~/Examples/Runtime/GaussianSummoningExample.cs'):
+        for source in ('Runtime/World/World.cs', 'Samples~/Examples/Runtime/Summon.cs'):
             assert b'GaussianSplatDotNet/summoning-circle-flat.glb' in tf.extractfile('package/'+source).read()
-        sample_menu = tf.extractfile('package/Samples~/Examples/Editor/GaussianAnimationSample.cs').read().decode()
+        sample_menu = tf.extractfile('package/Samples~/Examples/Editor/AnimationMenu.cs').read().decode()
         assert '"magic-circle.glb", "magic-circle-namuamidabutsu.glb", "summoning-circle-flat.glb"' in sample_menu
         assert 'Circle() => Create("magic-circle.glb")' in sample_menu
-        for name in ('GaussianVoiceDialogue.cs','GaussianVoiceTools.cs','GaussianSplat.Unity.Voice.asmdef'):
+        for name in ('Voice.cs','VoiceTools.cs','GaussianSplat.Unity.Voice.asmdef'):
             assert 'package/Runtime/Voice/'+name in names
             assert 'package/Runtime/Voice/'+name+'.meta' in names
         asm=json.load(tf.extractfile('package/Runtime/Voice/GaussianSplat.Unity.Voice.asmdef'))
         assert asm['references']==['GaussianSplat.Unity','VoiceEngine.Runtime'] and asm['autoReferenced']
-        assert 'package/Samples~/SRDVoice/Runtime/SRDVoiceDemo.cs' in names
+        assert 'package/Samples~/SRDVoice/Runtime/VoiceDemo.cs' in names
         # Sony distributes its SDK as a unitypackage, not a guaranteed UPM
         # dependency. All sample source must preprocess to no code by default.
         srd_sources = sorted(n for n in names if n.startswith(('package/Samples~/SRD/', 'package/Samples~/SRDVoice/')) and n.endswith('.cs'))

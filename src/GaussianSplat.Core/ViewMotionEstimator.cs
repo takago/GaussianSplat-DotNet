@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace GaussianSplat.Core;
+namespace GSdnt.Core;
 
 // World-space head pose; time is monotonic seconds, independent of XR runtime.
 public readonly record struct HeadPoseSample(double Time, Vector3 Position, Quaternion Rotation);

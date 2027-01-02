@@ -1,5 +1,5 @@
-using GaussianSplat.Core;
-using GaussianSplat.Core.Remote;
+using GSdnt.Core;
+using GSdnt.Core.Remote;
 try {
     if(args.Length<2){Console.WriteLine("ServerClient PROFILE_JSON CACHE [test|scene|object] [UUID] [PROFILE_INDEX]");return 2;}
     var profiles=ServerProfiles.Load(args[0]);int index=args.Length>=5?int.Parse(args[4]):0;

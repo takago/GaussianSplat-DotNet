@@ -42,39 +42,39 @@ printf fake-unsafe > "$out/System.Runtime.CompilerServices.Unsafe.dll"
     flat = models/'summoning-circle-flat.glb'
     assert flat.read_bytes() == (root/'samples/GLB/summoning-circle-flat.glb').read_bytes()
     flat.unlink()
-    player = asset/'Runtime/GaussianSplatPlayer.cs'; meta = player.with_suffix('.cs.meta')
+    player = asset/'Runtime/Player.cs'; meta = player.with_suffix('.cs.meta')
     meta.write_text('guid: 0123456789abcdef0123456789abcdef\n')
     player.write_text('// local old code\n'); (asset/'Runtime/UserCode.cs').write_text('// user code\n')
     custom = models/'robot-animated.glb'; custom.write_bytes(b'custom existing model')
-    (models/'torus-static.glb').unlink(); (asset/'Editor/GaussianSplatPlayerEditor.cs').unlink()
+    (models/'torus-static.glb').unlink(); (asset/'Editor/PlayerEditor.cs').unlink()
     obsolete = asset/'Plugins/BouncyCastle.Cryptography.dll'
     obsolete.write_bytes(b'legacy managed dependency')
     obsolete.with_suffix('.dll.meta').write_text('legacy meta')
     run('--update')
     assert not obsolete.exists() and not obsolete.with_suffix('.dll.meta').exists()
-    assert player.read_bytes() == (root/'src/GaussianSplat.Unity/Runtime/GaussianSplatPlayer.cs').read_bytes()
+    assert player.read_bytes() == (root/'src/GaussianSplat.Unity/Runtime/Player.cs').read_bytes()
     assert meta.read_text() == 'guid: 0123456789abcdef0123456789abcdef\n'
     assert (asset/'Runtime/UserCode.cs').read_text() == '// user code\n'
     assert custom.read_bytes() == b'custom existing model'
     assert flat.read_bytes() == (root/'samples/GLB/summoning-circle-flat.glb').read_bytes()
-    assert (models/'torus-static.glb').is_file() and (asset/'Editor/GaussianSplatPlayerEditor.cs').is_file()
-    assert (asset/'Runtime/GaussianSimpleExample.cs').is_file()
-    assert (asset/'Runtime/GaussianObjectExample.cs').is_file()
+    assert (models/'torus-static.glb').is_file() and (asset/'Editor/PlayerEditor.cs').is_file()
+    assert (asset/'Runtime/SimpleDemo.cs').is_file()
+    assert (asset/'Runtime/ObjectDemo.cs').is_file()
     assert (asset/'Plugins/ZstdSharp.dll').read_bytes() == b'fake-zstd'
     assert (asset/'Plugins/System.Runtime.CompilerServices.Unsafe.dll').read_bytes() == b'fake-unsafe'
-    assert (asset/'Runtime/GaussianHubExample.cs').is_file()
-    assert (asset/'Runtime/GaussianSummoningExample.cs').is_file()
-    assert (asset/'Runtime/GaussianLoadBudgetControls.cs').is_file()
-    assert (asset/'Runtime/GaussianGenerationExample.cs').is_file()
-    assert (asset/'Editor/GaussianHubSettingsWindow.cs').is_file()
-    assert (asset/'Runtime/GaussianCameraCapture.cs').is_file()
+    assert (asset/'Runtime/HubDemo.cs').is_file()
+    assert (asset/'Runtime/Summon.cs').is_file()
+    assert (asset/'Runtime/LoadBudgetControls.cs').is_file()
+    assert (asset/'Runtime/GenerationDemo.cs').is_file()
+    assert (asset/'Editor/HubSettingsWindow.cs').is_file()
+    assert (asset/'Runtime/CameraCapture.cs').is_file()
     duplicate = project/'Assets/System.Runtime.CompilerServices.Unsafe.dll'
     duplicate.write_bytes(b'other dependency'); run('--update',ok=False)
     assert duplicate.read_bytes() == b'other dependency'; duplicate.unlink()
     assert manifest.read_bytes() == original
     backups = list(project.glob('.gaussiansplat-backup.*')); assert len(backups) == 1
     assert (backups[0]/'code/Plugins/BouncyCastle.Cryptography.dll').read_bytes() == b'legacy managed dependency'
-    assert (backups[0]/'code/Runtime/GaussianSplatPlayer.cs').read_text() == '// local old code\n'
+    assert (backups[0]/'code/Runtime/Player.cs').read_text() == '// local old code\n'
     # Preflight must reject a symlink at a managed destination, even for explicit update.
     sentinel=t/'outside'; sentinel.write_text('do not overwrite')
     player.unlink(); player.symlink_to(sentinel); run('--update',ok=False)

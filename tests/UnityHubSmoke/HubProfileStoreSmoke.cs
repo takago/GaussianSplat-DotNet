@@ -1,5 +1,5 @@
 using System.Text.Json;
-using GaussianSplat.Core.Remote;
+using GSdnt.Core.Remote;
 
 internal static class HubProfileStoreSmoke
 {

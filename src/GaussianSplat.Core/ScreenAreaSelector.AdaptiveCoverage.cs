@@ -1,4 +1,4 @@
-namespace GaussianSplat.Core;
+namespace GSdnt.Core;
 
 /// <summary>Experimental alpha-deficit proxy, not measured image error. Smaller is better.</summary>
 public readonly record struct AdaptiveCoverageReport(string Decision,double BaselineDeficit,double SelectedDeficit,int Evaluations);

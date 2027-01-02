@@ -1,6 +1,6 @@
 using System.Numerics;
-using GaussianSplat.Core;
-using GaussianSplat.StereoKit;
+using GSdnt.Core;
+using GSdnt.StereoKit;
 
 static void Check(bool ok,string name) { if(!ok)throw new Exception(name); }
 static void Reject(Action action) {

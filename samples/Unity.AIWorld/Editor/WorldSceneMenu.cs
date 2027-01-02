@@ -5,23 +5,23 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-namespace GaussianSplat.Unity
+namespace GSdnt
 {
-    internal static class GaussianWorldSceneMenu
+    internal static class WorldSceneMenu
     {
-        [MenuItem("GaussianSplat/Samples/Gaussian AI World (Text)")]
+        [MenuItem("GSdnt/Samples/World Demo (Text)")]
         private static void TextDemo() => CreateSample(false);
-        [MenuItem("GaussianSplat/Samples/Gaussian AI World (Voice)")]
+        [MenuItem("GSdnt/Samples/World Demo (Voice)")]
         private static void VoiceDemo() => CreateSample(true);
-        [MenuItem("GameObject/GaussianSplat/World Controller", false, 10)]
+        [MenuItem("GameObject/GSdnt/World", false, 10)]
         private static void AddWorld(MenuCommand command)
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) return;
             var shader = FindShader(); if (shader == null) return;
-            var go = new GameObject("Gaussian World");
+            var go = new GameObject("GSdnt World");
             GameObjectUtility.SetParentAndAlign(go, command.context as GameObject);
-            Undo.RegisterCreatedObjectUndo(go,"Create Gaussian World");
-            var world = Undo.AddComponent<GaussianWorldController>(go);
+            Undo.RegisterCreatedObjectUndo(go,"Create GSdnt World");
+            var world = Undo.AddComponent<World>(go);
             world.gaussianShader = shader;
             // Existing scene cameras, root and user frame are owned by the host.
             world.referenceCamera = Camera.main;
@@ -73,41 +73,41 @@ namespace GaussianSplat.Unity
             camera.nearClipPlane = .05f; camera.farClipPlane = 100; camera.fieldOfView = 60;
             camera.transform.SetPositionAndRotation(new Vector3(0,1.6f,-3), Quaternion.Euler(16,0,0));
             var worldRoot = new GameObject("Generated Objects").transform;
-            var go = new GameObject(voice ? "Gaussian AI World (Voice)" : "Gaussian AI World (Text)");
-            var world = go.AddComponent<GaussianWorldController>();
+            var go = new GameObject(voice ? "World Demo (Voice)" : "World Demo (Text)");
+            var world = go.AddComponent<World>();
             world.gaussianShader = shader; world.referenceCamera = camera; world.worldRoot = worldRoot;
             world.enableTextDialogue = !voice; world.summoningEffect = false;
-            var panel = go.AddComponent<GaussianWorldPanel>();
+            var panel = go.AddComponent<Panel>();
             panel.controller = world;
-            panel.initialTab = voice ? GaussianWorldPanel.Tab.Library : GaussianWorldPanel.Tab.Chat;
+            panel.initialTab = voice ? Panel.Tab.Library : Panel.Tab.Chat;
             if (voice)
             {
                 var audio = go.AddComponent<AudioSource>(); audio.playOnAwake = false; audio.spatialBlend = 0;
-                var dialogue = go.AddComponent<GaussianVoiceDialogue>(); dialogue.controller = world; dialogue.output = audio;
+                var dialogue = go.AddComponent<Voice>(); dialogue.controller = world; dialogue.output = audio;
             }
             Selection.activeGameObject = go;
             EditorSceneManager.MarkSceneDirty(scene);
-            GaussianWorldSettingsWindow.Open();
-            Debug.Log("Gaussian AI World sample ready. Save connection settings, press Play, then explicitly start voice if desired.");
+            ConnectionSettingsWindow.Open();
+            Debug.Log("GSdnt World sample ready. Save connection settings, press Play, then explicitly start voice if desired.");
         }
     }
-    [CustomEditor(typeof(GaussianWorldController),true), CanEditMultipleObjects]
-    internal sealed class GaussianWorldControllerInspector : Editor
+    [CustomEditor(typeof(World),true), CanEditMultipleObjects]
+    internal sealed class WorldInspector : Editor
     {
         public override void OnInspectorGUI()
         {
             DrawDefaultInspector();
-            if (GUILayout.Button("Open AI World Connection Settings")) GaussianWorldSettingsWindow.Open();
+            if (GUILayout.Button("Open Connection Settings")) ConnectionSettingsWindow.Open();
             EditorGUILayout.HelpBox("Server credentials are kept outside the scene. Assign World Root and Reference Camera or User Anchor for an existing display/XR scene.",MessageType.Info);
         }
     }
-    [CustomEditor(typeof(GaussianVoiceDialogue)), CanEditMultipleObjects]
-    internal sealed class GaussianVoiceDialogueInspector : Editor
+    [CustomEditor(typeof(Voice)), CanEditMultipleObjects]
+    internal sealed class VoiceInspector : Editor
     {
         public override void OnInspectorGUI()
         {
             DrawDefaultInspector();
-            if (GUILayout.Button("Open AI World Connection Settings")) GaussianWorldSettingsWindow.Open();
+            if (GUILayout.Button("Open Connection Settings")) ConnectionSettingsWindow.Open();
             EditorGUILayout.HelpBox("Assign a dedicated AudioSource and keep one AudioListener. No microphone starts automatically.",MessageType.Info);
         }
     }

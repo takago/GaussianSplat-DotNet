@@ -1,6 +1,6 @@
 using System.Diagnostics;
 
-namespace GaussianSplat.Core;
+namespace GSdnt.Core;
 
 /// <summary>Optional per-request CPU timings; sampled score/heap ticks are not total phase times.</summary>
 public sealed class SelectionProfile {

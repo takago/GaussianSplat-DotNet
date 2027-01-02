@@ -56,20 +56,26 @@ def load(archive, version):
             or manifest.get('version') != version
             or not any(s.get('path') == 'Samples~/Examples' for s in manifest.get('samples', []))):
         raise ValueError('UPM manifest does not match release version/sample contract')
-    if version in ('0.3.1', '0.3.2', '0.3.3'):
+    if version in ('0.3.1', '0.3.2', '0.3.3', '0.3.4'):
         voice_required = {'Runtime/Voice/GaussianSplat.Unity.Voice.asmdef',
-                          'Runtime/Voice/GaussianVoiceDialogue.cs', 'Runtime/Voice/GaussianVoiceTools.cs',
+                          'Runtime/Voice/Voice.cs', 'Runtime/Voice/VoiceTools.cs',
                           'Runtime/Plugins/GaussianAIWorld.Shared.dll', 'Runtime/Plugins/GaussianAIWorld.Hub.Unity.dll'}
+        if version != '0.3.4':
+            voice_required = {p.replace('/Voice.cs','/GaussianVoiceDialogue.cs').replace('/VoiceTools.cs','/GaussianVoiceTools.cs') for p in voice_required}
         if voice_required - files.keys() or manifest.get('dependencies', {}).get('jp.takago.voiceengine') != '0.4.1':
             raise ValueError('Missing unified voice runtime or dependency')
         if any(p.endswith('/System.Runtime.CompilerServices.Unsafe.dll') or p.endswith('/VoiceEngine.Core.dll') for p in files):
             raise ValueError('VoiceEngine owns its DLLs and Unsafe; duplicate dependency')
     elif 'Runtime/Plugins/System.Runtime.CompilerServices.Unsafe.dll' not in files:
         raise ValueError('Missing Unsafe for legacy UPM')
-    if version == '0.3.3':
-        required_editor = {'Editor/World/GaussianWorldSettingsWindow.cs', 'Editor/World/GaussianWorldSceneMenu.cs', 'Editor/World/GaussianSplat.Unity.World.Editor.asmdef'}
+    if version in ('0.3.3', '0.3.4'):
+        required_editor = {'Editor/World/ConnectionSettingsWindow.cs', 'Editor/World/WorldSceneMenu.cs', 'Editor/World/GaussianSplat.Unity.World.Editor.asmdef'}
+        if version == '0.3.3':
+            required_editor = {p.replace('/ConnectionSettingsWindow.cs','/GaussianWorldSettingsWindow.cs').replace('/WorldSceneMenu.cs','/GaussianWorldSceneMenu.cs') for p in required_editor}
+        if version == '0.3.4':
+            required_editor |= {'Runtime/Player.cs', 'Runtime/World/World.cs', 'Runtime/World/Panel.cs'}
         if required_editor - files.keys():
-            raise ValueError('Missing AI World Editor setup')
+            raise ValueError('Missing World Editor setup')
     return files
 
 

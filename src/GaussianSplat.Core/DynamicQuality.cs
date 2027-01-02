@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace GaussianSplat.Core;
+namespace GSdnt.Core;
 
 public enum SceneSelectionMode { ScreenArea, CenterTileCoverageFineWeight2, Weight4, Weight8, CenterFirst50, CenterFirst75, CenterFirst90, ProgressiveRoundedRect, AdaptiveRoundedRect }
 

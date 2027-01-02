@@ -1,5 +1,5 @@
 using System.Numerics;
-namespace GaussianSplat.Core;
+namespace GSdnt.Core;
 
 /// <summary>Uniform fit derived from a Gaussian set; source coordinates remain recoverable.</summary>
 public readonly record struct ModelNormalization(Vector3 Center, float Span, float Size, bool FlipY)

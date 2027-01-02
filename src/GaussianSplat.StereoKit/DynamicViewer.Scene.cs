@@ -1,8 +1,8 @@
-using GaussianSplat.Core;
+using GSdnt.Core;
 using StereoKit;
 using NVector3=System.Numerics.Vector3;
 
-namespace GaussianSplat.StereoKit;
+namespace GSdnt.StereoKit;
 
 public sealed partial class DynamicViewer
 {

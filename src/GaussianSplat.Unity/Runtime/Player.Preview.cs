@@ -2,12 +2,12 @@
 using System;
 using UnityEngine;
 
-namespace GaussianSplat.Unity
+namespace GSdnt
 {
-    public sealed partial class GaussianSplatPlayer
+    public sealed partial class Player
     {
         // Called by the Editor driver on its update loop, never from OnValidate or a render callback.
-        private (string Path, int Budget, GaussianObjectQuality Quality, bool Rdf, float Size, Shader Shader, ColorSpace Color)? previewKey;
+        private (string Path, int Budget, ObjectQuality Quality, bool Rdf, float Size, Shader Shader, ColorSpace Color)? previewKey;
         private float previewRadius = -1;
 
         public bool EditorRefreshPreview()
@@ -33,7 +33,7 @@ namespace GaussianSplat.Unity
             {
                 string fullPath = ResolvePath(modelPath); ValidateSettings();
                 var shader = GetShader();
-                Install(fullPath, Prepare(fullPath, EffectiveBudget(), modelSize, quality == GaussianObjectQuality.Full, staticSourceRdf), shader, true);
+                Install(fullPath, Prepare(fullPath, EffectiveBudget(), modelSize, quality == ObjectQuality.Full, staticSourceRdf), shader, true);
             }
             catch (Exception e) { LastError = e.Message; Debug.LogWarning("GaussianSplat preview: " + e.Message, this); }
             return true;

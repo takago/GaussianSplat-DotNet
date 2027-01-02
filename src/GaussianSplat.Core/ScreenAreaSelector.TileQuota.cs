@@ -1,4 +1,4 @@
-namespace GaussianSplat.Core;
+namespace GSdnt.Core;
 
 // Shared live tile quotas, also called by developer capture comparisons.
 public static partial class ScreenAreaSelector

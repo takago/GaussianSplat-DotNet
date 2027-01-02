@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace GaussianSplat.Core;
+namespace GSdnt.Core;
 
 public enum ViewerRenderMode { Auto, Fixed, Dynamic, Animated }
 

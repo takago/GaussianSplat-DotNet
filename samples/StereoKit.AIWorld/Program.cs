@@ -1,5 +1,5 @@
-using GaussianAIWorld;
-using GaussianSplat.Core.Remote;
+using GSdnt.WorldRuntime;
+using GSdnt.Core.Remote;
 using StereoKit;
 using N=System.Numerics;
 
@@ -21,7 +21,7 @@ var serviceArg=args.FirstOrDefault(x=>x.StartsWith("--service="));
 Guid service=serviceArg==null?(Guid.TryParse(hubSettings.Service,out var savedService)?savedService:Guid.Empty):Guid.Parse(serviceArg[10..]);
 string model=args.FirstOrDefault(x=>x.StartsWith("--model="))?[8..]??(serviceArg!=null?"idol":hubSettings.Generator);
 hubSettings.Generator=model;hubSettings.Service=service==Guid.Empty?"":service.ToString();
-if(!SK.Initialize(new SKSettings{appName="Gaussian AI World",assetsFolder=assets.Shaders,mode=args.Contains("--xr")?AppMode.XR:AppMode.Simulator}))return 1;
+if(!SK.Initialize(new SKSettings{appName="GSdnt World",assetsFolder=assets.Shaders,mode=args.Contains("--xr")?AppMode.XR:AppMode.Simulator}))return 1;
 using var cancel=new CancellationTokenSource();RemoteClient? remote=null;WorldBackend? backend=null;WorldDialogue? dialogue=null;
 var tasks=new List<Task>();
 #if AIWORLD_VOICE
@@ -39,10 +39,10 @@ try{
             var font=Font.FromFile(path);
             if(font==null)continue;
             japaneseStyle=TextStyle.FromFont(font,.012f,new Color(1,1,1,1));
-            Console.WriteLine("AI World UI font: "+path);
+            Console.WriteLine("World UI font: "+path);
             break;
         }
-    }catch(Exception e){Console.Error.WriteLine("AI World font: "+e.GetType().Name);}
+    }catch(Exception e){Console.Error.WriteLine("World font: "+e.GetType().Name);}
     if(!japaneseStyle.HasValue)Console.Error.WriteLine("Japanese UI font not loaded. Install fonts-ipafont-gothic or set GS_AI_WORLD_FONT.");
     var registry=new WorldRegistry(4);
     string hubProgress="";
@@ -73,7 +73,7 @@ try{
         foreach(var task in tasks.ToArray())if(task.IsCompleted){if(task.IsFaulted){var error=task.Exception!.InnerException!;status=error is WorldStageException?error.Message:error.GetType().Name;Console.WriteLine(status);}else if(task.IsCanceled)status="Cancelled";else status="Operation completed";tasks.Remove(task);}
         if(japaneseStyle.HasValue)UI.PushTextStyle(japaneseStyle.Value);
         try{
-        UI.WindowBegin("AI World Dialogue",ref chatPanel,new Vec2(.40f,0));
+        UI.WindowBegin("World Dialogue",ref chatPanel,new Vec2(.40f,0));
         if(japaneseStyle.HasValue)UI.Label("日本語表示：こんにちは，召喚．");
         if(chatting!=null&&chatting.IsCompleted){answer=chatting.IsCanceled?"Cancelled; inspect world state.":chatting.IsFaulted?chatting.Exception!.GetBaseException().Message:chatting.Result;transcript.Add("AI",answer);historyIndex=transcript.Count-1;historyPage=0;chatting=null;chatCancel?.Dispose();chatCancel=null;}
         bool voiceActive=false;
@@ -141,7 +141,7 @@ try{
             UI.Label(connectionStatus);
         }
         UI.WindowEnd();
-        UI.WindowBegin("AI World Objects",ref panel,new Vec2(.40f,0));UI.Label(status);
+        UI.WindowBegin("World Objects",ref panel,new Vec2(.40f,0));UI.Label(status);
         if(UI.Button("Hub settings"))showHubSettings=!showHubSettings;
         if(hubProbe!=null&&hubProbe.IsCompleted){hubConnectionStatus=hubProbe.IsFaulted?"Hub test: "+hubProbe.Exception!.GetBaseException().GetType().Name:hubProbe.IsCanceled?"Test cancelled":hubProbe.Result;hubProbe=null;}
         if(showHubSettings){

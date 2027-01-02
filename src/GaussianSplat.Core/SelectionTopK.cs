@@ -1,6 +1,6 @@
 using System.Runtime.CompilerServices;
 
-namespace GaussianSplat.Core;
+namespace GSdnt.Core;
 
 /// <summary>Bounded top-K selection, one instance per request and candidate pool.
 /// Standard is the dev6 control; Fixed uses an array of compact score/ID nodes.

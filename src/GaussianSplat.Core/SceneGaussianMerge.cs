@@ -1,7 +1,7 @@
 using System.Numerics;
 using System.Diagnostics;
 
-namespace GaussianSplat.Core;
+namespace GSdnt.Core;
 
 public enum SceneMergePolicy { Legacy, Overlap, Wide }
 public enum SceneMergeRejection { Used, Color, Alpha, Shape, Orientation, Depth, Distance, Covariance, Growth, Invalid }

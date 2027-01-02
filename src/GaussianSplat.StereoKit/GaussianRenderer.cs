@@ -1,8 +1,8 @@
-using GaussianSplat.Core;
+using GSdnt.Core;
 using StereoKit;
 using System.Numerics;
 using System.Diagnostics;
-namespace GaussianSplat.StereoKit;
+namespace GSdnt.StereoKit;
 
 /// <summary>All StereoKit calls must be on the frame thread. Static sorts may run on a worker.</summary>
 public sealed class GaussianRenderer

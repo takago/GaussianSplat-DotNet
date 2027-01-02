@@ -1,5 +1,5 @@
 using System.Numerics;
-using GaussianSplat.Core;
+using GSdnt.Core;
 
 static void Check(bool ok, string message) { if (!ok) throw new Exception(message); }
 static void Compare(GaussianModel a, GaussianModel b) {

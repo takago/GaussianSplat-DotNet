@@ -1,7 +1,7 @@
 using System;
 using System.Threading;
 
-namespace GaussianAIWorld;
+namespace GSdnt.WorldRuntime;
 
 // Credentials stay in the unified private settings file, not in the project.
 public sealed class VoiceSettings

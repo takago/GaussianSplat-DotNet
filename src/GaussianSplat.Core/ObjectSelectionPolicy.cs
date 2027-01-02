@@ -1,7 +1,7 @@
 using System.Numerics;
 using System.Diagnostics;
 
-namespace GaussianSplat.Core;
+namespace GSdnt.Core;
 
 /// <summary>Shared load-time Object ranking and reproducible comparison views.</summary>
 internal static class ObjectSelectionPolicy

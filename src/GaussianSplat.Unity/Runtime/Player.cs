@@ -2,20 +2,20 @@ using System;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
-using GaussianSplat.Core;
+using GSdnt.Core;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-namespace GaussianSplat.Unity
+namespace GSdnt
 {
     /// <summary>Local Gaussian model component. Call the public API on the Unity main thread.</summary>
-    [ExecuteAlways, DisallowMultipleComponent, AddComponentMenu("Gaussian Splat/Gaussian Splat Player")]
-    public sealed partial class GaussianSplatPlayer : MonoBehaviour
+    [ExecuteAlways, DisallowMultipleComponent, AddComponentMenu("GSdnt/Player")]
+    public sealed partial class Player : MonoBehaviour
     {
         [Tooltip("Local GLB, SPZ v4, PLY or SPLAT; absolute or relative to StreamingAssets (desktop).")]
         public string modelPath = "GaussianSplatDotNet/robot-animated.glb";
         public Shader gaussianShader;
-        public GaussianObjectQuality quality = GaussianObjectQuality.Custom;
+        public ObjectQuality quality = ObjectQuality.Custom;
         [Range(1, 1048576)] public int maxGaussians = 50000;
         [Tooltip("Static SPZ/PLY/SPLAT source convention. Disable for already right-up-back data. SPZ is decoded to RDF first.")]
         public bool staticSourceRdf = true;
@@ -29,7 +29,7 @@ namespace GaussianSplat.Unity
 
         private GltfScene scene;
         private GltfPlayer player;
-        private GaussianSplatMesh backend;
+        private SplatMesh backend;
         private GaussianAppearance appearance = GaussianAppearance.Normal;
         private bool customAppearance;
         private double seconds;
@@ -133,7 +133,7 @@ namespace GaussianSplat.Unity
         }
         private void Install(string path, (GltfScene Scene, GltfPlayer Player) prepared, Shader shader, bool preview)
         {
-            var nextBackend = new GaussianSplatMesh(transform, prepared.Scene, shader, preview);
+            var nextBackend = new SplatMesh(transform, prepared.Scene, shader, preview);
             try { nextBackend.SetPose(prepared.Player, radius); if(customAppearance) nextBackend.SetAppearance(appearance); }
             catch { nextBackend.Dispose(); throw; }
             // Commit only after successful GPU preparation; the old animation remains alive until then.
@@ -153,7 +153,7 @@ namespace GaussianSplat.Unity
             try
             {
                 string fullPath = ResolvePath(path); ValidateSettings(); var shader = GetShader();
-                Install(fullPath, Prepare(fullPath, EffectiveBudget(), modelSize, quality == GaussianObjectQuality.Full, staticSourceRdf), shader, false);
+                Install(fullPath, Prepare(fullPath, EffectiveBudget(), modelSize, quality == ObjectQuality.Full, staticSourceRdf), shader, false);
             }
             catch (Exception e) { LastError = e.Message; throw; }
         }
@@ -171,7 +171,7 @@ namespace GaussianSplat.Unity
                 token.ThrowIfCancellationRequested();
                 string fullPath = ResolvePath(path); ValidateSettings(); var shader = GetShader();
                 int budget = EffectiveBudget(); float size = modelSize;
-                bool full = quality == GaussianObjectQuality.Full, rdf = staticSourceRdf;
+                bool full = quality == ObjectQuality.Full, rdf = staticSourceRdf;
                 // Capture only managed inputs. Do not touch Unity objects on this worker.
                 var gate = decodeGate;
                 var prepared = await Task.Run(async () =>
@@ -206,9 +206,9 @@ namespace GaussianSplat.Unity
 
         /// <summary>Create a normal GameObject, load a model, and return its component.
         /// The caller owns the GameObject. Pass a serialized shader reference for player builds.</summary>
-        public static async Task<GaussianSplatPlayer> CreateAsync(string path, Shader shader = null,
+        public static async Task<Player> CreateAsync(string path, Shader shader = null,
             Transform parent = null, CancellationToken cancellationToken = default,
-            GaussianObjectQuality quality = GaussianObjectQuality.Custom, int maxGaussians = 50000, int? expectedSourceCount = null)
+            ObjectQuality quality = ObjectQuality.Custom, int maxGaussians = 50000, int? expectedSourceCount = null)
         {
             if (!Application.isPlaying || (parent != null && !Application.IsPlaying(parent.gameObject)))
                 throw new InvalidOperationException("CreateAsync requires Play mode.");
@@ -218,7 +218,7 @@ namespace GaussianSplat.Unity
             try
             {
                 if (parent != null) { obj.transform.SetParent(parent, false); obj.layer = parent.gameObject.layer; }
-                var component = obj.AddComponent<GaussianSplatPlayer>();
+                var component = obj.AddComponent<Player>();
                 component.modelPath = path; component.gaussianShader = shader; component.loadOnEnable = false;
                 component.quality = quality; component.maxGaussians = maxGaussians;
                 obj.SetActive(true);

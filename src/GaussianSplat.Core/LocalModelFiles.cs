@@ -1,4 +1,4 @@
-namespace GaussianSplat.Core;
+namespace GSdnt.Core;
 
 /// <summary>Local viewer input discovery. Includes completed files from previous candidates without migrating or deleting them.</summary>
 public static class LocalModelFiles

@@ -2,20 +2,21 @@ using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using GaussianSplat.Core.Remote;
+using GSdnt.Core.Remote;
 using UnityEngine;
 using UnityEngine.Serialization;
 
-namespace GaussianSplat.Unity.Samples
+namespace GSdnt.Samples
 {
     // One simple desktop GUI for TextTo3D and ImageTo3D. The underlying public
     // Jobs and Objects API is independent of this UI and can be used by other applications.
-    public sealed class GaussianGenerationExample : MonoBehaviour
+    [AddComponentMenu("GSdnt/Samples/GenerationDemo")]
+    public sealed class GenerationDemo : MonoBehaviour
     {
         public Shader gaussianShader;
         [FormerlySerializedAs("cameraMode")] public bool imageMode;
         public bool appendTimestamp = true;
-        public GaussianObjectQuality quality = GaussianObjectQuality.Balanced;
+        public ObjectQuality quality = ObjectQuality.Balanced;
         [Range(1, 1048576)] public int maxGaussians = 50000;
         private string budgetText;
         private Guid displayedId;
@@ -28,7 +29,7 @@ namespace GaussianSplat.Unity.Samples
         private string imageMedia, imageLabel = "No image selected";
         private Texture2D imagePreview;
         private string submittedName = "";
-        private GaussianSplatPlayer current;
+        private Player current;
         [NonSerialized] private ServerProfile sessionProfile; // generator choices and job UUIDs belong to this Hub
         private CancellationTokenSource request;
         private WebCamTexture camera;
@@ -36,16 +37,16 @@ namespace GaussianSplat.Unity.Samples
         private int cameraIndex;
         private Vector2 scroll;
 
-        private async void Run(Func<GaussianHubClient,CancellationToken,Task> action)
+        private async void Run(Func<HubClient,CancellationToken,Task> action)
         {
             if(request != null) return;
             var work = new CancellationTokenSource(); request = work;
             try {
-                sessionProfile ??= GaussianHubClient.ResolveProfile();
-                using(var hub = GaussianHubClient.FromProfile(sessionProfile)) await action(hub,work.Token);
+                sessionProfile ??= HubClient.ResolveProfile();
+                using(var hub = HubClient.FromProfile(sessionProfile)) await action(hub,work.Token);
             }
             catch(OperationCanceledException) { status="Wait cancelled. A submitted Hub job may still be running. Resume by job ID."; }
-            catch(Exception e) { status="Operation failed: "+HubGeneration.DescribeFailure(e)+". Check GaussianSplat > Hub Settings."; }
+            catch(Exception e) { status="Operation failed: "+HubGeneration.DescribeFailure(e)+". Check GSdnt > Hub Settings."; }
             finally { request=null;work.Dispose(); }
         }
         private void Start() => ListGenerators();
@@ -98,7 +99,7 @@ namespace GaussianSplat.Unity.Samples
         }
         private void Capture()
         {
-            try {SetImage(GaussianCameraCapture.CaptureJpeg(camera),"image/jpeg","Camera snapshot");}
+            try {SetImage(CameraCapture.CaptureJpeg(camera),"image/jpeg","Camera snapshot");}
             catch(Exception e){status="Capture failed: "+e.GetType().Name;}
         }
         private async void OpenPhoto(string path)
@@ -107,7 +108,7 @@ namespace GaussianSplat.Unity.Samples
             var work=new CancellationTokenSource();request=work;
             try {
                 status="Reading local image...";
-                var photo=await Task.Run(()=>GaussianCameraCapture.ReadPhoto(path),work.Token);
+                var photo=await Task.Run(()=>CameraCapture.ReadPhoto(path),work.Token);
                 work.Token.ThrowIfCancellationRequested();
                 if(this!=null&&isActiveAndEnabled)SetImage(photo.Bytes,photo.MediaType,System.IO.Path.GetFileName(path));
             }catch(OperationCanceledException){status="Image selection cancelled.";}
@@ -119,7 +120,7 @@ namespace GaussianSplat.Unity.Samples
             if(!Guid.TryParse(jobText,out var id)||id==Guid.Empty) { status="Enter a valid Hub job UUID.";return; }
             Run(async (hub,ct)=>{status=await hub.TestConnectionAsync(ct);await WaitAndDisplay(hub,id,ct,null);});
         }
-        private async Task WaitAndDisplay(GaussianHubClient hub,Guid id,CancellationToken ct,string expectedFormat)
+        private async Task WaitAndDisplay(HubClient hub,Guid id,CancellationToken ct,string expectedFormat)
         {
             // Callbacks can execute on a worker. Only write a managed string, never use Unity API there.
             var file=await hub.Objects.WaitAsync(id,s=>status=s,ct,p=>status=$"Verifying / downloading: {p.Received:N0}/{p.Total:N0} bytes",expectedFormat);
@@ -176,7 +177,7 @@ namespace GaussianSplat.Unity.Samples
             GUILayout.Label(status,new GUIStyle(GUI.skin.label){wordWrap=true});
             scroll=GUILayout.BeginScrollView(scroll);
             GUI.enabled=request==null;
-            bool validBudget = GaussianLoadBudgetControls.Draw(ref quality, ref maxGaussians, ref budgetText, current);
+            bool validBudget = LoadBudgetControls.Draw(ref quality, ref maxGaussians, ref budgetText, current);
             GUI.enabled=request==null && validBudget && current!=null && displayedId!=Guid.Empty;
             if(GUILayout.Button("Reload displayed Object"))ReloadDisplayed();
             GUI.enabled=request==null;

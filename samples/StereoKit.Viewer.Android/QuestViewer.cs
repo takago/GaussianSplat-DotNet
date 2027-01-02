@@ -1,9 +1,9 @@
-using GaussianSplat.Core;
-using GaussianSplat.StereoKit;
+using GSdnt.Core;
+using GSdnt.StereoKit;
 using StereoKit;
 using System.Diagnostics;
 
-namespace GaussianSplat.Quest;
+namespace GSdnt.Quest;
 
 internal static class QuestViewer
 {

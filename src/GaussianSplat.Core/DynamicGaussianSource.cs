@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace GaussianSplat.Core;
+namespace GSdnt.Core;
 
 /// <summary>Full eligible source in original coordinates; normalization is fixed at load. IDs index the retained CPU array.
 /// Legacy offline SPLAT original-record IDs and selection are deliberately unchanged.</summary>

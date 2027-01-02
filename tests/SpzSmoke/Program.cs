@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Numerics;
 using System.Text.Json;
-using GaussianSplat.Core;
+using GSdnt.Core;
 
 static void Check(bool pass, string message) { if (!pass) throw new Exception(message); }
 static void Close(float a, float b, string message)

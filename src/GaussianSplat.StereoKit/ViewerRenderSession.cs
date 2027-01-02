@@ -1,8 +1,8 @@
 using System.Diagnostics;
-using GaussianSplat.Core;
+using GSdnt.Core;
 using StereoKit;
 
-namespace GaussianSplat.StereoKit;
+namespace GSdnt.StereoKit;
 
 /// <summary>One model instance, one render backend; frame-thread ownership. No XR lifecycle calls.</summary>
 internal sealed class ViewerRenderSession : IDisposable

@@ -111,6 +111,14 @@ printf '%s\n' "$upm_commit"
     try: load(arc,'0.3.3')
     except ValueError: pass
     else: raise AssertionError('Missing World Editor setup accepted')
+    new_voice=[(n.replace('/GaussianVoiceDialogue.cs','/Voice.cs').replace('/GaussianVoiceTools.cs','/VoiceTools.cs'),v) for n,v in added]
+    new_editor=[(n.replace('/GaussianWorldSettingsWindow.cs','/ConnectionSettingsWindow.cs').replace('/GaussianWorldSceneMenu.cs','/WorldSceneMenu.cs'),v) for n,v in editor]
+    new_runtime=[(n,b'fake') for n in ('Runtime/Player.cs','Runtime/World/World.cs','Runtime/World/Panel.cs')]
+    archive(new_voice+new_editor+new_runtime,mutate=lambda es:unified(es,'0.3.4')); load(arc,'0.3.4')
+    archive(added+editor,mutate=lambda es:unified(es,'0.3.4'))
+    try: load(arc,'0.3.4')
+    except ValueError: pass
+    else: raise AssertionError('Old component names accepted for 0.3.4')
     for extra in ([('Runtime/Plugins/VoiceEngine.Core.dll',b'bad')], [('Runtime/Plugins/System.Runtime.CompilerServices.Unsafe.dll',b'bad')]):
         if 'Unsafe' in extra[0][0]:
             archive(added,mutate=lambda es:unified(es)+extra)

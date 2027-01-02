@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 
-namespace GaussianAIWorld;
+namespace GSdnt.WorldRuntime;
 
 // Pure startup resolution, independently testable without StereoKit or a GPU.
 internal sealed record StartupAssets(string Robot, string Circle, string Shaders)

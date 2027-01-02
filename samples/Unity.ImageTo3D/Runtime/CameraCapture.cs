@@ -2,10 +2,10 @@ using System;
 using System.IO;
 using UnityEngine;
 
-namespace GaussianSplat.Unity.Samples
+namespace GSdnt.Samples
 {
     // Desktop webcam snapshot. Capture only on explicit local action; never transmits the image.
-    public static class GaussianCameraCapture
+    public static class CameraCapture
     {
         public const int MaxImageBytes = 32 * 1024 * 1024;
         public static byte[] CaptureJpeg(WebCamTexture camera)

@@ -1,9 +1,9 @@
-using GaussianSplat.Core;
+using GSdnt.Core;
 using StereoKit;
 using System.Diagnostics;
 using System.Numerics;
 
-namespace GaussianSplat.StereoKit;
+namespace GSdnt.StereoKit;
 
 public sealed partial class DynamicGaussianRenderer
 {

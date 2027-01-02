@@ -1,6 +1,6 @@
-# Gaussian AI World — StereoKit desktop
+# GSdnt World — StereoKit desktop
 
-**v0.3.3:** Linux desktop basic and voice dialogue tested by maintainer with VoiceEngine v0.4.0 before release packaging; regression with v0.4.1 is a release gate. AI World is not an Android APK. The historical dev notes below document the evolution; see the latest voice section for current options. `--no-effects` disables the optional summoning effect.
+**v0.3.4:** Linux desktop basic and voice dialogue tested by maintainer with VoiceEngine v0.4.0 before release packaging; regression with v0.4.1 is a release gate. World is not an Android APK. The historical dev notes below document the evolution; see the latest voice section for current options. `--no-effects` disables the optional summoning effect.
 
 ```sh
 make build  # first time or after shader changes
@@ -139,9 +139,9 @@ This is Linux/StereoKit first; Unity and Quest voice integration are not include
 ## dev8: Hub v0.7.10 contract
 
 Content-signature settings and dependencies have been removed from Core, Unity,
-StereoKit and the AI World host. HTTPS validation, bearer authentication, manifest
+StereoKit and the World host. HTTPS validation, bearer authentication, manifest
 identity/revision, length, SHA-256, cache revalidation and model decoding remain.
-For existing AI World settings, save again in the UI to omit obsolete fields.
+For existing World settings, save again in the UI to omit obsolete fields.
 Use Hub v0.7.10 or later. Unity's stricter standalone profile reader requires
 new profiles or removing old fields first (see [Unity guide](../../docs/UNITY.md)).
 This change does not alter APK signing, voice protocol, renderer or summoning art.

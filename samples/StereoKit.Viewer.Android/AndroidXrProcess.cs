@@ -2,7 +2,7 @@ using Android.App;
 using StereoKit;
 using AndroidProcess = Android.OS.Process;
 
-namespace GaussianSplat.Quest;
+namespace GSdnt.Quest;
 
 /// <summary>One StereoKit XR lifetime per process. Mirrors the relaunch workaround
 /// used by MotionAI, without a dependency on that project.</summary>

@@ -1,8 +1,8 @@
 extern alias desktop;
 extern alias unity;
 using System.Numerics;
-using D = desktop::GaussianSplat.Core;
-using U = unity::GaussianSplat.Core;
+using D = desktop::GSdnt.Core;
+using U = unity::GSdnt.Core;
 
 string root = args.Length == 0 ? "samples/GLB" : args[0];
 static void Require(bool ok, string message) { if (!ok) throw new Exception(message); }

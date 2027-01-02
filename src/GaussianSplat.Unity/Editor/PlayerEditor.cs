@@ -4,7 +4,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 
-namespace GaussianSplat.Unity
+namespace GSdnt
 {
     // Only authoring scenes are previewed; never create generated children in a prefab asset/stage.
     [InitializeOnLoad]
@@ -18,8 +18,8 @@ namespace GaussianSplat.Unity
             AssemblyReloadEvents.beforeAssemblyReload += ReleaseAll;
             EditorApplication.quitting += ReleaseAll;
         }
-        private static GaussianSplatPlayer[] Players() => Resources.FindObjectsOfTypeAll<GaussianSplatPlayer>();
-        private static bool InScene(GaussianSplatPlayer p) => p != null && !EditorUtility.IsPersistent(p) &&
+        private static Player[] Players() => Resources.FindObjectsOfTypeAll<Player>();
+        private static bool InScene(Player p) => p != null && !EditorUtility.IsPersistent(p) &&
             p.gameObject.scene.IsValid() && p.gameObject.scene.isLoaded;
         private static void Update()
         {
@@ -48,12 +48,12 @@ namespace GaussianSplat.Unity
         }
     }
 
-    [CustomEditor(typeof(GaussianSplatPlayer))]
-    public sealed class GaussianSplatPlayerEditor : UnityEditor.Editor
+    [CustomEditor(typeof(Player))]
+    public sealed class PlayerEditor : UnityEditor.Editor
     {
         public override void OnInspectorGUI()
         {
-            var p = (GaussianSplatPlayer)target;
+            var p = (Player)target;
             serializedObject.Update();
             var path = serializedObject.FindProperty("modelPath");
             EditorGUILayout.LabelField("Model", EditorStyles.boldLabel);
@@ -70,7 +70,7 @@ namespace GaussianSplat.Unity
                 if (asset != null)
                 {
                     string file = AssetDatabase.GetAssetPath(asset);
-                    if (GaussianSplatPlayer.SupportsPath(file)) path.stringValue = PortablePath(Path.GetFullPath(file));
+                    if (Player.SupportsPath(file)) path.stringValue = PortablePath(Path.GetFullPath(file));
                     else Debug.LogWarning("Choose GLB, SPZ, PLY or SPLAT.", p);
                 }
                 EditorGUILayout.PropertyField(serializedObject.FindProperty("previewInEditor"));
@@ -79,7 +79,7 @@ namespace GaussianSplat.Unity
             EditorGUILayout.PropertyField(serializedObject.FindProperty("gaussianShader"));
             var quality = serializedObject.FindProperty("quality");
             EditorGUILayout.PropertyField(quality);
-            if (quality.enumValueIndex == (int)GaussianObjectQuality.Custom)
+            if (quality.enumValueIndex == (int)ObjectQuality.Custom)
                 EditorGUILayout.PropertyField(serializedObject.FindProperty("maxGaussians"));
             EditorGUILayout.PropertyField(serializedObject.FindProperty("staticSourceRdf"));
             EditorGUILayout.HelpBox("Static models: adaptive selection when over budget; Full keeps all valid records (up to 1,048,576). GLB uses uniform sampling. Auto is provisional, not measured XR tuning.", MessageType.Info);
@@ -108,13 +108,13 @@ namespace GaussianSplat.Unity
             string root = Path.GetFullPath(Application.streamingAssetsPath).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
             return full.StartsWith(root, StringComparison.Ordinal) ? full.Substring(root.Length).Replace('\\', '/') : full;
         }
-        [MenuItem("GameObject/Gaussian Splat/Gaussian Object", false, 10)]
+        [MenuItem("GameObject/GSdnt/Player", false, 10)]
         private static void AddObject(MenuCommand command)
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) return;
             var go = new GameObject("Gaussian Object");
             GameObjectUtility.SetParentAndAlign(go, command.context as GameObject);
-            go.AddComponent<GaussianSplatPlayer>();
+            go.AddComponent<Player>();
             Undo.RegisterCreatedObjectUndo(go, "Create Gaussian Object");
             Selection.activeGameObject = go;
         }

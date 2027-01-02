@@ -2,7 +2,7 @@ using System.Text;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
-namespace GaussianSplat.Unity.Compatibility;
+namespace GSdnt.Compatibility;
 
 // JSON operations used by the shared GltfLoader and Hub transport. Unity provides the
 // Newtonsoft assembly via com.unity.nuget.newtonsoft-json. No serializer/reflection.

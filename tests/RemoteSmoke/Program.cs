@@ -2,7 +2,7 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using GaussianSplat.Core.Remote;
+using GSdnt.Core.Remote;
 
 static void Check(bool ok,string what){if(!ok)throw new Exception(what);Console.WriteLine("PASS: "+what);}
 static async Task Reject(Func<Task> action,string what){try{await action();}catch(Exception e) when(e is InvalidDataException or CryptographicException or HttpRequestException or OperationCanceledException or JsonException or ArgumentException){Check(true,what);return;}throw new Exception("Accepted: "+what);}
@@ -10,7 +10,7 @@ using(var fixture=JsonDocument.Parse(File.ReadAllBytes(Path.Combine(AppContext.B
     var f=fixture.RootElement;
     var real=RemoteManifest.Parse(f.GetProperty("envelope"),"scene");byte[] data=Convert.FromBase64String(f.GetProperty("contentBase64").GetString()!);
     Check(real.Content.Bytes==data.Length&&real.Content.Sha256==Convert.ToHexStringLower(SHA256.HashData(data)),"Python Hub asset fixture");
-    using var stream=new MemoryStream(data);var model=GaussianSplat.Core.GaussianLoader.ReadSpz(stream,maxSplats:100,requireFull:true);Check(model.Splats.Length==3,"actual server SPZ decoded");
+    using var stream=new MemoryStream(data);var model=GSdnt.Core.GaussianLoader.ReadSpz(stream,maxSplats:100,requireFull:true);Check(model.Splats.Length==3,"actual server SPZ decoded");
 }
 var profile=new ServerProfile{Name="test",Url="https://test.invalid/root",ApiKey="fake-key"};
 byte[] content=Encoding.UTF8.GetBytes("fake-model-bytes: this tests transport only");Guid id=Guid.NewGuid();

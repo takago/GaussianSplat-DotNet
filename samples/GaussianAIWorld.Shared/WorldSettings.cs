@@ -3,7 +3,7 @@ using System.IO;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Serialization;
 
-namespace GaussianAIWorld;
+namespace GSdnt.WorldRuntime;
 
 public sealed class HubSettings
 {

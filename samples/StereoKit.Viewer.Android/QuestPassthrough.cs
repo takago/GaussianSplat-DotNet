@@ -7,7 +7,7 @@
 using System.Runtime.InteropServices;
 using StereoKit;
 
-namespace GaussianSplat.Quest;
+namespace GSdnt.Quest;
 
 /// <summary>Optional host-owned OpenXR underlay. All calls on the XR frame thread.
 /// No camera image access, native library dependency, or SK lifecycle ownership.</summary>

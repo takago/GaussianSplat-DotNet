@@ -1,6 +1,6 @@
-using GaussianAIWorld;
-using GaussianSplat.Core;
-using GaussianSplat.StereoKit;
+using GSdnt.WorldRuntime;
+using GSdnt.Core;
+using GSdnt.StereoKit;
 using StereoKit;
 using System.Diagnostics;
 using N=System.Numerics;

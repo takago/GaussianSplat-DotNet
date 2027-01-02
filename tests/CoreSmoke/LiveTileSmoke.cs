@@ -1,5 +1,5 @@
 using System.Numerics;
-using GaussianSplat.Core;
+using GSdnt.Core;
 
 internal static class LiveTileSmoke
 {

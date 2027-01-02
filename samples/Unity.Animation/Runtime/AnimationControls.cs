@@ -1,14 +1,15 @@
-using GaussianSplat.Unity;
+using GSdnt;
 using UnityEngine;
 
-namespace GaussianSplat.Unity.Samples
+namespace GSdnt.Samples
 {
     // Minimal sample UI; the renderer itself has no UI dependency.
-    [RequireComponent(typeof(GaussianSplatPlayer))]
-    public sealed class GaussianAnimationControls : MonoBehaviour
+    [RequireComponent(typeof(Player))]
+    [AddComponentMenu("GSdnt/Samples/AnimationControls")]
+    public sealed class AnimationControls : MonoBehaviour
     {
-        private GaussianSplatPlayer player;
-        private void Awake() => player = GetComponent<GaussianSplatPlayer>();
+        private Player player;
+        private void Awake() => player = GetComponent<Player>();
         private void OnGUI()
         {
             GUILayout.BeginArea(new Rect(12,12,350,220),GUI.skin.box);

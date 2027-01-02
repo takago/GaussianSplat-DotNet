@@ -1,4 +1,4 @@
-namespace GaussianSplat.Core;
+namespace GSdnt.Core;
 
 public enum GaussianSampling { Uniform, Opacity, Prefix, Importance }
 

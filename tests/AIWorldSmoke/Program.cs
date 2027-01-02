@@ -1,4 +1,4 @@
-using GaussianAIWorld;
+using GSdnt.WorldRuntime;
 using System.Numerics;
 using System.Text.Json;
 
@@ -33,7 +33,7 @@ try{
     var viewerShaders=Path.Combine(startupRoot,"samples","StereoKit.Viewer","bin","Release","net10.0","Assets");Directory.CreateDirectory(viewerShaders);File.WriteAllText(Path.Combine(viewerShaders,"gaussian.sks"),"");
     Check(StartupAssets.Resolve(Array.Empty<string>(),app,startupRoot).Shaders==viewerShaders,"Repository shader fallback");
 }finally{Directory.Delete(startupRoot,true);}
-Console.WriteLine("PASS: AI World startup paths");
+Console.WriteLine("PASS: World startup paths");
 var registry=new WorldRegistry(2);
 var source=new FakeContent(); var backend=new FakeBackend(); var world=new WorldOperations(registry,source,backend);
 var id=Guid.NewGuid();
@@ -109,7 +109,7 @@ await world.RemoveAsync(registry.List().Single().InstanceId);
 // Actual Hub adapter with simulated v0.7.10 HTTP contract.
 var hubJob=Guid.NewGuid(); var hubService=Guid.NewGuid();
 using(var hubHttp=new HubFailureMock(hubJob,hubService))
-using(var remote=new GaussianSplat.Core.Remote.RemoteClient(new GaussianSplat.Core.Remote.ServerProfile{Url="https://hub.invalid",ApiKey="test"},Path.GetTempPath(),hubHttp)){
+using(var remote=new GSdnt.Core.Remote.RemoteClient(new GSdnt.Core.Remote.ServerProfile{Url="https://hub.invalid",ApiKey="test"},Path.GetTempPath(),hubHttp)){
     var hubWorld=new WorldOperations(registry,new HubWorldContent(remote,Guid.Empty,"idol"),backend);
     var hubTools=new WorldTools(hubWorld,true);
     var fail=await hubTools.ExecuteAsync("generate_and_summon",genArgs.ToString(),frame,_=>{},default);
@@ -118,7 +118,7 @@ using(var remote=new GaussianSplat.Core.Remote.RemoteClient(new GaussianSplat.Co
 }
 // Auto mode selects the requested model and its own registered service.
 using(var hubHttp=new HubFailureMock(hubJob,hubService,"gaussianart-animated"))
-using(var remote=new GaussianSplat.Core.Remote.RemoteClient(new GaussianSplat.Core.Remote.ServerProfile{Url="https://hub.invalid",ApiKey="test"},Path.GetTempPath(),hubHttp)){
+using(var remote=new GSdnt.Core.Remote.RemoteClient(new GSdnt.Core.Remote.ServerProfile{Url="https://hub.invalid",ApiKey="test"},Path.GetTempPath(),hubHttp)){
     var hubWorld=new WorldOperations(registry,new HubWorldContent(remote,Guid.Empty,"auto"),backend);
     var autoTools=new WorldTools(hubWorld,true);
     genArgs["generator"]="unisharp";

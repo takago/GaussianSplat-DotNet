@@ -1,5 +1,5 @@
 using StereoKit;
-namespace GaussianSplat.Quest;
+namespace GSdnt.Quest;
 
 internal static class QuestReferenceViews {
     // Camera positions and forward/up vectors from antimatter15/splat main.js,

@@ -1,22 +1,23 @@
 using System;
-using GaussianSplat.Unity;
+using GSdnt;
 using UnityEngine;
 
-namespace GaussianSplat.Unity.Samples
+namespace GSdnt.Samples
 {
     // Attach to an empty GameObject, assign the shader, and press Play.
-    public sealed class GaussianQuickStart : MonoBehaviour
+    [AddComponentMenu("GSdnt/Samples/QuickStart")]
+    public sealed class QuickStart : MonoBehaviour
     {
         public Shader gaussianShader;
         public string modelPath = "GaussianSplatDotNet/robot-animated.glb";
 
-        public GaussianObjectQuality quality = GaussianObjectQuality.Custom;
+        public ObjectQuality quality = ObjectQuality.Custom;
 
         private async void Start()
         {
             try
             {
-                var model = await GaussianSplatPlayer.CreateAsync(modelPath, gaussianShader, transform, destroyCancellationToken, quality);
+                var model = await Player.CreateAsync(modelPath, gaussianShader, transform, destroyCancellationToken, quality);
                 model.transform.localPosition = Vector3.zero;
                 model.Play();
             }

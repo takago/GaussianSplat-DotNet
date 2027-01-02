@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using System.Numerics;
 
-namespace GaussianSplat.Core;
+namespace GSdnt.Core;
 
 /// <summary>Offline SPLAT source with stable original record IDs, including transparent rows.
 /// Optionally retains raw bytes for lossless subset export; decoded Gaussians support repeated selection.

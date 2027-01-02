@@ -1,4 +1,4 @@
-namespace GaussianSplat.StereoKit;
+namespace GSdnt.StereoKit;
 
 public sealed record GaussianRenderStatistics(int SourceCount,int SelectedCount,int EligibleCount,bool Selecting,
     double SelectMilliseconds,double PrepareMilliseconds,double CommitMilliseconds,double SortMilliseconds,

@@ -1,11 +1,11 @@
-using GaussianSplat.Core;
-using GaussianSplat.StereoKit;
+using GSdnt.Core;
+using GSdnt.StereoKit;
 using StereoKit;
 using System.Diagnostics;
 using Vector3 = System.Numerics.Vector3;
 using Matrix4x4 = System.Numerics.Matrix4x4;
 
-namespace GaussianSplat.Quest;
+namespace GSdnt.Quest;
 
 // Opt-in only. Keep normal viewer and fixed preview callbacks unchanged.
 internal sealed class QuestLivePreview

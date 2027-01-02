@@ -2,13 +2,13 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 #if GAUSSIANSPLAT_UNITY_GLB
-using GaussianSplat.Unity.Compatibility;
+using GSdnt.Compatibility;
 using JsonException=Newtonsoft.Json.JsonException;
 #else
 using System.Text.Json;
 #endif
 
-namespace GaussianSplat.Core.Remote;
+namespace GSdnt.Core.Remote;
 
 public sealed record RemotePage(RemoteManifest[] Items,int Total,int Offset,int Rejected);
 public sealed record RemoteProgress(long Received,long Total,string Phase);

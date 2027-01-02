@@ -6,7 +6,7 @@ using System.Text;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
-namespace GaussianSplat.Core.Remote;
+namespace GSdnt.Core.Remote;
 
 /// <summary>Desktop Unity's local, user-scoped Hub settings. Not a credential vault.</summary>
 public sealed class HubProfileSettings

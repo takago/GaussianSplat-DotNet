@@ -1,7 +1,7 @@
 using System.Numerics;
 using System.Diagnostics;
 
-namespace GaussianSplat.Core;
+namespace GSdnt.Core;
 
 /// <summary>Static, single-view Screen Area selection in original model coordinates.
 /// IDs index the input span. No occlusion, normalization, GPU calls or mutable shared state.</summary>

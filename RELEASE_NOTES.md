@@ -1,3 +1,13 @@
+# GaussianSplat-DotNet v0.3.4 (GSdnt)
+
+- Adopt GSdnt for Unity menus, Add Component categories and C# namespaces. Main components: `GSdnt.Player`, `GSdnt.World`, `GSdnt.Panel`, `GSdnt.Voice`, `GSdnt.VoiceTools` and `GSdnt.WorldDemo`; SRD placement: `GSdnt.SRD.Placement`. Sample components use `GSdnt.Samples`; shared namespaces are `GSdnt.Core`, `GSdnt.WorldRuntime`, `GSdnt.StereoKit` and `GSdnt.Quest`.
+- Intentional breaking API rename without aliases or serialized-scene migration. Use a fresh Unity project, import new samples and recreate scenes. Repository, UPM package ID, existing assembly filenames, local configuration location and model assets remain unchanged. No additional dependencies or rendering/voice behavior changes intended.
+- Keep a single UPM with VoiceEngine 0.4.1, optional SRD SDK, editor connection settings and flat summoning effect. SRD hardware acceptance remains separate. Exact-package Unity and StereoKit regression and license review remain release gates. Optional Quest Viewer versionCode 44.
+
+See [release checklist](docs/V034-RELEASE-CHECK.md).
+
+---
+
 # GaussianSplat-DotNet v0.3.3
 
 - Edit-mode AI World connection settings for Hub, text LLM and Realtime voice, with masked local credentials, Save/Reload and bounded endpoint/session probes. No microphone or inference starts during the probes. Existing environment overrides and Hub profile fallback are retained.

@@ -1,4 +1,4 @@
-# Gaussian AI World Unity API — v0.3.3
+# GSdnt World Unity API — v0.3.4
 
 対象は PC の Unity 6 URP です．Sony 空間再現ディスプレイ SDK には依存しません．
 LLM・GUI・演出は任意で，通常のC# APIと独立しています．
@@ -6,25 +6,18 @@ Sony 実機や複数視点の描画互換性は別途検証が必要です．
 
 ## 導入
 
-新規プロジェクトではVoiceEngine v0.4.1のUPMを先に導入し， `jp.takago.gaussiansplat-0.3.3.tgz` または `#upm-v0.3.3` を使用します．World APIはUPMのRuntimeに含まれます．旧AI Worldソースインストーラは併用しないでください．ExamplesをImportして `GaussianSplat/Samples/Install bundled models` を実行します．
+新規プロジェクトではVoiceEngine v0.4.1のUPMを先に導入し， `jp.takago.gaussiansplat-0.3.4.tgz` または `#upm-v0.3.4` を使用します．World APIはUPMのRuntimeに含まれます．旧Worldソースインストーラは併用しないでください．ExamplesをImportして `GSdnt/Samples/Install bundled models` を実行します．
 
-### 既存プロジェクトの互換更新
+### 新規プロジェクトで利用する
 
-既存の v0.2.13 レンダラ（UPM またはソース版のいずれか一方）を導入した URP プロジェクトで，Unity を終了して実行します．
-
-```bash
-bash samples/Unity.AIWorld/install.sh --update /path/to/UnityProject
-```
-
-初回は `--update` を省略します．既存の `GaussianAIWorldExample` の GUID は維持します．
-以前の `AIWorldTestSetup.cs` からは fix3 で削除した `localOnly`，`useHub`，`generatorModel`，`generatorService` の代入を取り除いてください．
+v0.3.4は名前空間とコンポーネント名を変更した開発版です．旧シーンやPrefabとの互換性は提供しません．新規URPプロジェクトで利用してください．旧UPMのインポート済みサンプルと混在させないでください．
 
 ## コンポーネント構成
 
-- `GaussianWorldController`：機能本体．これだけを GameObject に追加すれば GUI なしで使えます．
-- `GaussianWorldPanel`：任意のデスクトップ操作パネル．同じ GameObject または別の GameObject に追加し，Controller を設定します．
-- `GaussianAIWorldExample`：従来シーン用の互換コンポーネント（Controller 派生）．既定で Panel を自動追加します．`Show Example Panel` を OFF にすれば自動追加しません．手動で配置した Panel は別途無効化できます．
-- `GaussianWorldApiSmoke`：別シーンで使う，ネットワークを利用しない API 試験用コンポーネントです．通常のアプリには追加しません．
+- `World`：機能本体．これだけを GameObject に追加すれば GUI なしで使えます．
+- `Panel`：任意のデスクトップ操作パネル．同じ GameObject または別の GameObject に追加し，Controller を設定します．
+- `WorldDemo`：テキスト対話デモ（World 派生）．既定で Panel を自動追加します．`Show Example Panel` を OFF にすれば自動追加しません．手動で配置した Panel は別途無効化できます．
+- `WorldApiSmoke`：別シーンで使う，ネットワークを利用しない API 試験用コンポーネントです．通常のアプリには追加しません．
 
 同一の空間に Controller を重複配置しないでください．すべての公開 API とイベントは Unity メインスレッド用です．`Task.Wait()` / `.Result` で描画スレッドをブロックせず，`await` を使います．Controller は Play 中の 1 セッションを管理します．無効化すると停止し，再有効化だけでは再接続しません．Play を再起動してください．通常の Domain/Scene Reload を使ってください．
 
@@ -36,11 +29,12 @@ bash samples/Unity.AIWorld/install.sh --update /path/to/UnityProject
 using System;
 using System.Threading.Tasks;
 using UnityEngine;
-using GaussianAIWorld;
+using GSdnt;
+using GSdnt.WorldRuntime;
 
 public class MyGaussianApp : MonoBehaviour
 {
-    public GaussianWorldController world;
+    public World world;
 
     // UI ボタンのハンドラ等から，world.IsReady を確認して呼ぶ．
     public async Task<Guid> SummonRobotAsync()
@@ -101,8 +95,8 @@ public class MyGaussianApp : MonoBehaviour
 
 ## 実機試験
 
-1. 既存シーンの互換コンポーネントで Play．Chat / Objects / Library / Settings の各タブを確認し，パネルを Hide / Show できることを確認します．Hub が既定，明示的に保存済みの Local は維持します．設定変更は従来どおり次の Play で反映します．
-2. 別のシーンに `GaussianWorldController` と `GaussianWorldApiSmoke` を同一 GameObject に追加します（Panel と互換 Example は追加しない）．通常のカメラと Shader を割り当てて Play．Console の `AIWORLD_API_PASS` を確認します．この試験は専用の Local 設定を使うので通常の Hub 選択を上書きしません．検索，召喚，座標操作，描画数，削除，メインスレッドイベントを検証します．
+1. 新規シーンの `GSdnt.WorldDemo` で Play．Chat / Objects / Library / Settings の各タブを確認し，パネルを Hide / Show できることを確認します．Hub が既定，明示的に保存済みの Local は維持します．設定変更は従来どおり次の Play で反映します．
+2. 別のシーンに `World` と `WorldApiSmoke` を同一 GameObject に追加します（Panel と WorldDemo は追加しない）．通常のカメラと Shader を割り当てて Play．Console の `AIWORLD_API_PASS` を確認します．この試験は専用の Local 設定を使うので通常の Hub 選択を上書きしません．検索，召喚，座標操作，描画数，削除，メインスレッドイベントを検証します．
 3. Root を移動・回転・均一拡大し，User Anchor を別オブジェクトに指定して相対位置・魔法陣の向きを確認します．Camera.main のタグを外しても明示的な Anchor があれば操作できることを確認します．
 4. 既存 Hub と LLM で生成・召喚・8 ツールの回帰試験を行います．品質変更は静的モデルのみ，GLB は従来の全読み込み方針です．
 5. Unity を停止しない限り Task を同期的に待たないこと．Play 停止中のロード・生成待機のキャンセルを確認します．

@@ -2,7 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace GaussianAIWorld;
+namespace GSdnt.WorldRuntime;
 
 // Explicitly local fixture, not a Hub UUID or a generation emulator.
 public sealed class LocalWorldContent : IWorldContent

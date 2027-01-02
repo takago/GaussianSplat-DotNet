@@ -1,22 +1,23 @@
 using System;
-using GaussianSplat.Unity;
+using GSdnt;
 using UnityEngine;
 
-namespace GaussianSplat.Unity.Samples
+namespace GSdnt.Samples
 {
     // Attach to an empty GameObject. Set a local .spz/.ply/.splat path and the shader.
-    public sealed class GaussianObjectExample : MonoBehaviour
+    [AddComponentMenu("GSdnt/Samples/ObjectDemo")]
+    public sealed class ObjectDemo : MonoBehaviour
     {
         public string modelPath;
         public Shader gaussianShader;
-        public GaussianObjectQuality quality = GaussianObjectQuality.Balanced;
+        public ObjectQuality quality = ObjectQuality.Balanced;
 
         private async void Start()
         {
             if (string.IsNullOrWhiteSpace(modelPath)) return;
             try
             {
-                var model = await GaussianSplatPlayer.CreateAsync(modelPath, gaussianShader,
+                var model = await Player.CreateAsync(modelPath, gaussianShader,
                     transform, destroyCancellationToken, quality);
                 model.transform.localPosition = Vector3.zero;
             }

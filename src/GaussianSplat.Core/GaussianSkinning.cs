@@ -1,5 +1,5 @@
 using System.Numerics;
-namespace GaussianSplat.Core;
+namespace GSdnt.Core;
 
 // Optional CPU skinning building block. Bindings are supplied by an external rig/exporter;
 // matrices must already be inverse-bind * current bone pose (System.Numerics row-vector convention).

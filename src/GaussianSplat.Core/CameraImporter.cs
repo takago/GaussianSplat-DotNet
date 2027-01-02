@@ -3,7 +3,7 @@ using System.Text.Json;
 using System.Security.Cryptography;
 using System.Globalization;
 
-namespace GaussianSplat.Core;
+namespace GSdnt.Core;
 
 /// <summary>Camera poses must already refer to the Gaussian model's source world. Importing a camera convention does not recover a missing world transform.</summary>
 public static class CameraImporter

@@ -1,9 +1,9 @@
-using GaussianSplat.Core;
+using GSdnt.Core;
 using StereoKit;
 using System.Diagnostics;
 using System.Numerics;
 
-namespace GaussianSplat.StereoKit;
+namespace GSdnt.StereoKit;
 
 /// <summary>Host-owned dynamic renderer. Construct, Update, Draw and Dispose on the SK frame thread.
 /// Source loading and selection are CPU-only. Does not initialize/shutdown SK or change camera state.

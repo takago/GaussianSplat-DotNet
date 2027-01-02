@@ -1,4 +1,4 @@
-using GaussianSplat.Core.Remote;
+using GSdnt.Core.Remote;
 
 // Search separately, then explicitly select a UUID; never trust an arbitrary first hit.
 try

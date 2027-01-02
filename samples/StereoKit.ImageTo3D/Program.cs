@@ -1,4 +1,4 @@
-using GaussianSplat.Core.Remote;
+using GSdnt.Core.Remote;
 
 // Capture a JPEG/PNG with any camera program, then explicitly submit it to Idol.
 // Reuse TextTo3D's resume command if the wait is interrupted. No camera device/SDK dependency.

@@ -1,11 +1,11 @@
 using System.Buffers.Binary;
 using System.Numerics;
 #if GAUSSIANSPLAT_UNITY_GLB
-using GaussianSplat.Unity.Compatibility;
+using GSdnt.Compatibility;
 #else
 using System.Text.Json;
 #endif
-namespace GaussianSplat.Core;
+namespace GSdnt.Core;
 
 /// <summary>Uncompressed KHR_gaussian_splatting ellipse loader. No network access or third-party dependencies.</summary>
 public static class GltfLoader {

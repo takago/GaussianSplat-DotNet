@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 
-namespace GaussianSplat.Core;
+namespace GSdnt.Core;
 
 /// <summary>Bounded, metadata-only source counts for the picker, never load validation.
 /// Counts precede opacity filtering, trimming and selection.</summary>

@@ -122,7 +122,7 @@ def stage(package):
     manifest['description'] += ' Includes World, tool and voice APIs.'
     manifest['documentationUrl'] = 'https://github.com/takago/GaussianSplat-DotNet'
     manifest['samples'].extend([
-        {'displayName':'AI World Guide','description':'World API and setup instructions.','path':'Samples~/AIWorld'},
+        {'displayName':'World Guide','description':'World API and setup instructions.','path':'Samples~/World'},
         {'displayName':'SRD Local','description':'Safe to import without Sony SDK. To use: install SDK 2.6.0 and enable GAUSSIANSPLAT_SRD.','path':'Samples~/SRD'},
         {'displayName':'SRD Voice','description':'Safe to import without Sony SDK. To use: import SRD Local and enable GAUSSIANSPLAT_SRD. Experimental.','path':'Samples~/SRDVoice'},
     ])
@@ -168,15 +168,15 @@ def stage(package):
     copy_glob(ROOT/'samples/Unity.AIWorld/Editor','*.cs',package/'Editor/World')
     copy(ROOT/'samples/Unity.AIWorld/Editor/GaussianSplat.Unity.World.Editor.asmdef',package/'Editor/World/GaussianSplat.Unity.World.Editor.asmdef')
     copy(UNITY/'UPM/GaussianSplat.Unity.Voice.asmdef',package/'Runtime/Voice/GaussianSplat.Unity.Voice.asmdef')
-    copy(ROOT/'samples/Unity.AIWorld/DEV16.ja.md',package/'Samples~/AIWorld/README.ja.md')
-    copy(ROOT/'samples/Unity.AIWorld/API.ja.md',package/'Samples~/AIWorld/API.ja.md')
+    copy(ROOT/'samples/Unity.AIWorld/DEV16.ja.md',package/'Samples~/World/README.ja.md')
+    copy(ROOT/'samples/Unity.AIWorld/API.ja.md',package/'Samples~/World/API.ja.md')
     copy(ROOT/'samples/GLB/summoning-circle-flat.glb',examples/'Models/summoning-circle-flat.glb')
-    for name in ('SRDObjectPlacement.cs','SRDLocalProbe.cs'):
+    for name in ('Placement.cs','LocalProbe.cs'):
         copy(ROOT/'samples/Unity.SRD/Runtime'/name,package/'Samples~/SRD/Runtime'/name)
     copy(ROOT/'samples/Unity.SRD/README.md',package/'Samples~/SRD/README.md')
-    copy(ROOT/'samples/Unity.SRD/Runtime/SRDVoiceDemo.cs',package/'Samples~/SRDVoice/Runtime/SRDVoiceDemo.cs')
+    copy(ROOT/'samples/Unity.SRD/Runtime/VoiceDemo.cs',package/'Samples~/SRDVoice/Runtime/VoiceDemo.cs')
     copy(ROOT/'samples/Unity.SRD/README.md',package/'Samples~/SRDVoice/README.md')
-    copy(ROOT/'samples/Unity.AIWorld/DEV16.ja.md',package/'Documentation~/AIWorld.ja.md')
+    copy(ROOT/'samples/Unity.AIWorld/DEV16.ja.md',package/'Documentation~/World.ja.md')
     metadata(package)
     return manifest
 

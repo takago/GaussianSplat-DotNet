@@ -3,8 +3,8 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using GaussianSplat.Core.Remote;
-namespace GaussianAIWorld;
+using GSdnt.Core.Remote;
+namespace GSdnt.WorldRuntime;
 public static class HubSettingsAdapter
 {
     public static ServerProfile Profile(this HubSettings s)
@@ -14,7 +14,7 @@ public static class HubSettingsAdapter
         var uri=new Uri(s.Url,UriKind.Absolute);bool loopback=s.AllowLoopbackHttp&&uri.IsLoopback;
         if(uri.AbsolutePath.TrimEnd('/').EndsWith("/v1",StringComparison.OrdinalIgnoreCase))throw new ArgumentException("Hub URL must omit /v1.");
         if(uri.Scheme!="https"&&!(uri.Scheme=="http"&&loopback))throw new ArgumentException("Use HTTPS or explicit loopback HTTP.");
-        var p=new ServerProfile{Name="AI World",Url=s.Url,ApiKey=s.ApiKey,VerifyTls=s.VerifyTls,AllowInsecureHttp=loopback};_=p.BaseUri();return p;
+        var p=new ServerProfile{Name="World",Url=s.Url,ApiKey=s.ApiKey,VerifyTls=s.VerifyTls,AllowInsecureHttp=loopback};_=p.BaseUri();return p;
     }
     public static async Task<string> TestAsync(this HubSettings s,string cache,CancellationToken ct)
     {

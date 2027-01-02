@@ -7,7 +7,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using GaussianSplat.Core.Remote;
+using GSdnt.Core.Remote;
 
 static void Check(bool condition,string name) { if(!condition)throw new Exception(name); Console.WriteLine("PASS: "+name); }
 static async Task Reject(Func<Task> action,string name) { try { await action(); } catch(Exception e) when(e is InvalidDataException or CryptographicException or HttpRequestException or InvalidOperationException or OperationCanceledException or FormatException or ArgumentException or Newtonsoft.Json.JsonException) { Check(true,name);return; } throw new Exception("Accepted: "+name); }

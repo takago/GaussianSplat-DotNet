@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 
-namespace GaussianAIWorld;
+namespace GSdnt.WorldRuntime;
 
 // No font binaries in the repository. A deployment can provide its own font.
 internal static class JapaneseFontPaths

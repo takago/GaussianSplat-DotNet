@@ -10,7 +10,7 @@ project=$(cd "$1" && pwd -P)
 asset="$project/Assets/GaussianSplatDotNet"
 stream="$project/Assets/StreamingAssets/GaussianSplatDotNet"
 if $update; then
-    [[ -d "$asset" && -d "$stream" && -f "$asset/Runtime/GaussianSplatPlayer.cs" ]] || { echo 'Existing GaussianSplatDotNet install not found; omit --update for a fresh install.' >&2; exit 2; }
+    [[ -d "$asset" && -d "$stream" && -f "$asset/Runtime/Player.cs" ]] || { echo 'Existing GaussianSplatDotNet install not found; omit --update for a fresh install.' >&2; exit 2; }
     [[ ! -L "$asset" && ! -L "$stream" ]] || { echo 'Refusing symlinked install folders.' >&2; exit 2; }
 else
     [[ ! -e "$asset" && ! -e "$stream" && ! -e "$asset.meta" && ! -e "$stream.meta" ]] || { echo 'Sample already exists. Close Unity and use --update to preserve existing .meta GUIDs.' >&2; exit 2; }
@@ -116,4 +116,4 @@ else
         echo "Code installed but model copy failed: $asset. Remove the installed sample before retry." >&2; exit 1
     fi
 fi
-printf 'Installed:\n  %s\n  %s\nOpen Unity, choose GaussianSplat > Samples > Robot animation (Scene preview), then Play.\n' "$asset" "$stream"
+printf 'Installed:\n  %s\n  %s\nOpen Unity, choose GSdnt > Samples > Robot animation (Scene preview), then Play.\n' "$asset" "$stream"

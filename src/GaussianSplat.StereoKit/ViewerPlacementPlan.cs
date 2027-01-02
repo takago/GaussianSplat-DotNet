@@ -1,4 +1,4 @@
-namespace GaussianSplat.StereoKit;
+namespace GSdnt.StereoKit;
 
 // CPU-only admission plan. The old background is retained until preparation and
 // renderer creation succeed. All other entries retain their reservations.

@@ -1,36 +1,37 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using GaussianSplat.Core.Remote;
+using GSdnt.Core.Remote;
 using UnityEngine;
 
-namespace GaussianSplat.Unity.Samples
+namespace GSdnt.Samples
 {
     // Desktop GUI for catalogue search. The library is also usable without this UI.
-    public sealed class GaussianHubExample : MonoBehaviour
+    [AddComponentMenu("GSdnt/Samples/HubDemo")]
+    public sealed class HubDemo : MonoBehaviour
     {
         public Shader gaussianShader;
         private string query = "", status = "Search the Hub Object catalogue.";
         private int offset, total;
-        public GaussianObjectQuality quality = GaussianObjectQuality.Balanced;
+        public ObjectQuality quality = ObjectQuality.Balanced;
         [Range(1, 1048576)] public int maxGaussians = 50000;
         private string budgetText;
         private Guid displayedId;
         private Vector2 scroll;
         private RemoteManifest[] items = Array.Empty<RemoteManifest>();
         private CancellationTokenSource work;
-        private GaussianSplatPlayer current;
+        private Player current;
         [NonSerialized] private ServerProfile sessionProfile; // pin catalogue and subsequent loads to one Hub
-        private async void Run(Func<GaussianHubClient,CancellationToken,Task> action)
+        private async void Run(Func<HubClient,CancellationToken,Task> action)
         {
             if (work != null) return;
             var request = new CancellationTokenSource(); work = request;
             try {
-                sessionProfile ??= GaussianHubClient.ResolveProfile();
-                using (var hub = GaussianHubClient.FromProfile(sessionProfile)) await action(hub, request.Token);
+                sessionProfile ??= HubClient.ResolveProfile();
+                using (var hub = HubClient.FromProfile(sessionProfile)) await action(hub, request.Token);
             }
             catch (OperationCanceledException) { status = "Cancelled"; }
-            catch (Exception e) { status = "Hub operation failed: " + e.GetType().Name + ". Check GaussianSplat > Hub Settings."; }
+            catch (Exception e) { status = "Hub operation failed: " + e.GetType().Name + ". Check GSdnt > Hub Settings."; }
             finally { work = null; request.Dispose(); }
         }
         private void Search(int start) => Run(async (hub,ct) => {
@@ -52,7 +53,7 @@ namespace GaussianSplat.Unity.Samples
             GUILayout.Label(sessionProfile == null ? "Hub: saved settings / environment" : "Hub: " + sessionProfile.Name);
             GUILayout.Label(status); GUI.enabled = work == null;
             scroll = GUILayout.BeginScrollView(scroll);
-            bool validBudget = GaussianLoadBudgetControls.Draw(ref quality, ref maxGaussians, ref budgetText, current);
+            bool validBudget = LoadBudgetControls.Draw(ref quality, ref maxGaussians, ref budgetText, current);
             GUI.enabled = work == null && validBudget && current != null && displayedId != Guid.Empty;
             if (GUILayout.Button("Reload displayed Object")) Show(displayedId);
             GUI.enabled = work == null;

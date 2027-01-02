@@ -1,6 +1,6 @@
-using GaussianSplat.Core;
+using GSdnt.Core;
 
-namespace GaussianSplat.StereoKit;
+namespace GSdnt.StereoKit;
 
 /// <summary>UI-thread-owned source metadata cache. One bounded worker at a time;
 /// generation changes discard stale results without blocking the frame loop.</summary>

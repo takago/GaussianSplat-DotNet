@@ -4,7 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 #endif
 
-namespace GaussianSplat.Core.Remote;
+namespace GSdnt.Core.Remote;
 
 public sealed record ServerProfile
 {

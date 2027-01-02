@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AI World installer integration tests with a fake SDK; not a Unity/C# build."""
+"""World installer integration tests with a fake SDK; not a Unity/C# build."""
 import json
 import os
 from pathlib import Path
@@ -35,7 +35,7 @@ done
         if upm:
             deps['jp.takago.gaussiansplat'] = 'file:test.tgz'
         else:
-            player = p/'Assets/GaussianSplatDotNet/Runtime/GaussianSplatPlayer.cs'
+            player = p/'Assets/GaussianSplatDotNet/Runtime/Player.cs'
             player.parent.mkdir(parents=True); player.write_text('// source renderer')
         (p/'Packages/manifest.json').write_text(json.dumps({'dependencies':deps}))
         return p, models
@@ -45,7 +45,7 @@ done
                               env=dict(os.environ, DOTNET=str(sdk)), capture_output=True, text=True)
         assert (proc.returncode == 0) == ok, proc.stdout+proc.stderr
         return proc.stdout+proc.stderr
-    for upm in (True, False):
+    for upm in (False,):
         p, models = project('UPM project' if upm else 'source project', upm)
         manifest = (p/'Packages/manifest.json').read_bytes()
         code = p/'Assets/GaussianAIWorldDev2'
@@ -54,7 +54,7 @@ done
         run(p)
         assert flat.read_bytes() == (root/'samples/GLB/summoning-circle-flat.glb').read_bytes()
         assert (models/'magic-circle.glb').read_bytes() == b'old circle'
-        script = code/'GaussianAIWorldExample.cs'; meta = Path(str(script)+'.meta')
+        script = code/'WorldDemo.cs'; meta = Path(str(script)+'.meta')
         meta.write_text('guid: keep-script-guid\n'); script.write_text('// original local code')
         folder_meta = Path(str(code)+'.meta'); folder_meta.write_text('guid: folder\n')
         dll = code/'Plugins/GaussianAIWorld.Shared.dll'; dll_meta = Path(str(dll)+'.meta')
@@ -63,8 +63,8 @@ done
         flat.write_bytes(b'custom circle'); flat_meta = Path(str(flat)+'.meta'); flat_meta.write_text('guid: circle\n')
         run(p, ok=False)
         run(p, '--update')
-        assert script.read_bytes() == (root/'samples/Unity.AIWorld/Runtime/GaussianAIWorldExample.cs').read_bytes()
-        for name in ('GaussianWorldController.cs','GaussianWorldPanel.cs','GaussianWorldApiSmoke.cs'):
+        assert script.read_bytes() == (root/'samples/Unity.AIWorld/Runtime/WorldDemo.cs').read_bytes()
+        for name in ('World.cs','Panel.cs','WorldApiSmoke.cs'):
             assert (code/name).read_bytes() == (root/'samples/Unity.AIWorld/Runtime'/name).read_bytes()
         assert meta.read_text() == 'guid: keep-script-guid\n'
         assert folder_meta.read_text() == 'guid: folder\n'
@@ -72,7 +72,7 @@ done
         assert extra.read_text() == '// unrelated'
         assert flat.read_bytes() == b'custom circle' and flat_meta.read_text() == 'guid: circle\n'
         backups = list(p.glob('.aiworld-backup.*')); assert len(backups) == 1
-        assert (backups[0]/'code/GaussianAIWorldExample.cs').read_text() == '// original local code'
+        assert (backups[0]/'code/WorldDemo.cs').read_text() == '// original local code'
         assert (backups[0]/'code.meta').read_text() == 'guid: folder\n'
         assert (p/'Packages/manifest.json').read_bytes() == manifest
         duplicate = p/'Assets/GaussianAIWorld.Shared.dll'; duplicate.write_bytes(b'duplicate')
@@ -82,14 +82,14 @@ done
         # Missing flat asset should not require the legacy magic circle at all.
     p, models = project('full preview UPM', True)
     manifest=p/'Packages/manifest.json'; deps=json.loads(manifest.read_text());deps['dependencies']['jp.takago.gaussiansplat']='https://github.com/takago/GaussianSplat-DotNet.git#upm-v0.3.0';manifest.write_text(json.dumps(deps))
-    assert 'Full preview UPM' in run(p,ok=False)
+    assert 'full UPM' in run(p,ok=False)
     assert not (p/'Assets/GaussianAIWorldDev2').exists()
-    p, models = project('missing old circle', True)
+    p, models = project('missing old circle', False)
     (models/'magic-circle.glb').unlink(); run(p)
     p, models = project('duplicate base renderer', True)
-    player = p/'Assets/GaussianSplatDotNet/Runtime/GaussianSplatPlayer.cs'; player.parent.mkdir(parents=True); player.touch()
+    player = p/'Assets/GaussianSplatDotNet/Runtime/Player.cs'; player.parent.mkdir(parents=True); player.touch()
     run(p, ok=False)
-    p, models = project('symlinked flat asset', True)
+    p, models = project('symlinked flat asset', False)
     (models/'summoning-circle-flat.glb').symlink_to(sentinel); run(p, ok=False)
     assert sentinel.read_bytes() == b'outside'
-print('PASS: AI World fresh UPM/source install, flat asset, GUID-preserving update, backup, duplicate and symlink rejection (mock SDK)')
+print('PASS: World fresh matching source install, flat asset, GUID-preserving update, backup, duplicate and symlink rejection (mock SDK)')

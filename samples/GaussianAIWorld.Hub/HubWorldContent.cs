@@ -2,9 +2,9 @@ using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using GaussianSplat.Core.Remote;
+using GSdnt.Core.Remote;
 
-namespace GaussianAIWorld;
+namespace GSdnt.WorldRuntime;
 
 // The host chooses a generator and supplies a trusted RemoteClient. Neither is LLM-controlled.
 // The host owns the client and must keep it alive until all operations finish.

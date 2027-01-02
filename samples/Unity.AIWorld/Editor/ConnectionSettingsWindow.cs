@@ -1,15 +1,15 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using GaussianAIWorld;
+using GSdnt.WorldRuntime;
 using UnityEditor;
 using UnityEngine;
 using VoiceEngine.Core.Realtime;
 
-namespace GaussianSplat.Unity
+namespace GSdnt
 {
     // Drafts are deliberately not serialized into Editor layouts or scene assets.
-    public sealed class GaussianWorldSettingsWindow : EditorWindow
+    public sealed class ConnectionSettingsWindow : EditorWindow
     {
         [NonSerialized] private WorldSettings draft;
         [NonSerialized] private CancellationTokenSource probe;
@@ -18,8 +18,8 @@ namespace GaussianSplat.Unity
         private Vector2 scroll;
         private string status = "";
 
-        [MenuItem("GaussianSplat/AI World Connection Settings")]
-        public static void Open() => GetWindow<GaussianWorldSettingsWindow>("AI World Settings");
+        [MenuItem("GSdnt/Connection Settings")]
+        public static void Open() => GetWindow<ConnectionSettingsWindow>("GSdnt Settings");
         private void OnEnable() { minSize = new Vector2(440, 380); EditorApplication.playModeStateChanged += PlayModeChanged; Reload(); }
         private void OnDisable() { EditorApplication.playModeStateChanged -= PlayModeChanged; probe?.Cancel(); draft = null; }
         private void PlayModeChanged(PlayModeStateChange state)
@@ -34,7 +34,7 @@ namespace GaussianSplat.Unity
         }
         private void Reload()
         {
-            try { draft = GaussianWorldController.LoadLocalSettings(); local = GaussianWorldController.LocalModeSelected; failed = false; dirty = false; status = "Saved settings loaded."; }
+            try { draft = World.LoadLocalSettings(); local = World.LocalModeSelected; failed = false; dirty = false; status = "Saved settings loaded."; }
             catch (Exception e) { draft = null; failed = true; status = "Settings load failed: " + e.GetType().Name; }
         }
         private bool ConfirmTransport(bool unsafeTransport)
@@ -48,8 +48,8 @@ namespace GaussianSplat.Unity
             try
             {
                 if (!ConfirmTransport(UnsafeSettings())) return;
-                GaussianWorldController.SaveLocalSettings(draft);
-                GaussianWorldController.SetLocalMode(local);
+                World.SaveLocalSettings(draft);
+                World.SetLocalMode(local);
                 dirty = false; status = "Saved locally. Next Play uses these settings (environment overrides still apply).";
             }
             catch (Exception e) { status = "Save failed: " + e.GetType().Name + ". Check URL, model, generator and key."; }
@@ -66,16 +66,16 @@ namespace GaussianSplat.Unity
                 {
                     if (string.IsNullOrWhiteSpace(draft.Hub.Url))
                     {
-                        var profile = GaussianHubClient.ResolveProfile();
+                        var profile = HubClient.ResolveProfile();
                         if (!ConfirmTransport(profile.TransportWarning() != null)) { status = "Cancelled."; return; }
-                        using (var client = GaussianHubClient.FromProfile(profile)) await client.TestConnectionAsync(request.Token);
+                        using (var client = HubClient.FromProfile(profile)) await client.TestConnectionAsync(request.Token);
                         status = "Hub /v1/info reachable. Generation not tested.";
                     }
                     else
                     {
                         if (!ConfirmTransport(!draft.Hub.VerifyTls || UnsafeUrl(draft.Hub.Url))) { status = "Cancelled."; return; }
                         // Never display arbitrary server-provided model names or exception strings here.
-                        using (var client = GaussianHubClient.FromProfile(draft.Hub.Profile())) await client.TestConnectionAsync(request.Token);
+                        using (var client = HubClient.FromProfile(draft.Hub.Profile())) await client.TestConnectionAsync(request.Token);
                         status = "Hub /v1/info reachable. Generation not tested.";
                     }
                 }
@@ -131,7 +131,7 @@ namespace GaussianSplat.Unity
             scroll = EditorGUILayout.BeginScrollView(scroll);
             try
             {
-                EditorGUILayout.LabelField("Gaussian AI World", EditorStyles.boldLabel);
+                EditorGUILayout.LabelField("GSdnt World", EditorStyles.boldLabel);
                 EditorGUILayout.HelpBox("Configure before Play. API keys are masked, saved as local plaintext outside Assets (not encrypted), never embedded in scenes or prefabs. Hub and LLM environment overrides take priority at runtime; tests use the draft shown here.", MessageType.Info);
                 EditorGUILayout.LabelField(status, EditorStyles.wordWrappedLabel);
                 if (failed || draft == null) { if (GUILayout.Button("Retry loading settings")) Reload(); return; }
@@ -153,7 +153,7 @@ namespace GaussianSplat.Unity
                 if (probe != null && GUILayout.Button("Cancel test")) probe.Cancel();
                 EditorGUILayout.Space();
                 EditorGUILayout.LabelField("Local file (do not share)", EditorStyles.miniLabel);
-                EditorGUILayout.SelectableLabel(GaussianWorldController.LocalSettingsPath, EditorStyles.textField, GUILayout.Height(EditorGUIUtility.singleLineHeight));
+                EditorGUILayout.SelectableLabel(World.LocalSettingsPath, EditorStyles.textField, GUILayout.Height(EditorGUIUtility.singleLineHeight));
             }
             finally { EditorGUILayout.EndScrollView(); }
         }
@@ -165,7 +165,7 @@ namespace GaussianSplat.Unity
             if (string.IsNullOrWhiteSpace(s.Url))
             {
                 EditorGUILayout.HelpBox("Blank uses the active Hub profile (or configured environment fallback).", MessageType.Info);
-                if (GUILayout.Button("Open shared Hub profiles")) GaussianHubSettingsWindow.Open();
+                if (GUILayout.Button("Open shared Hub profiles")) HubSettingsWindow.Open();
             }
             else s.ApiKey = EditorGUILayout.PasswordField("API key", s.ApiKey);
             var names = new[]{"auto", "idol", "gaussianart-static", "gaussianart-animated"};

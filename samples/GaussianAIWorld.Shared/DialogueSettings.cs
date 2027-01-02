@@ -5,7 +5,7 @@ using Newtonsoft.Json;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace GaussianAIWorld;
+namespace GSdnt.WorldRuntime;
 
 // Explicit Save persists the API key locally. Environment URL selects an entire profile.
 public sealed class DialogueSettings

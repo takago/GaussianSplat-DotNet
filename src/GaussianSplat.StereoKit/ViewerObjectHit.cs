@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace GaussianSplat.StereoKit;
+namespace GSdnt.StereoKit;
 
 // CPU-only oriented bounds hit testing shared with hand capture. Distances
 // are measured in world metres so different model scales are comparable.

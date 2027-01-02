@@ -1,4 +1,4 @@
-namespace GaussianSplat.Core.Remote;
+namespace GSdnt.Core.Remote;
 
 /// <summary>Shared object-only convenience API. Does not own the RemoteClient.</summary>
 public sealed class HubObjects {

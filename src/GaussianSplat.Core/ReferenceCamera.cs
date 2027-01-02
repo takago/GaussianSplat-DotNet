@@ -1,6 +1,6 @@
 using System.Numerics;
 using System.Text.Json;
-namespace GaussianSplat.Core;
+namespace GSdnt.Core;
 
 /// <summary>Original 3DGS cameras.json: camera-to-world rotation, OpenCV axes (+Z forward, +Y down).</summary>
 public sealed record ReferenceCamera(string Name,int Width,int Height,float Fx,float Fy,Vector3 Position,Vector3 Right,Vector3 Down,Vector3 Forward) {

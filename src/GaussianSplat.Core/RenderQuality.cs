@@ -1,4 +1,4 @@
-namespace GaussianSplat.Core;
+namespace GSdnt.Core;
 
 public enum OversizeMode { Reject=0, Clamp=1 }
 

@@ -1,6 +1,6 @@
-using GaussianSplat.Core;
-using GaussianSplat.Core.Remote;
-using GaussianSplat.StereoKit;
+using GSdnt.Core;
+using GSdnt.Core.Remote;
+using GSdnt.StereoKit;
 using StereoKit;
 using System.Diagnostics;
 using N=System.Numerics;

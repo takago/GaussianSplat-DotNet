@@ -1,11 +1,11 @@
 using System.Text;
 #if GAUSSIANSPLAT_UNITY_GLB
-using GaussianSplat.Unity.Compatibility;
+using GSdnt.Compatibility;
 #else
 using System.Text.Json;
 #endif
 
-namespace GaussianSplat.Core.Remote;
+namespace GSdnt.Core.Remote;
 
 public sealed record RemoteAsset(string Role,string Filename,long Bytes,string Sha256);
 public sealed record RemoteManifest(Guid Id,string Kind,int Revision,string Name,string Format,bool Animated,int GaussianCount,

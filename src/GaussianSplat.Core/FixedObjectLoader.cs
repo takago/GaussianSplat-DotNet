@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace GaussianSplat.Core;
+namespace GSdnt.Core;
 
 /// <summary>View-independent load-time selection shared by desktop and Unity.
 /// Uses the same 128-cell LocalCoverageFine ranking and bounded alpha-area correction

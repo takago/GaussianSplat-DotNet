@@ -11,7 +11,7 @@ using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
-namespace GaussianAIWorld;
+namespace GSdnt.WorldRuntime;
 
 // No renderer or engine calls here. Capture the user frame on the host thread.
 public sealed class WorldTools
@@ -23,7 +23,7 @@ public sealed class WorldTools
     public WorldTools(WorldOperations world,bool generation,Action<string>? report=null)
     {
         this.world=world;this.generation=generation;this.report=report??(_=>{});
-        using var stream=typeof(WorldTools).Assembly.GetManifestResourceStream("GaussianAIWorld.functions.json") ?? throw new InvalidOperationException("Missing tool schema.");
+        using var stream=typeof(WorldTools).Assembly.GetManifestResourceStream("GSdnt.WorldRuntime.functions.json") ?? throw new InvalidOperationException("Missing tool schema.");
         using var reader=new StreamReader(stream);
         Schema=JArray.Parse(reader.ReadToEnd());
         var generate=Schema.First(x=>(string?)x["function"]?["name"]=="generate_and_summon");

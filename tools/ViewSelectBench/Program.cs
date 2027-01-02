@@ -1,4 +1,4 @@
-using GaussianSplat.Core;
+using GSdnt.Core;
 using System.Diagnostics;
 using System.Text.Json;
 

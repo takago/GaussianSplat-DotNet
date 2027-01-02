@@ -1,4 +1,4 @@
-# Gaussian AI World — v0.2.14-dev1 foundation
+# GSdnt World — v0.2.14-dev1 foundation
 
 Development baseline: supplied GaussianSplat-DotNet v0.2.13 source archive (GitHub ZIP commit bfafbcfff7aebdc2f4cdf1e69af8ceb1e99313d4). Hub target: v0.7.7.
 

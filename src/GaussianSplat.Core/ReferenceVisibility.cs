@@ -1,5 +1,5 @@
 using System.Numerics;
-namespace GaussianSplat.Core;
+namespace GSdnt.Core;
 
 /// <summary>Conservative screen-bound test for the current shader, in original model space.
 /// No near/far rejection: retain ambiguous or nonfinite projections for GPU handling.</summary>

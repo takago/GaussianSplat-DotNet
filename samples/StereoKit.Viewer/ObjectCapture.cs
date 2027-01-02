@@ -1,8 +1,8 @@
 using System.Globalization;
 using System.Diagnostics;
 using System.Numerics;
-using GaussianSplat.Core;
-using GaussianSplat.StereoKit;
+using GSdnt.Core;
+using GSdnt.StereoKit;
 using StereoKit;
 
 // One capture per process to bound GPU resource lifetime (including full reference meshes).

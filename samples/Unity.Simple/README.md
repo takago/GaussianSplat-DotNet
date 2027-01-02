@@ -1,20 +1,20 @@
 # Unity.Simple / C#から動的に読み込む
 
 Install/update the Unity 6 URP example with `samples/Unity.Animation/install.sh`.
-Choose **GaussianSplat > Samples > Runtime load (C#)** and press Play.
-Read [GaussianSimpleExample.cs](Runtime/GaussianSimpleExample.cs) for the small application.
+Choose **GSdnt > Samples > Runtime load (C#)** and press Play.
+Read [SimpleDemo.cs](Runtime/SimpleDemo.cs) for the small application.
 The sample uses the ordinary Unity GameObject lifecycle and the library API directly.
-For an even shorter complete MonoBehaviour, see [GaussianQuickStart.cs](Runtime/GaussianQuickStart.cs).
+For an even shorter complete MonoBehaviour, see [QuickStart.cs](Runtime/QuickStart.cs).
 Attach it to an empty GameObject, assign the Gaussian shader and enter Play mode.
 
 Minimal code inside an async main-thread method (assign `shader` in the Inspector):
 
 ```csharp
-using GaussianSplat.Unity;
+using GSdnt;
 using UnityEngine;
 
 // relative to StreamingAssets (or an absolute path on desktop)
-var model = await GaussianSplatPlayer.CreateAsync(
+var model = await Player.CreateAsync(
     "GaussianSplatDotNet/robot-animated.glb", shader);
 model.transform.position = new Vector3(0, 0, 1);
 model.Play();

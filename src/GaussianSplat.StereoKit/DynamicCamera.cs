@@ -1,8 +1,8 @@
-using GaussianSplat.Core;
+using GSdnt.Core;
 using StereoKit;
 using System.Numerics;
 
-namespace GaussianSplat.StereoKit;
+namespace GSdnt.StereoKit;
 
 /// <summary>Single head camera for Screen Area selection. No native XR calls.</summary>
 public sealed class DynamicCamera

@@ -1,4 +1,4 @@
-namespace GaussianSplat.StereoKit;
+namespace GSdnt.StereoKit;
 
 // Viewer-side reservation policy, independent of StereoKit/GPU state.
 // Dynamic reserves its allocated capacity, fixed/animated their loaded count.

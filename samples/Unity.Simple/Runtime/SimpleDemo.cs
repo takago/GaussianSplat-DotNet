@@ -1,15 +1,16 @@
 using System;
 using System.Threading;
-using GaussianSplat.Unity;
+using GSdnt;
 using UnityEngine;
 
-namespace GaussianSplat.Unity.Samples
+namespace GSdnt.Samples
 {
     // Small runtime example: add and replace a model while the other one keeps playing.
-    public sealed class GaussianSimpleExample : MonoBehaviour
+    [AddComponentMenu("GSdnt/Samples/SimpleDemo")]
+    public sealed class SimpleDemo : MonoBehaviour
     {
         public Shader gaussianShader;
-        private GaussianSplatPlayer robot, circle;
+        private Player robot, circle;
         private CancellationTokenSource request;
         private string status = "Add a model while the application is running.";
         private const string Robot = "GaussianSplatDotNet/robot-animated.glb";
@@ -27,7 +28,7 @@ namespace GaussianSplat.Unity.Samples
                 if (model == null)
                 {
                     // All the actual loading/animation/rendering is in the library.
-                    model = await GaussianSplatPlayer.CreateAsync(file, gaussianShader, transform, work.Token);
+                    model = await Player.CreateAsync(file, gaussianShader, transform, work.Token);
                     if (this == null || !isActiveAndEnabled || work.IsCancellationRequested)
                     { if (model != null) Destroy(model.gameObject); return; }
                     model.transform.localPosition = new Vector3(left ? -.65f : .65f, 0, 0);

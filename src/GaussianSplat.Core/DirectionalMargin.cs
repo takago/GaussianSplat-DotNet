@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace GaussianSplat.Core;
+namespace GSdnt.Core;
 
 /// <summary>Extra pixel margins beyond the existing symmetric margin, in the current selection camera.
 /// Estimate direction from the forecast forward ray only; not a future frustum union or parallax correction.</summary>

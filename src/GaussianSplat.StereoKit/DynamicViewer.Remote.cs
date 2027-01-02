@@ -1,7 +1,7 @@
-using GaussianSplat.Core.Remote;
+using GSdnt.Core.Remote;
 using StereoKit;
 
-namespace GaussianSplat.StereoKit;
+namespace GSdnt.StereoKit;
 
 public sealed partial class DynamicViewer
 {

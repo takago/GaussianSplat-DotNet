@@ -1,14 +1,14 @@
 using System;
-using GaussianSplat.Core;
+using GSdnt.Core;
 using UnityEngine;
 using UnityEngine.Rendering;
 using N = System.Numerics;
 
-namespace GaussianSplat.Unity
+namespace GSdnt
 {
     // One immutable Gaussian texture, one mutable node palette, one sorted index buffer.
     // Geometry is a quad per Gaussian, expanded by the projection Jacobian in the shader.
-    internal sealed class GaussianSplatMesh : IDisposable
+    internal sealed class SplatMesh : IDisposable
     {
         private readonly GltfScene scene;
         private readonly DepthSorter sorter;
@@ -25,7 +25,7 @@ namespace GaussianSplat.Unity
         private static readonly int RadiusId = Shader.PropertyToID("_Radius");
         private float lastRadius = -1;
 
-        public GaussianSplatMesh(Transform parent, GltfScene scene, Shader shader, bool preview = false)
+        public SplatMesh(Transform parent, GltfScene scene, Shader shader, bool preview = false)
         {
             this.scene = scene; this.preview = preview;
             var splats = scene.Model.Splats;

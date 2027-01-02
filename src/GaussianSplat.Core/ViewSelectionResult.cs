@@ -1,4 +1,4 @@
-namespace GaussianSplat.Core;
+namespace GSdnt.Core;
 
 public sealed record ViewSelectionResult(int[] SourceIds, int EligibleCount) {
     public int PrefetchCount {get;init;}

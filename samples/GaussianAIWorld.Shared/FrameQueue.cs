@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 
-namespace GaussianAIWorld;
+namespace GSdnt.WorldRuntime;
 
 // Worker-to-frame handoff. Stop on the owning frame thread before destroying render resources.
 public sealed class FrameQueue

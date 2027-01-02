@@ -1,4 +1,4 @@
-using GaussianSplat.Core;
+using GSdnt.Core;
 using System.Numerics;
 
 // CPU only: no StereoKit, graphics device, or shader required.

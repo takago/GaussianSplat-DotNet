@@ -2,15 +2,15 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
-using GaussianSplat.Core.Remote;
+using GSdnt.Core.Remote;
 using UnityEditor;
 using UnityEngine;
 
-namespace GaussianSplat.Unity
+namespace GSdnt
 {
     // Deliberately not a ScriptableObject asset or serialized EditorWindow fields.
     // The private draft and API key never enter a scene, prefab or project settings.
-    public sealed class GaussianHubSettingsWindow : EditorWindow
+    public sealed class HubSettingsWindow : EditorWindow
     {
         private sealed class Draft
         {
@@ -30,8 +30,8 @@ namespace GaussianSplat.Unity
         private Vector2 scroll;
         [NonSerialized] private CancellationTokenSource test;
 
-        [MenuItem("GaussianSplat/Hub Settings")]
-        public static void Open() => GetWindow<GaussianHubSettingsWindow>("Hub Settings");
+        [MenuItem("GSdnt/Hub Settings")]
+        public static void Open() => GetWindow<HubSettingsWindow>("Hub Settings");
         private void OnEnable() { minSize = new Vector2(420, 340); Reload(); }
         private void OnDisable() { test?.Cancel(); drafts?.Clear(); }
         private void Reload()
@@ -93,7 +93,7 @@ namespace GaussianSplat.Unity
                 if (!ConfirmUnsafe(new[] { p })) return;
                 request = new CancellationTokenSource(TimeSpan.FromSeconds(20)); test = request;
                 status = "Testing HTTPS / Hub authentication..."; Repaint();
-                using (var client = GaussianHubClient.FromProfile(p))
+                using (var client = HubClient.FromProfile(p))
                     status = await client.TestConnectionAsync(request.Token);
             }
             catch (OperationCanceledException) { status = "Connection test cancelled or timed out."; }

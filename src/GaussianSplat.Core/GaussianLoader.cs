@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Numerics;
 using System.Text;
-namespace GaussianSplat.Core;
+namespace GSdnt.Core;
 
 public static class GaussianLoader
 {

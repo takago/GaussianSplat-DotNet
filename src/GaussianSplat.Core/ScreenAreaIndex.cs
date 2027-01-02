@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace GaussianSplat.Core;
+namespace GSdnt.Core;
 
 /// <summary>Optional uniform grid of source centers. Use only with the immutable source it was built from.
 /// Culling uses a conservative expanded frustum: accepted projected sigma cannot exceed the guard.
