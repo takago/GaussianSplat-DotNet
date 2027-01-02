@@ -1,13 +1,13 @@
 # Developer samples / 開発者向けサンプル集
 
-GaussianSplat-DotNet v0.3.4 provides shared Gaussian data processing, StereoKit rendering and Unity 6 URP Object rendering. Viewer applications are optional reference hosts. Use .NET 10 and StereoKit 0.3.11 for the .NET samples; see [Unity integration](../docs/UNITY.md) for the separate UPM/source install.
+GaussianSplat-DotNet v0.3.5 provides shared Gaussian data processing, StereoKit rendering and Unity 6 URP Object rendering. Viewer applications are optional reference hosts. Use .NET 10 and StereoKit 0.3.11 for the .NET samples; see [Unity integration](../docs/UNITY.md) for the separate UPM/source install.
 
 Viewerは総合応用例です．C#の最小コードからHub経由の生成までのサンプルを用意しています．
 
 | Sample | Purpose / 目的 |
 |---|---|
 | [StereoKit.AIWorld](StereoKit.AIWorld/README.md) | Text and voice-controlled 3D world / AI対話・生成 |
-| [Unity.AIWorld](Unity.AIWorld/API.ja.md) | World APIs and desktop dialogue / 共通API・対話 |
+| [Unity.AIWorld](Unity.AIWorld/API.ja.md) | Content APIs and desktop dialogue / 共通API・対話 |
 | [Unity.SRD](Unity.SRD/README.md) | Sony SRD example (hardware unverified) / 空間再現ディスプレイ |
 | [Core.Basic](Core.Basic/Program.cs) | CPU loading, center bounds, RGBA, covariance, grayscale / 読み込み・解析・加工 |
 | [StereoKit.Object](StereoKit.Object/Program.cs) | Adaptive fixed selection and direct grab / Object描画・操作 |
@@ -220,9 +220,9 @@ See [summoning sample](../docs/SUMMONING.md) for the local/Hub rise and fade pre
 
 Text-to-image-to-3DGS requests omit `refine_prompt`. With Hub v0.7.7 or later, the Hub automatically refines when a Hub LLM is assigned; older Hubs keep their existing default. No extra client UI or credentials are needed. Direct image uploads and GaussianArt are unchanged. For explicit refinement comparisons use Hub WebUI or REST.
 
-## GSdnt World (v0.2.14-dev1 foundation)
+## GSdnt Content (v0.2.14-dev1 foundation)
 
-See [shared World foundation](GaussianAIWorld.Shared/README.md) for the new
+See [shared Content foundation](GaussianAIWorld.Shared/README.md) for the new
 sample-only registry, asynchronous operation contracts, Hub adapter and tool schemas.
 This is not yet a runnable XR sample. Run `dotnet run -c Release --project tests/AIWorldSmoke`
 for CPU-only development checks. Existing samples and release workflows are unchanged.

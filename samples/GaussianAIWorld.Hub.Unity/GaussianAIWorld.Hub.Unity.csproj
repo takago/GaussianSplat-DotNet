@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><TargetFramework>netstandard2.1</TargetFramework><LangVersion>latest</LangVersion><Version>0.3.4</Version><AssemblyName>GaussianAIWorld.Hub.Unity</AssemblyName></PropertyGroup>
+  <PropertyGroup><TargetFramework>netstandard2.1</TargetFramework><LangVersion>latest</LangVersion><Version>0.3.5</Version><AssemblyName>GaussianAIWorld.Hub.Unity</AssemblyName></PropertyGroup>
   <ItemGroup>
-    <Compile Include="../GaussianAIWorld.Hub/HubWorldContent.cs" Link="HubWorldContent.cs" />
+    <Compile Include="../GaussianAIWorld.Hub/HubContentSource.cs" Link="HubContentSource.cs" />
     <Compile Include="../GaussianAIWorld.Hub/HubSettingsAdapter.cs" Link="HubSettingsAdapter.cs" />
     <ProjectReference Include="../GaussianAIWorld.Shared/GaussianAIWorld.Shared.csproj" />
     <ProjectReference Include="../../src/GaussianSplat.Unity.Core/GaussianSplat.Unity.Core.csproj" />

@@ -2,8 +2,8 @@
   {
     "type": "function",
     "function": {
-      "name": "generate_and_summon",
-      "description": "Generate a new Object using the configured Hub generator, then summon it. Explicit user intent required.",
+      "name": "generate_and_place",
+      "description": "Generate a new Object using the configured Hub generator, then place it. Explicit user intent required.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -79,7 +79,7 @@
   {
     "type": "function",
     "function": {
-      "name": "search_objects",
+      "name": "search_content",
       "description": "Search available content names by literal substring (Hub or local fixture).",
       "parameters": {
         "type": "object",
@@ -104,8 +104,8 @@
   {
     "type": "function",
     "function": {
-      "name": "summon_object",
-      "description": "Summon an existing content UUID returned by search as a new instance.",
+      "name": "place_content",
+      "description": "Place an existing content UUID returned by search as a new instance.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -171,8 +171,8 @@
   {
     "type": "function",
     "function": {
-      "name": "list_objects",
-      "description": "List world instances, including loading instances.",
+      "name": "list_instances",
+      "description": "List placed instances, including loading instances.",
       "parameters": {
         "type": "object",
         "properties": {},
@@ -184,7 +184,7 @@
   {
     "type": "function",
     "function": {
-      "name": "move_object",
+      "name": "move_instance",
       "description": "Set absolute position in selected coordinate frame; not a displacement.",
       "parameters": {
         "type": "object",
@@ -239,7 +239,7 @@
   {
     "type": "function",
     "function": {
-      "name": "rotate_object",
+      "name": "rotate_instance",
       "description": "Set absolute world Euler angles in degrees; Z then X then Y.",
       "parameters": {
         "type": "object",
@@ -286,7 +286,7 @@
   {
     "type": "function",
     "function": {
-      "name": "scale_object",
+      "name": "scale_instance",
       "description": "Set absolute uniform multiplier of the original model scale.",
       "parameters": {
         "type": "object",
@@ -312,8 +312,8 @@
   {
     "type": "function",
     "function": {
-      "name": "remove_object",
-      "description": "Remove only the world instance, never delete Hub content.",
+      "name": "remove_instance",
+      "description": "Remove only the placed instance, never delete Hub content.",
       "parameters": {
         "type": "object",
         "properties": {

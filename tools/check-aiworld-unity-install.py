@@ -54,7 +54,7 @@ done
         run(p)
         assert flat.read_bytes() == (root/'samples/GLB/summoning-circle-flat.glb').read_bytes()
         assert (models/'magic-circle.glb').read_bytes() == b'old circle'
-        script = code/'WorldDemo.cs'; meta = Path(str(script)+'.meta')
+        script = code/'ContentDemo.cs'; meta = Path(str(script)+'.meta')
         meta.write_text('guid: keep-script-guid\n'); script.write_text('// original local code')
         folder_meta = Path(str(code)+'.meta'); folder_meta.write_text('guid: folder\n')
         dll = code/'Plugins/GaussianAIWorld.Shared.dll'; dll_meta = Path(str(dll)+'.meta')
@@ -63,8 +63,8 @@ done
         flat.write_bytes(b'custom circle'); flat_meta = Path(str(flat)+'.meta'); flat_meta.write_text('guid: circle\n')
         run(p, ok=False)
         run(p, '--update')
-        assert script.read_bytes() == (root/'samples/Unity.AIWorld/Runtime/WorldDemo.cs').read_bytes()
-        for name in ('World.cs','Panel.cs','WorldApiSmoke.cs'):
+        assert script.read_bytes() == (root/'samples/Unity.AIWorld/Runtime/ContentDemo.cs').read_bytes()
+        for name in ('ContentManager.cs','ContentPanel.cs','ContentApiSmoke.cs'):
             assert (code/name).read_bytes() == (root/'samples/Unity.AIWorld/Runtime'/name).read_bytes()
         assert meta.read_text() == 'guid: keep-script-guid\n'
         assert folder_meta.read_text() == 'guid: folder\n'
@@ -72,7 +72,7 @@ done
         assert extra.read_text() == '// unrelated'
         assert flat.read_bytes() == b'custom circle' and flat_meta.read_text() == 'guid: circle\n'
         backups = list(p.glob('.aiworld-backup.*')); assert len(backups) == 1
-        assert (backups[0]/'code/WorldDemo.cs').read_text() == '// original local code'
+        assert (backups[0]/'code/ContentDemo.cs').read_text() == '// original local code'
         assert (backups[0]/'code.meta').read_text() == 'guid: folder\n'
         assert (p/'Packages/manifest.json').read_bytes() == manifest
         duplicate = p/'Assets/GaussianAIWorld.Shared.dll'; duplicate.write_bytes(b'duplicate')

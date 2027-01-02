@@ -1,3 +1,14 @@
+# GaussianSplat-DotNet v0.3.5 (GSdnt)
+
+- Adopt content and instance terminology: `GSdnt.ContentManager`, `ContentPanel`, `VoiceDialogue`, `ContentDemo`, `GSdnt.ContentRuntime.ContentOperations`, `ContentTools`, `ContentInfo` and `ContentInstance`. Content IDs identify saved models; instance IDs identify placed models. The manager keeps generation and placement together for ease of use.
+- Public operations: `SearchContentAsync`, `PlaceAsync`, `GenerateAndPlaceAsync`, `ListInstances`, `MoveInstance`, `RotateInstance`, `ScaleInstance`, `RemoveInstanceAsync`. Rename all eight LLM tools consistently; existing tool names and API aliases are intentionally not retained. World-space coordinate semantics and Hub wire protocol remain unchanged.
+- Separate editor menus for single-feature Samples, integrated Demos (Text Interaction, Voice Interaction, Summoning), and an opt-in Content API smoke test. Summoning remains an optional effect, not the name of the placement API. SRD remains optional and SDK-free imports are retained.
+- Keep existing package ID, local settings location, project/assembly filenames, VoiceEngine v0.4.1 and third-party notices. New Unity project recommended; no old component migration. Optional Quest Viewer versionCode 45. Exact-package Unity and voice acceptance, StereoKit voice regression and license review remain publication gates; SRD hardware acceptance is separate.
+
+See [release checklist](docs/V035-RELEASE-CHECK.md).
+
+---
+
 # GaussianSplat-DotNet v0.3.4 (GSdnt)
 
 - Adopt GSdnt for Unity menus, Add Component categories and C# namespaces. Main components: `GSdnt.Player`, `GSdnt.World`, `GSdnt.Panel`, `GSdnt.Voice`, `GSdnt.VoiceTools` and `GSdnt.WorldDemo`; SRD placement: `GSdnt.SRD.Placement`. Sample components use `GSdnt.Samples`; shared namespaces are `GSdnt.Core`, `GSdnt.WorldRuntime`, `GSdnt.StereoKit` and `GSdnt.Quest`.

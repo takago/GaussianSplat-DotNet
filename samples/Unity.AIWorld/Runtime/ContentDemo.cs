@@ -3,9 +3,9 @@ using UnityEngine;
 namespace GSdnt
 {
     // Optional sample component: enables text dialogue and adds a panel.
-    // New apps can attach World alone and build their own UI.
-    [AddComponentMenu("GSdnt/Samples/World Demo")]
-    public sealed class WorldDemo : World
+    // New apps can attach ContentManager alone and build their own UI.
+    [AddComponentMenu("GSdnt/Demos/Content Demo")]
+    public sealed class ContentDemo : ContentManager
     {
         [Tooltip("Optional Japanese font asset for the sample panel.")]
         public Font dialogueFont;
@@ -15,9 +15,9 @@ namespace GSdnt
         {
             enableTextDialogue=true; // sample, not the bare world component
             base.Start();
-            if(showExamplePanel && GetComponent<Panel>()==null)
+            if(showExamplePanel && GetComponent<ContentPanel>()==null)
             {
-                var panel=gameObject.AddComponent<Panel>();
+                var panel=gameObject.AddComponent<ContentPanel>();
                 panel.controller=this;
                 panel.dialogueFont=dialogueFont;
             }

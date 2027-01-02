@@ -1,15 +1,15 @@
-using GSdnt.WorldRuntime;
+using GSdnt.ContentRuntime;
 using GSdnt.Core;
 using GSdnt.StereoKit;
 using StereoKit;
 using System.Diagnostics;
 using N=System.Numerics;
 
-sealed class WorldBackend : IWorldBackend
+sealed class ContentBackend : IContentBackend
 {
     sealed class Entry(GaussianRenderer renderer,GltfPlayer player,double start)
     { public GaussianRenderer Renderer=renderer; public GltfPlayer Player=player; public double Start=start; }
-    readonly WorldRegistry registry;
+    readonly InstanceRegistry registry;
     readonly Shader shader;
     readonly FrameQueue queue=new();
     readonly Dictionary<Guid,Entry> entries=new();
@@ -19,12 +19,12 @@ sealed class WorldBackend : IWorldBackend
     readonly bool local;
     readonly Stopwatch clock=Stopwatch.StartNew();
     readonly int budget;
-    public WorldBackend(WorldRegistry registry,Shader shader,string circlePath,int budget,bool local,bool effects=true)
+    public ContentBackend(InstanceRegistry registry,Shader shader,string circlePath,int budget,bool local,bool effects=true)
     {
         this.registry=registry;this.shader=shader;this.budget=budget;this.local=local;
         this.effects=effects;if(effects)circleScene=GltfScene.Load(circlePath,50000);
     }
-    public async Task InstallAsync(Guid id,PreparedObject content,CancellationToken ct)
+    public async Task InstallAsync(Guid id,PreparedContent content,CancellationToken ct)
     {
         var prepared=await Task.Run(()=>{
             ct.ThrowIfCancellationRequested();bool glb=ViewerRenderPolicy.IsGlb(content.Path);

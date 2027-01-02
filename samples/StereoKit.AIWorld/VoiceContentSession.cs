@@ -1,5 +1,5 @@
 #if AIWORLD_VOICE
-using GSdnt.WorldRuntime;
+using GSdnt.ContentRuntime;
 using Newtonsoft.Json;
 using System.Text.Json;
 using StereoKit;
@@ -7,10 +7,10 @@ using VoiceEngine.Core.Realtime;
 using VoiceEngine.StereoKit;
 
 // Host owns this object on the frame thread. Tool callbacks run on workers.
-internal sealed class VoiceWorldSession
+internal sealed class VoiceContentSession
 {
     readonly object gate=new();
-    readonly WorldTools tools;
+    readonly ContentTools tools;
     readonly RealtimeEngine engine;
     readonly StereoKitRealtimeAudio audio;
     readonly VoiceGenerationPermit permit=new();
@@ -27,11 +27,11 @@ internal sealed class VoiceWorldSession
     public bool Muted {get=>engine.MicMuted;set=>engine.MicMuted=value;}
     public bool GenerationAvailable=>permit.Available;
     public bool Disconnected=>engine.Completion.IsCompleted;
-    public VoiceWorldSession(VoiceSettings settings,WorldTools tools,UserFrame initial)
+    public VoiceContentSession(VoiceSettings settings,ContentTools tools,UserFrame initial)
     {
         settings.Validate();this.tools=tools;frame=initial;
         var cfg=new RealtimeSettings{Url=settings.Url,Model=settings.Model,ApiKey=settings.ApiKey,Voice=settings.Voice,TranscriptionLanguage=settings.Language,TranscriptionModel=settings.NormalizedTranscriptionModel(),SkipTlsVerification=!settings.VerifyTls,HalfDuplex=true,ResponseTimeoutSeconds=600,AecRecordWav=false,AecLogEvents=true};
-        cfg.Instructions=WorldDialogue.SystemPrompt+" Voice mode: a generation grant is consumed by the first attempt; ask the user to press Allow next generation before another. User-relative coordinates refer to the current head yaw at tool execution. Do not assume fixed world position from earlier turns. Never retry generation automatically.";
+        cfg.Instructions=ContentDialogue.SystemPrompt+" Voice mode: a generation grant is consumed by the first attempt; ask the user to press Allow next generation before another. User-relative coordinates refer to the current head yaw at tool execution. Do not assume fixed world position from earlier turns. Never retry generation automatically.";
         engine=new RealtimeEngine(cfg);
         audio=new StereoKitRealtimeAudio(engine);
         try{
@@ -55,7 +55,7 @@ internal sealed class VoiceWorldSession
     {
         lock(gate){
             if(stopped)return Task.FromResult<object>(new{ok=false,error="session stopped"});
-            if(name=="generate_and_summon"&&!permit.TryConsume())return Task.FromResult<object>(new{ok=false,error="Generation grant consumed; ask user to allow next generation. Do not retry automatically."});
+            if(name=="generate_and_place"&&!permit.TryConsume())return Task.FromResult<object>(new{ok=false,error="Generation grant consumed; ask user to allow next generation. Do not retry automatically."});
             var task=Execute(name,args,frame,ct);pending.Add(task);return task;
         }
     }

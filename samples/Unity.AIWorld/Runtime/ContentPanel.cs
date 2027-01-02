@@ -2,17 +2,17 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using GSdnt.WorldRuntime;
+using GSdnt.ContentRuntime;
 using UnityEngine;
 
 namespace GSdnt
 {
     /// <summary>Optional desktop sample UI. The controller has no dependency on this component.</summary>
     [DisallowMultipleComponent]
-    [AddComponentMenu("GSdnt/Panel")]
-    public sealed class Panel : MonoBehaviour
+    [AddComponentMenu("GSdnt/ContentPanel")]
+    public sealed class ContentPanel : MonoBehaviour
     {
-        public World controller;
+        public ContentManager controller;
         public Font dialogueFont;
         public enum Tab { Chat, Objects, Library, Settings }
         [Range(300,600)] public int panelWidth=430;
@@ -24,14 +24,14 @@ namespace GSdnt
         private int tab;
         private bool collapsed,initialTabSet;
         private string chat="",query="",prompt="A small red dragon",nameText="Dragon",status="",llmProbe="",hubProbe="";
-        private ContentObject[] results=Array.Empty<ContentObject>();
+        private ContentInfo[] results=Array.Empty<ContentInfo>();
         private Guid selected;
         private readonly List<Task> pending=new List<Task>();
         private bool llmTesting,hubTesting;
-        private void Awake(){if(controller==null)controller=GetComponent<World>();}
-        private void Run(Func<Task> action){try{pending.Add(action());}catch(Exception e){status=World.SafeError(e);}}
-        private void Change(Action action){try{action();}catch(Exception e){status=World.SafeError(e);}}
-        private void Update(){foreach(var task in pending.ToArray())if(task.IsCompleted){if(task.IsFaulted)status=World.SafeError(task.Exception.GetBaseException());else if(task.IsCanceled)status="Cancelled";else status="Completed";pending.Remove(task);}}
+        private void Awake(){if(controller==null)controller=GetComponent<ContentManager>();}
+        private void Run(Func<Task> action){try{pending.Add(action());}catch(Exception e){status=ContentManager.SafeError(e);}}
+        private void Change(Action action){try{action();}catch(Exception e){status=ContentManager.SafeError(e);}}
+        private void Update(){foreach(var task in pending.ToArray())if(task.IsCompleted){if(task.IsFaulted)status=ContentManager.SafeError(task.Exception.GetBaseException());else if(task.IsCanceled)status="Cancelled";else status="Completed";pending.Remove(task);}}
         private void EnsureStyles(){
             if(label!=null)return;
             Font font=dialogueFont;
@@ -52,10 +52,10 @@ namespace GSdnt
             float width=Mathf.Min(panelWidth,Mathf.Max(100,Screen.width-24));
             GUILayout.BeginArea(new Rect(12,12,width,collapsed?42:Mathf.Max(80,Screen.height-24)),GUI.skin.box);
             try{
-                GUILayout.BeginHorizontal();GUILayout.Label("GSdnt World  /  v0.3.4");
+                GUILayout.BeginHorizontal();GUILayout.Label("GSdnt Content  /  v0.3.5");
                 if(GUILayout.Button(collapsed?"Show":"Hide",GUILayout.Width(58)))collapsed=!collapsed;
                 GUILayout.EndHorizontal();if(collapsed)return;
-                if(controller==null){Label("Assign a World.");return;}
+                if(controller==null){Label("Assign a ContentManager.");return;}
                 Label(controller.ModeStatus);Label(controller.Status);
                 if(!string.IsNullOrEmpty(status))Label(status);
                 if(!string.IsNullOrEmpty(controller.CircleStatus))Label(controller.CircleStatus);
@@ -82,7 +82,7 @@ namespace GSdnt
             Label(controller.HubProgress);
         }
         private void DrawObjects(){
-            var items=controller.ListObjects();Label("Objects: "+items.Length);
+            var items=controller.ListInstances();Label("Instances: "+items.Length);
             controller.summoningEffect=GUILayout.Toggle(controller.summoningEffect,"Summoning effect (optional)");
             Label($"New object budget: {controller.GaussianBudget:N0}");
             GUILayout.BeginHorizontal();foreach(var budget in Budgets)if(GUILayout.Button((budget/1000)+"k"))Change(()=>controller.SetGaussianBudget(budget));GUILayout.EndHorizontal();
@@ -96,21 +96,21 @@ namespace GSdnt
             bool enabled=GUI.enabled;GUI.enabled=enabled&&controller.CanApplyQuality(id);
             if(GUILayout.Button("Apply budget to selected Object"))Run(()=>controller.ApplyQualityAsync(id));GUI.enabled=enabled;
             Label(controller.QualityStatus);
-            GUILayout.BeginHorizontal();if(GUILayout.Button("Left"))Change(()=>controller.MoveObject(id,pos+controller.UserRelativeOffset(new Vector3(-.2f,0,0))));if(GUILayout.Button("Right"))Change(()=>controller.MoveObject(id,pos+controller.UserRelativeOffset(new Vector3(.2f,0,0))));GUILayout.EndHorizontal();
-            GUILayout.BeginHorizontal();if(GUILayout.Button("Up"))Change(()=>controller.MoveObject(id,pos+Vector3.up*.2f));if(GUILayout.Button("Down"))Change(()=>controller.MoveObject(id,pos-Vector3.up*.2f));GUILayout.EndHorizontal();
-            if(GUILayout.Button("Rotate"))Change(()=>controller.RotateObject(id,new Vector3(0,(current.RotationDegrees.Y+30)%360,0)));
-            GUILayout.BeginHorizontal();if(GUILayout.Button("Smaller"))Change(()=>controller.ScaleObject(id,Math.Max(.01f,current.Scale*.8f)));if(GUILayout.Button("Larger"))Change(()=>controller.ScaleObject(id,Math.Min(100,current.Scale*1.25f)));GUILayout.EndHorizontal();
-            if(GUILayout.Button("Remove selected"))Run(()=>controller.RemoveObjectAsync(id));
+            GUILayout.BeginHorizontal();if(GUILayout.Button("Left"))Change(()=>controller.MoveInstance(id,pos+controller.UserRelativeOffset(new Vector3(-.2f,0,0))));if(GUILayout.Button("Right"))Change(()=>controller.MoveInstance(id,pos+controller.UserRelativeOffset(new Vector3(.2f,0,0))));GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();if(GUILayout.Button("Up"))Change(()=>controller.MoveInstance(id,pos+Vector3.up*.2f));if(GUILayout.Button("Down"))Change(()=>controller.MoveInstance(id,pos-Vector3.up*.2f));GUILayout.EndHorizontal();
+            if(GUILayout.Button("Rotate"))Change(()=>controller.RotateInstance(id,new Vector3(0,(current.RotationDegrees.Y+30)%360,0)));
+            GUILayout.BeginHorizontal();if(GUILayout.Button("Smaller"))Change(()=>controller.ScaleInstance(id,Math.Max(.01f,current.Scale*.8f)));if(GUILayout.Button("Larger"))Change(()=>controller.ScaleInstance(id,Math.Min(100,current.Scale*1.25f)));GUILayout.EndHorizontal();
+            if(GUILayout.Button("Remove selected"))Run(()=>controller.RemoveInstanceAsync(id));
         }
         private void DrawLibrary(){
             Label(controller.IsHubMode?"Hub library":"Local robot fixture");
-            if(!controller.IsHubMode){if(GUILayout.Button("Summon local robot"))Run(()=>controller.SummonAsync(LocalWorldContent.RobotId,"Robot",controller.DefaultSpawnPosition(),relativeToUser:false));return;}
+            if(!controller.IsHubMode){if(GUILayout.Button("Place local robot"))Run(()=>controller.PlaceAsync(LocalContentSource.RobotId,"Robot",controller.DefaultSpawnPosition(),relativeToUser:false));return;}
             query=GUILayout.TextField(query,200,input);
-            if(GUILayout.Button("Search Hub Objects"))Run(async()=>{results=await controller.SearchAsync(query);});
-            foreach(var item in results.Take(30))if(GUILayout.Button(item.Name,button))Run(()=>controller.SummonAsync(item.Id,item.Name,controller.DefaultSpawnPosition(),relativeToUser:false));
+            if(GUILayout.Button("Search Content"))Run(async()=>{results=await controller.SearchContentAsync(query);});
+            foreach(var item in results.Take(30))if(GUILayout.Button(item.Name,button))Run(()=>controller.PlaceAsync(item.Id,item.Name,controller.DefaultSpawnPosition(),relativeToUser:false));
             Label(controller.CanGenerate?"Generate new content":"Generation disabled: configure Hub API key");
             if(controller.CanGenerate){nameText=GUILayout.TextField(nameText,160,input);prompt=GUILayout.TextField(prompt,4000,input);
-                if(GUILayout.Button("Generate and summon"))Run(()=>controller.GenerateAndSummonAsync(nameText,prompt,controller.DefaultSpawnPosition(),relativeToUser:false));}
+                if(GUILayout.Button("Generate and place"))Run(()=>controller.GenerateAndPlaceAsync(nameText,prompt,controller.DefaultSpawnPosition(),relativeToUser:false));}
             Label(controller.HubProgress);
         }
         private void DrawSettings(){

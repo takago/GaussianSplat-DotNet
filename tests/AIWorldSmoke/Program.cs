@@ -1,4 +1,4 @@
-using GSdnt.WorldRuntime;
+using GSdnt.ContentRuntime;
 using System.Numerics;
 using System.Text.Json;
 
@@ -33,43 +33,43 @@ try{
     var viewerShaders=Path.Combine(startupRoot,"samples","StereoKit.Viewer","bin","Release","net10.0","Assets");Directory.CreateDirectory(viewerShaders);File.WriteAllText(Path.Combine(viewerShaders,"gaussian.sks"),"");
     Check(StartupAssets.Resolve(Array.Empty<string>(),app,startupRoot).Shaders==viewerShaders,"Repository shader fallback");
 }finally{Directory.Delete(startupRoot,true);}
-Console.WriteLine("PASS: World startup paths");
-var registry=new WorldRegistry(2);
-var source=new FakeContent(); var backend=new FakeBackend(); var world=new WorldOperations(registry,source,backend);
+Console.WriteLine("PASS: ContentManager startup paths");
+var registry=new InstanceRegistry(2);
+var source=new FakeContent(); var backend=new FakeBackend(); var world=new ContentOperations(registry,source,backend);
 var id=Guid.NewGuid();
 var frame=new UserFrame(new Vector3(2,0,3),Vector3.UnitX);
 Check(Vector3.Distance(frame.Resolve(new Vector3(1,2,3)),new Vector3(5,2,2))<1e-5f,"User relative coordinates");
-var a=await world.SummonAsync(id,"A",Vector3.Zero);
-var b=await world.SummonAsync(id,"B",Vector3.One);
+var a=await world.PlaceAsync(id,"A",Vector3.Zero);
+var b=await world.PlaceAsync(id,"B",Vector3.One);
 Check(a.InstanceId!=b.InstanceId&&a.ContentId==b.ContentId,"Independent instances");
-await Throws<InvalidOperationException>(()=>world.SummonAsync(id,"C",Vector3.Zero));
-world.Move(a.InstanceId,Vector3.UnitX); world.Rotate(a.InstanceId,new Vector3(0,90,0)); world.Scale(a.InstanceId,2);
+await Throws<InvalidOperationException>(()=>world.PlaceAsync(id,"C",Vector3.Zero));
+world.MoveInstance(a.InstanceId,Vector3.UnitX); world.RotateInstance(a.InstanceId,new Vector3(0,90,0)); world.ScaleInstance(a.InstanceId,2);
 Check(registry.Get(a.InstanceId).Scale==2&&registry.Get(b.InstanceId).Scale==1,"Independent transform");
 Check(Vector3.Distance(Vector3.Transform(Vector3.UnitZ,registry.Get(a.InstanceId).Orientation),Vector3.UnitX)<1e-5f,"Yaw convention");
-await Throws<ArgumentOutOfRangeException>(()=>{world.Scale(a.InstanceId,float.NaN);return Task.CompletedTask;});
-Check(await world.RemoveAsync(a.InstanceId)&&!await world.RemoveAsync(a.InstanceId),"Idempotent removal");
-await world.RemoveAsync(b.InstanceId);
-source.Pending=new TaskCompletionSource<PreparedObject>(TaskCreationOptions.RunContinuationsAsynchronously);
-var pending=world.SummonAsync(id,"Pending",Vector3.Zero);
-var loading=registry.List().Single(); Check(loading.State==ObjectState.Loading,"Loading snapshot");
-await world.RemoveAsync(loading.InstanceId); source.Pending.SetResult(new PreparedObject(id,"fake.spz",1));
+await Throws<ArgumentOutOfRangeException>(()=>{world.ScaleInstance(a.InstanceId,float.NaN);return Task.CompletedTask;});
+Check(await world.RemoveInstanceAsync(a.InstanceId)&&!await world.RemoveInstanceAsync(a.InstanceId),"Idempotent removal");
+await world.RemoveInstanceAsync(b.InstanceId);
+source.Pending=new TaskCompletionSource<PreparedContent>(TaskCreationOptions.RunContinuationsAsynchronously);
+var pending=world.PlaceAsync(id,"Pending",Vector3.Zero);
+var loading=registry.List().Single(); Check(loading.State==InstanceState.Loading,"Loading snapshot");
+await world.RemoveInstanceAsync(loading.InstanceId); source.Pending.SetResult(new PreparedContent(id,"fake.spz",1));
 await Throws<OperationCanceledException>(()=>pending);
 Check(registry.List().Length==0&&!backend.Installed.Contains(loading.InstanceId),"No resurrection");
 source.Pending=null; backend.Fail=true;
-await Throws<InvalidOperationException>(()=>world.SummonAsync(id,"Fail",Vector3.Zero));
+await Throws<InvalidOperationException>(()=>world.PlaceAsync(id,"Fail",Vector3.Zero));
 Check(registry.List().Length==0,"Failure rollback"); backend.Fail=false;
-using(var cts=new CancellationTokenSource()){cts.Cancel();await Throws<OperationCanceledException>(()=>world.SummonAsync(id,"Cancelled",Vector3.Zero,ct:cts.Token));}
+using(var cts=new CancellationTokenSource()){cts.Cancel();await Throws<OperationCanceledException>(()=>world.PlaceAsync(id,"Cancelled",Vector3.Zero,ct:cts.Token));}
 Check(registry.List().Length==0,"Cancelled rollback");
 Guid job=Guid.Empty;
-var generated=await world.GenerateAndSummonAsync("New","red dragon",Vector3.Zero,x=>job=x);
-Check(job!=Guid.Empty&&generated.ContentId==job&&generated.State==ObjectState.Ready,"Generation identity");
-await world.RemoveAsync(generated.InstanceId);
-var direct=await world.GenerateAndSummonAsync("Direct","white cat",Vector3.Zero);
-Check(direct.State==ObjectState.Ready,"Direct generation needs no dialogue or tool callback");
-await world.RemoveAsync(direct.InstanceId);
+var generated=await world.GenerateAndPlaceAsync("New","red dragon",Vector3.Zero,x=>job=x);
+Check(job!=Guid.Empty&&generated.ContentId==job&&generated.State==InstanceState.Ready,"Generation identity");
+await world.RemoveInstanceAsync(generated.InstanceId);
+var direct=await world.GenerateAndPlaceAsync("Direct","white cat",Vector3.Zero);
+Check(direct.State==InstanceState.Ready,"Direct generation needs no dialogue or tool callback");
+await world.RemoveInstanceAsync(direct.InstanceId);
 using var json=JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"functions.json")));
 var names=json.RootElement.EnumerateArray().Select(x=>x.GetProperty("function").GetProperty("name").GetString()).ToHashSet();
-Check(names.SetEquals(new[]{"generate_and_summon","search_objects","summon_object","list_objects","move_object","rotate_object","scale_object","remove_object"}),"Eight tool schemas");
+Check(names.SetEquals(new[]{"generate_and_place","search_content","place_content","list_instances","move_instance","rotate_instance","scale_instance","remove_instance"}),"Eight tool schemas");
 var queue=new FrameQueue();int ran=0;
 var first=queue.Post(()=>{ran++;return Task.CompletedTask;});
 var second=queue.Post(()=>{ran++;return Task.CompletedTask;});
@@ -78,63 +78,63 @@ queue.Pump();await first;Check(ran==1&&!second.IsCompleted,"Bounded frame dispat
 queue.Stop();await Throws<OperationCanceledException>(()=>second);
 await Throws<OperationCanceledException>(()=>queue.Post(()=>Task.CompletedTask));
 Check(ran==1,"Stopped queue does not run work");
-var local=new LocalWorldContent("robot.glb");
-Check((await local.SearchAsync("robot",0,default)).Single().Id==LocalWorldContent.RobotId,"Local fixture search");
+var local=new LocalContentSource("robot.glb");
+Check((await local.SearchContentAsync("robot",0,default)).Single().Id==LocalContentSource.RobotId,"Local fixture search");
 await Throws<NotSupportedException>(()=>local.GenerateAsync("x","x",_=>{},default));
 // Verify the actual embedded resource, not only the copied schema fixture.
-using(var embeddedSchema=typeof(WorldTools).Assembly.GetManifestResourceStream("GSdnt.WorldRuntime.functions.json")){
-    Check(embeddedSchema!=null,"Embedded WorldTools schema resource name");
+using(var embeddedSchema=typeof(ContentTools).Assembly.GetManifestResourceStream("GSdnt.ContentRuntime.functions.json")){
+    Check(embeddedSchema!=null,"Embedded ContentTools schema resource name");
     using var embeddedJson=JsonDocument.Parse(embeddedSchema!);
     Check(embeddedJson.RootElement.GetRawText()==json.RootElement.GetRawText(),"Embedded tool schema matches source fixture");
 }
-var tools=new WorldTools(world,true);
-var noGeneration=new WorldTools(world,false);
+var tools=new ContentTools(world,true);
+var noGeneration=new ContentTools(world,false);
 Check(noGeneration.Schema.Count==7,"Local generation not advertised");
-var invalid=await tools.ExecuteAsync("list_objects","{\"extra\":1}",frame,_=>{},default);
+var invalid=await tools.ExecuteAsync("list_instances","{\"extra\":1}",frame,_=>{},default);
 Check(!(bool)invalid["ok"]!,"Reject unknown arguments");
 var summonArgs=new Newtonsoft.Json.Linq.JObject{["content_id"]=id.ToString(),["name"]="Test",["position"]=new Newtonsoft.Json.Linq.JObject{["x"]=1,["y"]=2,["z"]=3},["frame"]="user",["scale"]=1};
-var summoned=await tools.ExecuteAsync("summon_object",summonArgs.ToString(),frame,_=>{},default);
+var summoned=await tools.ExecuteAsync("place_content",summonArgs.ToString(),frame,_=>{},default);
 Check((bool)summoned["ok"]!&&Vector3.Distance(registry.List().Single().Position,new Vector3(5,2,2))<1e-5f,"Tool dispatch relative position");
 var instance=registry.List().Single().InstanceId;
-var scaled=await tools.ExecuteAsync("scale_object","{\"instance_id\":\""+instance+"\",\"scale\":2}",frame,_=>{},default);
+var scaled=await tools.ExecuteAsync("scale_instance","{\"instance_id\":\""+instance+"\",\"scale\":2}",frame,_=>{},default);
 Check((bool)scaled["ok"]!&&registry.Get(instance).Scale==2,"Scale tool");
-using(var mock=new DialogueMock())using(var dialogue=new WorldDialogue(tools,"http://localhost:1234/v1","fake",handler:mock)){
+using(var mock=new DialogueMock())using(var dialogue=new ContentDialogue(tools,"http://localhost:1234/v1","fake",handler:mock)){
     var response=await dialogue.SendAsync("list objects",frame,_=>{},_=>{},default);
     Check(response=="Done"&&mock.Calls==2,"LLM tool round trip");
 }
-await world.RemoveAsync(instance);
+await world.RemoveInstanceAsync(instance);
 var genArgs=new Newtonsoft.Json.Linq.JObject{["name"]="Dragon",["prompt"]="A dragon",["position"]=new Newtonsoft.Json.Linq.JObject{["x"]=0,["y"]=1,["z"]=2},["frame"]="user",["scale"]=1};
 backend.Fail=true;Guid generatedId=Guid.Empty;
-var partial=await tools.ExecuteAsync("generate_and_summon",genArgs.ToString(),frame,j=>generatedId=j,default);
+var partial=await tools.ExecuteAsync("generate_and_place",genArgs.ToString(),frame,j=>generatedId=j,default);
 Check(!(bool)partial["ok"]!&&(bool)partial["generation_completed"]!&&(string?)partial["stage"]=="install_renderer"&&(string?)partial["content_id"]==generatedId.ToString()&&(string?)partial["job_id"]==generatedId.ToString(),"Generation completed, install failed: retain both IDs");
 Check(registry.List().Length==0,"Failed install rollback");backend.Fail=false;
 summonArgs["content_id"]=generatedId.ToString();
-var recovered=await tools.ExecuteAsync("summon_object",summonArgs.ToString(),frame,_=>{},default);
+var recovered=await tools.ExecuteAsync("place_content",summonArgs.ToString(),frame,_=>{},default);
 Check((bool)recovered["ok"]!,"Recover existing content without generation");
-await world.RemoveAsync(registry.List().Single().InstanceId);
+await world.RemoveInstanceAsync(registry.List().Single().InstanceId);
 // Actual Hub adapter with simulated v0.7.10 HTTP contract.
 var hubJob=Guid.NewGuid(); var hubService=Guid.NewGuid();
 using(var hubHttp=new HubFailureMock(hubJob,hubService))
 using(var remote=new GSdnt.Core.Remote.RemoteClient(new GSdnt.Core.Remote.ServerProfile{Url="https://hub.invalid",ApiKey="test"},Path.GetTempPath(),hubHttp)){
-    var hubWorld=new WorldOperations(registry,new HubWorldContent(remote,Guid.Empty,"idol"),backend);
-    var hubTools=new WorldTools(hubWorld,true);
-    var fail=await hubTools.ExecuteAsync("generate_and_summon",genArgs.ToString(),frame,_=>{},default);
+    var hubWorld=new ContentOperations(registry,new HubContentSource(remote,Guid.Empty,"idol"),backend);
+    var hubTools=new ContentTools(hubWorld,true);
+    var fail=await hubTools.ExecuteAsync("generate_and_place",genArgs.ToString(),frame,_=>{},default);
     Check(!(bool)fail["ok"]!&&(bool)fail["generation_completed"]!&&(string?)fail["stage"]=="download_verify"&&(string?)fail["content_id"]==hubJob.ToString(),"Hub completed then manifest failure preserves content ID");
     Check((string?)fail["diagnostic"]=="Unsupported manifest identity or model attributes."&&hubHttp.Posts==1&&registry.List().Length==0,"Manifest identity maintained; no POST retry");
 }
 // Auto mode selects the requested model and its own registered service.
 using(var hubHttp=new HubFailureMock(hubJob,hubService,"gaussianart-animated"))
 using(var remote=new GSdnt.Core.Remote.RemoteClient(new GSdnt.Core.Remote.ServerProfile{Url="https://hub.invalid",ApiKey="test"},Path.GetTempPath(),hubHttp)){
-    var hubWorld=new WorldOperations(registry,new HubWorldContent(remote,Guid.Empty,"auto"),backend);
-    var autoTools=new WorldTools(hubWorld,true);
+    var hubWorld=new ContentOperations(registry,new HubContentSource(remote,Guid.Empty,"auto"),backend);
+    var autoTools=new ContentTools(hubWorld,true);
     genArgs["generator"]="unisharp";
-    var rejected=await autoTools.ExecuteAsync("generate_and_summon",genArgs.ToString(),frame,_=>{},default);
+    var rejected=await autoTools.ExecuteAsync("generate_and_place",genArgs.ToString(),frame,_=>{},default);
     Check(!(bool)rejected["ok"]!&&hubHttp.Posts==0,"Reject Scene generator before POST");
     genArgs["generator"]="gaussianart-animated";
-    var fixedTools=new WorldTools(new WorldOperations(registry,new HubWorldContent(remote,Guid.Empty,"idol"),backend),true);
-    rejected=await fixedTools.ExecuteAsync("generate_and_summon",genArgs.ToString(),frame,_=>{},default);
+    var fixedTools=new ContentTools(new ContentOperations(registry,new HubContentSource(remote,Guid.Empty,"idol"),backend),true);
+    rejected=await fixedTools.ExecuteAsync("generate_and_place",genArgs.ToString(),frame,_=>{},default);
     Check(!(bool)rejected["ok"]!&&hubHttp.Posts==0,"Fixed host model cannot be overridden");
-    var result=await autoTools.ExecuteAsync("generate_and_summon",genArgs.ToString(),frame,_=>{},default);
+    var result=await autoTools.ExecuteAsync("generate_and_place",genArgs.ToString(),frame,_=>{},default);
     Check(!(bool)result["ok"]!&&(bool)result["generation_completed"]!&&hubHttp.Posts==1,"Animated generator selected and manifest validation preserved");
     Check(hubHttp.Form.Contains("model=gaussianart-animated")&&hubHttp.Form.Contains("prompt=")&&!hubHttp.Form.Contains("source_prompt=")&&!hubHttp.Form.Contains("refine_prompt="),"Art request contract");
 }
@@ -146,12 +146,12 @@ var unified=Path.Combine(Path.GetTempPath(),"aiworld-"+Guid.NewGuid().ToString("
 try{
     var legacy=Path.Combine(Path.GetDirectoryName(unified)!,"llm.json");Directory.CreateDirectory(Path.GetDirectoryName(unified)!);
     File.WriteAllText(legacy,"{\"Url\":\"https://llm.invalid/v1\",\"Model\":\"old\",\"Key\":\"old-key\",\"Effort\":\"low\"}");
-    var both=WorldSettings.LoadSaved(unified);Check(both.Llm.Key=="old-key"&&both.Llm.Effort=="low","Legacy migration");
+    var both=ContentSettings.LoadSaved(unified);Check(both.Llm.Key=="old-key"&&both.Llm.Effort=="low","Legacy migration");
     both.Hub=new HubSettings{Url="https://hub.invalid",ApiKey="hub-key",Generator="auto"};
     Check(both.Hub.Profile().VerifyTls,"TLS default");
     both.Voice=new VoiceSettings{Url="wss://voice.invalid/v1/realtime",Model="voice-model",ApiKey="voice-key"};
     both.Save(unified);Check(!File.Exists(legacy),"Legacy removed after successful save");
-    var loaded=WorldSettings.LoadSaved(unified);Check(loaded.Llm.Key=="old-key"&&loaded.Hub.ApiKey=="hub-key"&&loaded.Hub.VerifyTls&&loaded.Llm.VerifyTls,"Unified roundtrip");
+    var loaded=ContentSettings.LoadSaved(unified);Check(loaded.Llm.Key=="old-key"&&loaded.Hub.ApiKey=="hub-key"&&loaded.Hub.VerifyTls&&loaded.Llm.VerifyTls,"Unified roundtrip");
     using(var settingsJson=JsonDocument.Parse(File.ReadAllText(unified))){Check(settingsJson.RootElement.GetProperty("llm").GetProperty("reasoningEffort").GetString()=="low"&&settingsJson.RootElement.GetProperty("hub").GetProperty("apiKey").GetString()=="hub-key","Unified JSON names");}
     Check(loaded.Voice.ApiKey=="voice-key"&&loaded.Voice.VerifyTls,"Voice settings roundtrip");
     Check(loaded.Voice.TranscriptionModel=="","Optional transcription model default");
@@ -161,24 +161,24 @@ try{
     var oldVoice=(Newtonsoft.Json.Linq.JObject)oldJson["voice"]!;
     oldVoice["gatewayExtensions"]=false;oldVoice["transcriptionModel"]="whisper-1";
     File.WriteAllText(unified,oldJson.ToString());
-    loaded=WorldSettings.LoadSaved(unified);Check(loaded.Voice.TranscriptionModel=="whisper-1"&&loaded.Voice.ApiKey=="voice-key","Legacy voice migration");
+    loaded=ContentSettings.LoadSaved(unified);Check(loaded.Voice.TranscriptionModel=="whisper-1"&&loaded.Voice.ApiKey=="voice-key","Legacy voice migration");
     loaded.Voice.TranscriptionModel="  custom-stt  ";loaded.Save(unified);
     using(var voiceSettingsJson=JsonDocument.Parse(File.ReadAllText(unified))){var voice=voiceSettingsJson.RootElement.GetProperty("voice");Check(voice.GetProperty("transcriptionModel").GetString()=="custom-stt"&&!voice.TryGetProperty("gatewayExtensions",out _),"Save explicit model without legacy flag");}
-    loaded=WorldSettings.LoadSaved(unified);Check(loaded.Voice.TranscriptionModel=="custom-stt","Explicit model roundtrip");
+    loaded=ContentSettings.LoadSaved(unified);Check(loaded.Voice.TranscriptionModel=="custom-stt","Explicit model roundtrip");
     loaded.Voice.TranscriptionModel="  ";loaded.Save(unified);
     using(var voiceSettingsJson=JsonDocument.Parse(File.ReadAllText(unified)))Check(!voiceSettingsJson.RootElement.GetProperty("voice").TryGetProperty("transcriptionModel",out _),"Clear model override");
     oldVoice["transcriptionModel"]=Newtonsoft.Json.Linq.JValue.CreateNull();File.WriteAllText(unified,oldJson.ToString());
-    loaded=WorldSettings.LoadSaved(unified);Check(loaded.Voice.TranscriptionModel=="","Legacy null model normalized");
+    loaded=ContentSettings.LoadSaved(unified);Check(loaded.Voice.TranscriptionModel=="","Legacy null model normalized");
     loaded.Voice.TranscriptionModel=new string('x',257);await Throws<ArgumentException>(()=>{loaded.Voice.Validate();return Task.CompletedTask;});
     loaded.Voice.TranscriptionModel="";
     var permit=new VoiceGenerationPermit();Check(permit.TryConsume()&&!permit.TryConsume(),"Single voice generation grant");permit.Arm();Check(permit.TryConsume(),"Explicit grant reset");
-    loaded.Hub.ApiKey="";loaded.Save(unified);Check(WorldSettings.LoadSaved(unified).Hub.ApiKey=="","Clear Hub key");
+    loaded.Hub.ApiKey="";loaded.Save(unified);Check(ContentSettings.LoadSaved(unified).Hub.ApiKey=="","Clear Hub key");
     if(OperatingSystem.IsLinux())Check(File.GetUnixFileMode(unified)==(UnixFileMode.UserRead|UnixFileMode.UserWrite),"Unified private file");
 }finally{Directory.Delete(Path.GetDirectoryName(unified)!,true);}
 Console.WriteLine("PASS: AIWorld voice settings and generation grant");
 Console.WriteLine("PASS: AIWorld unified settings, migration and Hub profile");
 var transcript=new DialogueTranscript();for(int i=0;i<45;i++)transcript.Add("You",i.ToString());Check(transcript.Count==40&&transcript.At(0)=="You: 5","Bounded transcript");transcript.Clear();Check(transcript.Count==0,"Clear transcript");
-using(var probe=new WorldDialogue(new WorldTools(world,false),"https://llm.invalid/v1","example","test",handler:new ProbeMock())){Check((await probe.TestConnectionAsync(default)).Contains("HTTP 200"),"Read-only probe");}
+using(var probe=new ContentDialogue(new ContentTools(world,false),"https://llm.invalid/v1","example","test",handler:new ProbeMock())){Check((await probe.TestConnectionAsync(default)).Contains("HTTP 200"),"Read-only probe");}
 Console.WriteLine("PASS: AIWorld settings, transcript and read-only LLM probe");
 Console.WriteLine("PASS: AIWorld generator selection and host restrictions");
 Console.WriteLine("PASS: AIWorld partial generation result and recovery");
@@ -186,17 +186,17 @@ Console.WriteLine("PASS: AIWorld tool dispatch and mocked OpenAI dialogue");
 Console.WriteLine("PASS: AIWorld frame queue and local fixture");
 Console.WriteLine("PASS: AIWorld CPU registry, transforms, capacity, failure, cancellation, schemas (fake backend and Hub)");
 
-sealed class FakeContent:IWorldContent
+sealed class FakeContent:IContentSource
 {
-    public TaskCompletionSource<PreparedObject>? Pending;
-    public Task<ContentObject[]> SearchAsync(string q,int offset,CancellationToken ct)=>Task.FromResult(Array.Empty<ContentObject>());
-    public Task<PreparedObject> DownloadAsync(Guid id,CancellationToken ct)=>Pending?.Task??Task.FromResult(new PreparedObject(id,"fake.spz",1));
-    public Task<PreparedObject> GenerateAsync(string name,string prompt,Action<Guid> report,CancellationToken ct){var id=Guid.NewGuid();report(id);return DownloadAsync(id,ct);}
+    public TaskCompletionSource<PreparedContent>? Pending;
+    public Task<ContentInfo[]> SearchContentAsync(string q,int offset,CancellationToken ct)=>Task.FromResult(Array.Empty<ContentInfo>());
+    public Task<PreparedContent> DownloadAsync(Guid id,CancellationToken ct)=>Pending?.Task??Task.FromResult(new PreparedContent(id,"fake.spz",1));
+    public Task<PreparedContent> GenerateAsync(string name,string prompt,Action<Guid> report,CancellationToken ct){var id=Guid.NewGuid();report(id);return DownloadAsync(id,ct);}
 }
-sealed class FakeBackend:IWorldBackend
+sealed class FakeBackend:IContentBackend
 {
     public bool Fail; public HashSet<Guid> Installed=new();
-    public Task InstallAsync(Guid id,PreparedObject model,CancellationToken ct){if(Fail)throw new InvalidOperationException("Fake failure");Installed.Add(id);return Task.CompletedTask;}
+    public Task InstallAsync(Guid id,PreparedContent model,CancellationToken ct){if(Fail)throw new InvalidOperationException("Fake failure");Installed.Add(id);return Task.CompletedTask;}
     public Task RemoveAsync(Guid id){Installed.Remove(id);return Task.CompletedTask;}
 }
 
@@ -209,7 +209,7 @@ sealed class DialogueMock:System.Net.Http.HttpMessageHandler
         var body=Newtonsoft.Json.Linq.JObject.Parse(await request.Content!.ReadAsStringAsync());
         if(Calls==2){var messages=(Newtonsoft.Json.Linq.JArray)body["messages"]!;var last=messages.Last!;
             if((string?)last["role"]!="tool"||(string?)last["tool_call_id"]!="call_1"||!(bool)Newtonsoft.Json.Linq.JObject.Parse((string)last["content"]!)["ok"]!)throw new Exception("Tool response missing");}
-        var json=Calls==1?"{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"list_objects\",\"arguments\":\"{}\"}}]}}]}":"{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"Done\"}}]}";
+        var json=Calls==1?"{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"list_instances\",\"arguments\":\"{}\"}}]}}]}":"{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"Done\"}}]}";
         return new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.OK){Content=new System.Net.Http.StringContent(json)};
     }
 }

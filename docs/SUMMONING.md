@@ -9,9 +9,9 @@ No separate particle system or magic-circle service is required.
 ## Unity 6 URP
 
 Install the UPM package (maintainer: the local Git URL printed by `publish.sh
-prepare`; public release: `https://github.com/takago/GaussianSplat-DotNet.git#upm-v0.3.4`).
-Import only the matching Examples sample. Choose **GSdnt > Samples >
-Gaussian Summoning**, then Play. First click **Summon bundled robot (no Hub)**.
+prepare`; public release: `https://github.com/takago/GaussianSplat-DotNet.git#upm-v0.3.5`).
+Import only the matching Examples sample. Choose **GSdnt > Demos >
+Summoning**, then Play. First click **Summon bundled robot (no Hub)**.
 For remote content, configure **GSdnt > Hub Settings**, then Search Hub
 Objects and click a result. Replay displayed Object repeats the effect.
 Use the **Text** or **Image** tab, refresh generators, select a service and model,

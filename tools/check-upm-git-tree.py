@@ -119,6 +119,14 @@ printf '%s\n' "$upm_commit"
     try: load(arc,'0.3.4')
     except ValueError: pass
     else: raise AssertionError('Old component names accepted for 0.3.4')
+    content_voice=[(n.replace('/Voice.cs','/VoiceDialogue.cs'),v) for n,v in new_voice]
+    content_editor=[(n.replace('Editor/World/','Editor/Content/').replace('/WorldSceneMenu.cs','/ContentSceneMenu.cs'),v) for n,v in new_editor]
+    content_runtime=[(n,b'fake') for n in ('Runtime/Player.cs','Runtime/Content/ContentManager.cs','Runtime/Content/ContentPanel.cs')]
+    archive(content_voice+content_editor+content_runtime,mutate=lambda es:unified(es,'0.3.5')); load(arc,'0.3.5')
+    archive(new_voice+new_editor+new_runtime,mutate=lambda es:unified(es,'0.3.5'))
+    try: load(arc,'0.3.5')
+    except ValueError: pass
+    else: raise AssertionError('Old World component paths accepted for 0.3.5')
     for extra in ([('Runtime/Plugins/VoiceEngine.Core.dll',b'bad')], [('Runtime/Plugins/System.Runtime.CompilerServices.Unsafe.dll',b'bad')]):
         if 'Unsafe' in extra[0][0]:
             archive(added,mutate=lambda es:unified(es)+extra)

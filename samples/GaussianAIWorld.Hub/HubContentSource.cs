@@ -4,30 +4,30 @@ using System.Threading;
 using System.Threading.Tasks;
 using GSdnt.Core.Remote;
 
-namespace GSdnt.WorldRuntime;
+namespace GSdnt.ContentRuntime;
 
 // The host chooses a generator and supplies a trusted RemoteClient. Neither is LLM-controlled.
 // The host owns the client and must keep it alive until all operations finish.
-public sealed class HubWorldContent : IWorldContent, IWorldGeneratorSelection
+public sealed class HubContentSource : IContentSource, IContentGeneratorSelection
 {
     readonly HubObjects objects; readonly Guid service; readonly string model;
     readonly Action<string> report;
-    public HubWorldContent(RemoteClient remote,Guid serviceId,string model,Action<string>? report=null)
-    { objects=new HubObjects(remote); service=serviceId; this.model=model; if(!new[]{"auto","idol","gaussianart-static","gaussianart-animated"}.Contains(model))throw new ArgumentException("Unsupported World generator model."); this.report=report??(_=>{}); }
-    public async Task<ContentObject[]> SearchAsync(string query,int offset,CancellationToken ct)
+    public HubContentSource(RemoteClient remote,Guid serviceId,string model,Action<string>? report=null)
+    { objects=new HubObjects(remote); service=serviceId; this.model=model; if(!new[]{"auto","idol","gaussianart-static","gaussianart-animated"}.Contains(model))throw new ArgumentException("Unsupported content generator model."); this.report=report??(_=>{}); }
+    public async Task<ContentInfo[]> SearchContentAsync(string query,int offset,CancellationToken ct)
     {
         var page=await objects.ListAsync(query,offset,ct).ConfigureAwait(false);
-        return page.Items.Select(x=>new ContentObject(x.Id,x.Name)).ToArray();
+        return page.Items.Select(x=>new ContentInfo(x.Id,x.Name)).ToArray();
     }
-    static PreparedObject Prepared(RemoteDownload file)=>new PreparedObject(file.Manifest.Id,file.Path,file.Manifest.GaussianCount);
-    public async Task<PreparedObject> DownloadAsync(Guid contentId,CancellationToken ct)
+    static PreparedContent Prepared(RemoteDownload file)=>new PreparedContent(file.Manifest.Id,file.Path,file.Manifest.GaussianCount);
+    public async Task<PreparedContent> DownloadAsync(Guid contentId,CancellationToken ct)
     {
         report("Downloading verified Object "+contentId);
         try { return Prepared(await objects.DownloadAsync(contentId,ct).ConfigureAwait(false)); }
         catch(OperationCanceledException) when(ct.IsCancellationRequested){throw;}
         catch(Exception e){throw Failure("download_verify",e,null,contentId);}
     }
-    WorldStageException Failure(string stage,Exception e,Guid? job,Guid? content)
+    ContentStageException Failure(string stage,Exception e,Guid? job,Guid? content)
     {
         // Hub's diagnostic helper deliberately redacts arbitrary upstream text.
         string detail=HubGeneration.DescribeFailure(e);
@@ -35,13 +35,13 @@ public sealed class HubWorldContent : IWorldContent, IWorldGeneratorSelection
         if(e is System.IO.InvalidDataException && e.Message is ("Unsupported manifest identity or model attributes." or "Unsupported model coordinate system." or "Unsupported SPZ coordinate system." or "Invalid asset descriptor." or "Asset SHA-256 mismatch." or "Cached asset set is damaged; remove its cache directory and retry." or "Content changed; refresh the catalogue." or "Content-Length differs from manifest." or "Job result format differs from manifest.")) detail=e.Message;
         if(e is InvalidOperationException && e.Message is ("Select exactly one available generator with --service." or "Select an available Object generator."))detail=e.Message;
         report(stage+": "+detail+"; job="+job+"; content="+content);
-        return new WorldStageException(stage,e,job,content,detail);
+        return new ContentStageException(stage,e,job,content,detail);
     }
     // Auto permits three known Object generators, never arbitrary service URLs or IDs.
     public string[] AllowedModels => model=="auto" ? new[]{"idol","gaussianart-static","gaussianart-animated"} : new[]{model};
-    public Task<PreparedObject> GenerateAsync(string name,string prompt,Action<Guid> jobStarted,CancellationToken ct)
+    public Task<PreparedContent> GenerateAsync(string name,string prompt,Action<Guid> jobStarted,CancellationToken ct)
         =>GenerateAsync(name,prompt,model=="auto"?"idol":model,jobStarted,ct);
-    public async Task<PreparedObject> GenerateAsync(string name,string prompt,string requestedModel,Action<Guid> jobStarted,CancellationToken ct)
+    public async Task<PreparedContent> GenerateAsync(string name,string prompt,string requestedModel,Action<Guid> jobStarted,CancellationToken ct)
     {
         if(!AllowedModels.Contains(requestedModel))throw new ArgumentException("Generator not allowed by host.");
         string model=requestedModel;

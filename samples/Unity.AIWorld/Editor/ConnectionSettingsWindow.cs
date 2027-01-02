@@ -1,7 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using GSdnt.WorldRuntime;
+using GSdnt.ContentRuntime;
 using UnityEditor;
 using UnityEngine;
 using VoiceEngine.Core.Realtime;
@@ -11,7 +11,7 @@ namespace GSdnt
     // Drafts are deliberately not serialized into Editor layouts or scene assets.
     public sealed class ConnectionSettingsWindow : EditorWindow
     {
-        [NonSerialized] private WorldSettings draft;
+        [NonSerialized] private ContentSettings draft;
         [NonSerialized] private CancellationTokenSource probe;
         private bool local, dirty, failed, advanced;
         private int tab;
@@ -34,7 +34,7 @@ namespace GSdnt
         }
         private void Reload()
         {
-            try { draft = World.LoadLocalSettings(); local = World.LocalModeSelected; failed = false; dirty = false; status = "Saved settings loaded."; }
+            try { draft = ContentManager.LoadLocalSettings(); local = ContentManager.LocalModeSelected; failed = false; dirty = false; status = "Saved settings loaded."; }
             catch (Exception e) { draft = null; failed = true; status = "Settings load failed: " + e.GetType().Name; }
         }
         private bool ConfirmTransport(bool unsafeTransport)
@@ -48,8 +48,8 @@ namespace GSdnt
             try
             {
                 if (!ConfirmTransport(UnsafeSettings())) return;
-                World.SaveLocalSettings(draft);
-                World.SetLocalMode(local);
+                ContentManager.SaveLocalSettings(draft);
+                ContentManager.SetLocalMode(local);
                 dirty = false; status = "Saved locally. Next Play uses these settings (environment overrides still apply).";
             }
             catch (Exception e) { status = "Save failed: " + e.GetType().Name + ". Check URL, model, generator and key."; }
@@ -131,7 +131,7 @@ namespace GSdnt
             scroll = EditorGUILayout.BeginScrollView(scroll);
             try
             {
-                EditorGUILayout.LabelField("GSdnt World", EditorStyles.boldLabel);
+                EditorGUILayout.LabelField("GSdnt Content", EditorStyles.boldLabel);
                 EditorGUILayout.HelpBox("Configure before Play. API keys are masked, saved as local plaintext outside Assets (not encrypted), never embedded in scenes or prefabs. Hub and LLM environment overrides take priority at runtime; tests use the draft shown here.", MessageType.Info);
                 EditorGUILayout.LabelField(status, EditorStyles.wordWrappedLabel);
                 if (failed || draft == null) { if (GUILayout.Button("Retry loading settings")) Reload(); return; }
@@ -153,7 +153,7 @@ namespace GSdnt
                 if (probe != null && GUILayout.Button("Cancel test")) probe.Cancel();
                 EditorGUILayout.Space();
                 EditorGUILayout.LabelField("Local file (do not share)", EditorStyles.miniLabel);
-                EditorGUILayout.SelectableLabel(World.LocalSettingsPath, EditorStyles.textField, GUILayout.Height(EditorGUIUtility.singleLineHeight));
+                EditorGUILayout.SelectableLabel(ContentManager.LocalSettingsPath, EditorStyles.textField, GUILayout.Height(EditorGUIUtility.singleLineHeight));
             }
             finally { EditorGUILayout.EndScrollView(); }
         }

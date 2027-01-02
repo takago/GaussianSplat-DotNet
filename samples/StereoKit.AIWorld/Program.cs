@@ -1,4 +1,4 @@
-using GSdnt.WorldRuntime;
+using GSdnt.ContentRuntime;
 using GSdnt.Core.Remote;
 using StereoKit;
 using N=System.Numerics;
@@ -9,8 +9,8 @@ StartupAssets assets;
 try{assets=StartupAssets.Resolve(args,AppContext.BaseDirectory,Directory.GetCurrentDirectory());}
 catch(Exception e) when(e is ArgumentException or IOException){Console.Error.WriteLine(e.Message);Console.Error.WriteLine(usage);return 2;}
 var settingsPath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),".config","gaussian-ai-world","settings.json");
-WorldSettings preferences; string loadStatus="";
-try{preferences=WorldSettings.Load(settingsPath);}catch(Exception e){preferences=new WorldSettings();loadStatus="Settings load: "+e.GetType().Name;}
+ContentSettings preferences; string loadStatus="";
+try{preferences=ContentSettings.Load(settingsPath);}catch(Exception e){preferences=new ContentSettings();loadStatus="Settings load: "+e.GetType().Name;}
 var hubSettings=preferences.Hub;
 bool hub=args.Contains("--hub")||!string.IsNullOrWhiteSpace(hubSettings.Url);
 bool canGenerate=hub&&!string.IsNullOrEmpty(hubSettings.ApiKey);
@@ -21,11 +21,11 @@ var serviceArg=args.FirstOrDefault(x=>x.StartsWith("--service="));
 Guid service=serviceArg==null?(Guid.TryParse(hubSettings.Service,out var savedService)?savedService:Guid.Empty):Guid.Parse(serviceArg[10..]);
 string model=args.FirstOrDefault(x=>x.StartsWith("--model="))?[8..]??(serviceArg!=null?"idol":hubSettings.Generator);
 hubSettings.Generator=model;hubSettings.Service=service==Guid.Empty?"":service.ToString();
-if(!SK.Initialize(new SKSettings{appName="GSdnt World",assetsFolder=assets.Shaders,mode=args.Contains("--xr")?AppMode.XR:AppMode.Simulator}))return 1;
-using var cancel=new CancellationTokenSource();RemoteClient? remote=null;WorldBackend? backend=null;WorldDialogue? dialogue=null;
+if(!SK.Initialize(new SKSettings{appName="GSdnt Content",assetsFolder=assets.Shaders,mode=args.Contains("--xr")?AppMode.XR:AppMode.Simulator}))return 1;
+using var cancel=new CancellationTokenSource();RemoteClient? remote=null;ContentBackend? backend=null;ContentDialogue? dialogue=null;
 var tasks=new List<Task>();
 #if AIWORLD_VOICE
-VoiceWorldSession? voiceSession=null;
+VoiceContentSession? voiceSession=null;
 Task? voiceStopping=null;
 #endif
 try{
@@ -39,41 +39,41 @@ try{
             var font=Font.FromFile(path);
             if(font==null)continue;
             japaneseStyle=TextStyle.FromFont(font,.012f,new Color(1,1,1,1));
-            Console.WriteLine("World UI font: "+path);
+            Console.WriteLine("Content UI font: "+path);
             break;
         }
-    }catch(Exception e){Console.Error.WriteLine("World font: "+e.GetType().Name);}
+    }catch(Exception e){Console.Error.WriteLine("Content font: "+e.GetType().Name);}
     if(!japaneseStyle.HasValue)Console.Error.WriteLine("Japanese UI font not loaded. Install fonts-ipafont-gothic or set GS_AI_WORLD_FONT.");
-    var registry=new WorldRegistry(4);
+    var registry=new InstanceRegistry(4);
     string hubProgress="";
-    IWorldContent content=new LocalWorldContent(assets.Robot);
+    IContentSource content=new LocalContentSource(assets.Robot);
     var cache=Environment.GetEnvironmentVariable("GS_HUB_CACHE")??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),".cache","gaussiansplat-samples");
-    if(hub){try{var profile=hubSettings.Profile();remote=new RemoteClient(profile,cache);content=new HubWorldContent(remote,service,model,x=>{Volatile.Write(ref hubProgress,x);Console.WriteLine(x);});}catch(Exception e){remote?.Dispose();remote=null;hub=false;canGenerate=false;loadStatus="Hub settings: "+e.GetType().Name;}}
+    if(hub){try{var profile=hubSettings.Profile();remote=new RemoteClient(profile,cache);content=new HubContentSource(remote,service,model,x=>{Volatile.Write(ref hubProgress,x);Console.WriteLine(x);});}catch(Exception e){remote?.Dispose();remote=null;hub=false;canGenerate=false;loadStatus="Hub settings: "+e.GetType().Name;}}
 
     var shader=Shader.FromFile("gaussian.hlsl.sks")??Shader.FromFile("gaussian.sks")??throw new InvalidOperationException("Run make build.");
-    backend=new WorldBackend(registry,shader,assets.Circle,50000,!hub,!args.Contains("--no-effects"));
-    var world=new WorldOperations(registry,content,backend);
-    var tools=new WorldTools(world,canGenerate,Console.WriteLine);
+    backend=new ContentBackend(registry,shader,assets.Circle,50000,!hub,!args.Contains("--no-effects"));
+    var world=new ContentOperations(registry,content,backend);
+    var tools=new ContentTools(world,canGenerate,Console.WriteLine);
     var settings=preferences.Llm;
     var voiceSettings=preferences.Voice; bool showVoice=false; string voiceStatus="";var transcript=new DialogueTranscript();int historyIndex=-1;int historyPage=0;
     bool showSettings=false,showHubSettings=false;Pose chatPanel=default;string connectionStatus=loadStatus,hubConnectionStatus=loadStatus;Task<string>? probing=null,hubProbe=null;
 
     string status="Ready",query="",prompt="A red dragon",chat="",answer="",chatStatus=""; Task<string>? chatting=null; CancellationTokenSource? chatCancel=null;
-    try{if(!string.IsNullOrWhiteSpace(settings.Url))dialogue=settings.Connect(tools);}catch(Exception e){chatStatus=e.GetType().Name;}ContentObject[] results=Array.Empty<ContentObject>();
+    try{if(!string.IsNullOrWhiteSpace(settings.Url))dialogue=settings.Connect(tools);}catch(Exception e){chatStatus=e.GetType().Name;}ContentInfo[] results=Array.Empty<ContentInfo>();
     Guid selected=Guid.Empty;Pose panel=default;bool placed=false;N.Vector3 heading=N.Vector3.UnitZ;float ground=0;
     void Run(Func<Task> action){try{tasks.Add(action());}catch(Exception e){status=e.Message;}}
     UserFrame Capture(){var h=Input.Head;var f=h.Forward;var v=new N.Vector3(f.x,0,-f.z);if(v.LengthSquared()>1e-6f)heading=N.Vector3.Normalize(v);var origin=new N.Vector3(h.position.x,ground,-h.position.z);return new UserFrame(origin,heading);}
-    N.Vector3 Spawn(){int i=world.ListObjects().Length;return Capture().Resolve(new N.Vector3((i%2==0?-.55f:.55f),.7f,1.8f+i/2*.8f));}
+    N.Vector3 Spawn(){int i=world.ListInstances().Length;return Capture().Resolve(new N.Vector3((i%2==0?-.55f:.55f),.7f,1.8f+i/2*.8f));}
     async Task<string> TestDraft(){using var probe=settings.Connect(tools);return await probe.TestConnectionAsync(cancel.Token);}
     void SaveSettings(){if(!string.IsNullOrWhiteSpace(hubSettings.Url))_=hubSettings.Profile();preferences.Save(settingsPath);}
     while(SK.Step(()=>{
         var info=SK.System;if(info.displayWidth<=0||info.displayHeight<=0)return;
-        if(!placed){var h=Input.Head;ground=h.position.y-1.6f;panel=new Pose(h.position+h.Forward*.65f,h.orientation);chatPanel=new Pose(h.position+h.Forward*.65f+h.orientation*new Vec3(-.43f,0,0),h.orientation);placed=true;if(initialContent!=Guid.Empty&&hub)Run(()=>world.SummonAsync(initialContent,"Recovered Object",Spawn(),1,cancel.Token));}
+        if(!placed){var h=Input.Head;ground=h.position.y-1.6f;panel=new Pose(h.position+h.Forward*.65f,h.orientation);chatPanel=new Pose(h.position+h.Forward*.65f+h.orientation*new Vec3(-.43f,0,0),h.orientation);placed=true;if(initialContent!=Guid.Empty&&hub)Run(()=>world.PlaceAsync(initialContent,"Recovered Object",Spawn(),1,cancel.Token));}
         backend.Step(info.displayWidth,info.displayHeight);
-        foreach(var task in tasks.ToArray())if(task.IsCompleted){if(task.IsFaulted){var error=task.Exception!.InnerException!;status=error is WorldStageException?error.Message:error.GetType().Name;Console.WriteLine(status);}else if(task.IsCanceled)status="Cancelled";else status="Operation completed";tasks.Remove(task);}
+        foreach(var task in tasks.ToArray())if(task.IsCompleted){if(task.IsFaulted){var error=task.Exception!.InnerException!;status=error is ContentStageException?error.Message:error.GetType().Name;Console.WriteLine(status);}else if(task.IsCanceled)status="Cancelled";else status="Operation completed";tasks.Remove(task);}
         if(japaneseStyle.HasValue)UI.PushTextStyle(japaneseStyle.Value);
         try{
-        UI.WindowBegin("World Dialogue",ref chatPanel,new Vec2(.40f,0));
+        UI.WindowBegin("Content Dialogue",ref chatPanel,new Vec2(.40f,0));
         if(japaneseStyle.HasValue)UI.Label("日本語表示：こんにちは，召喚．");
         if(chatting!=null&&chatting.IsCompleted){answer=chatting.IsCanceled?"Cancelled; inspect world state.":chatting.IsFaulted?chatting.Exception!.GetBaseException().Message:chatting.Result;transcript.Add("AI",answer);historyIndex=transcript.Count-1;historyPage=0;chatting=null;chatCancel?.Dispose();chatCancel=null;}
         bool voiceActive=false;
@@ -103,7 +103,7 @@ try{
         }
 #if AIWORLD_VOICE
         if(!voiceActive&&chatting==null&&UI.Button("Start voice (microphone ON)")){
-            try{voiceSession=new VoiceWorldSession(voiceSettings,tools,Capture());voiceStatus="Connecting";voiceActive=true;}catch(Exception e){voiceStatus=e.GetType().Name;}
+            try{voiceSession=new VoiceContentSession(voiceSettings,tools,Capture());voiceStatus="Connecting";voiceActive=true;}catch(Exception e){voiceStatus=e.GetType().Name;}
         }
         if(voiceSession!=null){
             UI.Label("Voice: "+voiceSession.Status);
@@ -141,7 +141,7 @@ try{
             UI.Label(connectionStatus);
         }
         UI.WindowEnd();
-        UI.WindowBegin("World Objects",ref panel,new Vec2(.40f,0));UI.Label(status);
+        UI.WindowBegin("Content Instances",ref panel,new Vec2(.40f,0));UI.Label(status);
         if(UI.Button("Hub settings"))showHubSettings=!showHubSettings;
         if(hubProbe!=null&&hubProbe.IsCompleted){hubConnectionStatus=hubProbe.IsFaulted?"Hub test: "+hubProbe.Exception!.GetBaseException().GetType().Name:hubProbe.IsCanceled?"Test cancelled":hubProbe.Result;hubProbe=null;}
         if(showHubSettings){
@@ -157,23 +157,23 @@ try{
         }
         if(hub){UI.Label(Volatile.Read(ref hubProgress));if(UI.Button("Test Hub"))Run(async()=>{var message=await remote!.TestConnectionAsync(cancel.Token);Volatile.Write(ref hubProgress,message);});}
 
-        if(!hub){if(UI.Button("Summon local robot"))Run(()=>world.SummonAsync(LocalWorldContent.RobotId,"Robot",Spawn(),1,cancel.Token));}
+        if(!hub){if(UI.Button("Place local robot"))Run(()=>world.PlaceAsync(LocalContentSource.RobotId,"Robot",Spawn(),1,cancel.Token));}
         else{
             // Empty query lists first page.
             UI.Input("Hub search",ref query,new Vec2(.35f,0));
-            if(UI.Button("Search Hub Objects"))Run(async()=>{Volatile.Write(ref results,await world.SearchAsync(query,0,cancel.Token));});
-            foreach(var item in Volatile.Read(ref results).Take(8))if(UI.Button(item.Name+"##"+item.Id))Run(()=>world.SummonAsync(item.Id,item.Name,Spawn(),1,cancel.Token));
+            if(UI.Button("Search Content"))Run(async()=>{Volatile.Write(ref results,await world.SearchContentAsync(query,0,cancel.Token));});
+            foreach(var item in Volatile.Read(ref results).Take(8))if(UI.Button(item.Name+"##"+item.Id))Run(()=>world.PlaceAsync(item.Id,item.Name,Spawn(),1,cancel.Token));
             if(canGenerate){UI.Label("Manual generator: "+(model=="auto"?"idol":model));UI.Input("Generation prompt",ref prompt,new Vec2(.35f,0));}
-            if(canGenerate&&UI.Button("Generate Object"))Run(()=>world.GenerateAndSummonAsync("Object",prompt,Spawn(),id=>Console.WriteLine("Job ID: "+id),1,cancel.Token));
+            if(canGenerate&&UI.Button("Generate Object"))Run(()=>world.GenerateAndPlaceAsync("Object",prompt,Spawn(),id=>Console.WriteLine("Job ID: "+id),1,cancel.Token));
         }
-        foreach(var item in world.ListObjects())if(UI.Button(item.Name+" "+item.InstanceId.ToString("N")[..8]+" "+item.State))selected=item.InstanceId;
-        var current=world.ListObjects().FirstOrDefault(x=>x.InstanceId==selected);
+        foreach(var item in world.ListInstances())if(UI.Button(item.Name+" "+item.InstanceId.ToString("N")[..8]+" "+item.State))selected=item.InstanceId;
+        var current=world.ListInstances().FirstOrDefault(x=>x.InstanceId==selected);
         if(current!=null){
-            if(UI.Button("Left"))world.Move(selected,current.Position-new N.Vector3(.2f,0,0));UI.SameLine();if(UI.Button("Right"))world.Move(selected,current.Position+new N.Vector3(.2f,0,0));
-            if(UI.Button("Up"))world.Move(selected,current.Position+new N.Vector3(0,.2f,0));UI.SameLine();if(UI.Button("Down"))world.Move(selected,current.Position-new N.Vector3(0,.2f,0));
-            if(UI.Button("Rotate"))world.Rotate(selected,new N.Vector3(0,(current.RotationDegrees.Y+30)%360,0));
-            if(UI.Button("Smaller"))world.Scale(selected,Math.Max(.01f,current.Scale*.8f));UI.SameLine();if(UI.Button("Larger"))world.Scale(selected,Math.Min(100,current.Scale*1.25f));
-            if(UI.Button("Remove"))Run(()=>world.RemoveAsync(selected));
+            if(UI.Button("Left"))world.MoveInstance(selected,current.Position-new N.Vector3(.2f,0,0));UI.SameLine();if(UI.Button("Right"))world.MoveInstance(selected,current.Position+new N.Vector3(.2f,0,0));
+            if(UI.Button("Up"))world.MoveInstance(selected,current.Position+new N.Vector3(0,.2f,0));UI.SameLine();if(UI.Button("Down"))world.MoveInstance(selected,current.Position-new N.Vector3(0,.2f,0));
+            if(UI.Button("Rotate"))world.RotateInstance(selected,new N.Vector3(0,(current.RotationDegrees.Y+30)%360,0));
+            if(UI.Button("Smaller"))world.ScaleInstance(selected,Math.Max(.01f,current.Scale*.8f));UI.SameLine();if(UI.Button("Larger"))world.ScaleInstance(selected,Math.Min(100,current.Scale*1.25f));
+            if(UI.Button("Remove"))Run(()=>world.RemoveInstanceAsync(selected));
         }
         UI.WindowEnd();
         }finally{if(japaneseStyle.HasValue)UI.PopTextStyle();}

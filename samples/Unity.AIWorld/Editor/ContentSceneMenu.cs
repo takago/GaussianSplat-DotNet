@@ -7,21 +7,21 @@ using UnityEngine.Rendering;
 
 namespace GSdnt
 {
-    internal static class WorldSceneMenu
+    internal static class ContentSceneMenu
     {
-        [MenuItem("GSdnt/Samples/World Demo (Text)")]
-        private static void TextDemo() => CreateSample(false);
-        [MenuItem("GSdnt/Samples/World Demo (Voice)")]
-        private static void VoiceDemo() => CreateSample(true);
-        [MenuItem("GameObject/GSdnt/World", false, 10)]
-        private static void AddWorld(MenuCommand command)
+        [MenuItem("GSdnt/Demos/Text Interaction")]
+        private static void TextDemo() => CreateDemo(false);
+        [MenuItem("GSdnt/Demos/Voice Interaction")]
+        private static void VoiceDemo() => CreateDemo(true);
+        [MenuItem("GameObject/GSdnt/Content Manager", false, 10)]
+        private static void AddContentManager(MenuCommand command)
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) return;
             var shader = FindShader(); if (shader == null) return;
-            var go = new GameObject("GSdnt World");
+            var go = new GameObject("GSdnt Content");
             GameObjectUtility.SetParentAndAlign(go, command.context as GameObject);
-            Undo.RegisterCreatedObjectUndo(go,"Create GSdnt World");
-            var world = Undo.AddComponent<World>(go);
+            Undo.RegisterCreatedObjectUndo(go,"Create GSdnt Content");
+            var world = Undo.AddComponent<ContentManager>(go);
             world.gaussianShader = shader;
             // Existing scene cameras, root and user frame are owned by the host.
             world.referenceCamera = Camera.main;
@@ -56,7 +56,7 @@ namespace GSdnt
             }
             catch (Exception e) { Debug.LogError("Bundled models could not be installed: " + e.GetType().Name); return false; }
         }
-        private static void CreateSample(bool voice)
+        private static void CreateDemo(bool voice)
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) return;
             var shader = FindShader(); if (shader == null) return;
@@ -72,37 +72,37 @@ namespace GSdnt
             camera.backgroundColor = new Color(.18f,.20f,.23f,1);
             camera.nearClipPlane = .05f; camera.farClipPlane = 100; camera.fieldOfView = 60;
             camera.transform.SetPositionAndRotation(new Vector3(0,1.6f,-3), Quaternion.Euler(16,0,0));
-            var worldRoot = new GameObject("Generated Objects").transform;
-            var go = new GameObject(voice ? "World Demo (Voice)" : "World Demo (Text)");
-            var world = go.AddComponent<World>();
-            world.gaussianShader = shader; world.referenceCamera = camera; world.worldRoot = worldRoot;
+            var contentRoot = new GameObject("Generated Objects").transform;
+            var go = new GameObject(voice ? "Voice Interaction" : "Text Interaction");
+            var world = go.AddComponent<ContentManager>();
+            world.gaussianShader = shader; world.referenceCamera = camera; world.contentRoot = contentRoot;
             world.enableTextDialogue = !voice; world.summoningEffect = false;
-            var panel = go.AddComponent<Panel>();
+            var panel = go.AddComponent<ContentPanel>();
             panel.controller = world;
-            panel.initialTab = voice ? Panel.Tab.Library : Panel.Tab.Chat;
+            panel.initialTab = voice ? ContentPanel.Tab.Library : ContentPanel.Tab.Chat;
             if (voice)
             {
                 var audio = go.AddComponent<AudioSource>(); audio.playOnAwake = false; audio.spatialBlend = 0;
-                var dialogue = go.AddComponent<Voice>(); dialogue.controller = world; dialogue.output = audio;
+                var dialogue = go.AddComponent<VoiceDialogue>(); dialogue.controller = world; dialogue.output = audio;
             }
             Selection.activeGameObject = go;
             EditorSceneManager.MarkSceneDirty(scene);
             ConnectionSettingsWindow.Open();
-            Debug.Log("GSdnt World sample ready. Save connection settings, press Play, then explicitly start voice if desired.");
+            Debug.Log("GSdnt Content demo ready. Save connection settings, press Play, then explicitly start voice if desired.");
         }
     }
-    [CustomEditor(typeof(World),true), CanEditMultipleObjects]
-    internal sealed class WorldInspector : Editor
+    [CustomEditor(typeof(ContentManager),true), CanEditMultipleObjects]
+    internal sealed class ContentManagerInspector : Editor
     {
         public override void OnInspectorGUI()
         {
             DrawDefaultInspector();
             if (GUILayout.Button("Open Connection Settings")) ConnectionSettingsWindow.Open();
-            EditorGUILayout.HelpBox("Server credentials are kept outside the scene. Assign World Root and Reference Camera or User Anchor for an existing display/XR scene.",MessageType.Info);
+            EditorGUILayout.HelpBox("Server credentials are kept outside the scene. Assign Content Root and Reference Camera or User Anchor for an existing display/XR scene.",MessageType.Info);
         }
     }
-    [CustomEditor(typeof(Voice)), CanEditMultipleObjects]
-    internal sealed class VoiceInspector : Editor
+    [CustomEditor(typeof(VoiceDialogue)), CanEditMultipleObjects]
+    internal sealed class VoiceDialogueInspector : Editor
     {
         public override void OnInspectorGUI()
         {

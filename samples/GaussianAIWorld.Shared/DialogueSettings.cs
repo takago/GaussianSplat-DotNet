@@ -5,7 +5,7 @@ using Newtonsoft.Json;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace GSdnt.WorldRuntime;
+namespace GSdnt.ContentRuntime;
 
 // Explicit Save persists the API key locally. Environment URL selects an entire profile.
 public sealed class DialogueSettings
@@ -36,8 +36,8 @@ public sealed class DialogueSettings
         var settings=JsonConvert.DeserializeObject<DialogueSettings>(File.ReadAllText(path))??throw new InvalidDataException("Invalid settings.");
         settings.Validate();return settings;
     }
-    public void Validate(){WorldDialogue.ValidateEndpoint(Url,Model,Effort);if(Key==null||Key.Length>4096)throw new ArgumentException("Invalid API key.");foreach(char c in Key)if(c<33||c>126)throw new ArgumentException("Invalid API key.");}
-    public WorldDialogue Connect(WorldTools tools){Validate();return new WorldDialogue(tools,Url,Model,Key,Effort,verifyTls:VerifyTls);}
+    public void Validate(){ContentDialogue.ValidateEndpoint(Url,Model,Effort);if(Key==null||Key.Length>4096)throw new ArgumentException("Invalid API key.");foreach(char c in Key)if(c<33||c>126)throw new ArgumentException("Invalid API key.");}
+    public ContentDialogue Connect(ContentTools tools){Validate();return new ContentDialogue(tools,Url,Model,Key,Effort,verifyTls:VerifyTls);}
     public void Save(string path)
     {
         Validate();WritePrivate(path,JsonConvert.SerializeObject(this,Formatting.Indented));

@@ -12,19 +12,19 @@ namespace GSdnt.SRD
     public sealed class LocalProbe : MonoBehaviour
     {
         public Placement placement;
-        public World controller;
+        public ContentManager controller;
         public string modelPath="GaussianSplatDotNet/robot-animated.glb";
         CancellationTokenSource stop;
         Player loaded;
         async void Start(){
             if(placement==null)placement=GetComponent<Placement>();
-            if(controller==null)controller=GetComponent<World>();
+            if(controller==null)controller=GetComponent<ContentManager>();
             if(placement==null||controller==null)return;
             stop=new CancellationTokenSource();var token=stop;
             try{
                 float deadline=Time.realtimeSinceStartup+30;
                 while(!placement.IsPlacementReady){token.Token.ThrowIfCancellationRequested();if(Time.realtimeSinceStartup>deadline)throw new TimeoutException();await Task.Yield();}
-                var player=await Player.CreateAsync(modelPath,controller.gaussianShader,controller.worldRoot,token.Token,
+                var player=await Player.CreateAsync(modelPath,controller.gaussianShader,controller.contentRoot,token.Token,
                     ObjectQuality.Custom,maxGaussians:controller.objectGaussianBudget);
                 if(token.IsCancellationRequested){if(player!=null)Destroy(player.gameObject);return;}
                 loaded=player;

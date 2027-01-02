@@ -11,16 +11,16 @@ namespace GSdnt.SRD
     public sealed class VoiceDemo : MonoBehaviour
     {
         public Placement placement;
-        public Voice voice;
+        public VoiceDialogue voice;
         void Awake(){
             if(placement==null)placement=GetComponent<Placement>();
-            if(voice==null)voice=GetComponent<Voice>();
+            if(voice==null)voice=GetComponent<VoiceDialogue>();
             if(placement==null||voice==null){Debug.LogError("SRD voice demo: assign placement and voice");enabled=false;return;}
             voice.StartGate=()=>placement!=null&&placement.IsPlacementReady;
             voice.additionalInstructions="SRD tabletop demo: coordinates are logical units, not physical metres. " +
                 "For user-relative initial placement choose x from -0.55 to 0.55, y=0.35, z=1.8; scale 0.6 to 1.0. " +
                 "For absolute world frame use x from -0.55 to 0.55, y=0, z=0. Avoid large moves or scales. " +
-                "These are suggested positions, not hardware limits. Use list_objects before moving.";
+                "These are suggested positions, not hardware limits. Use list_instances before moving.";
             // No automatic microphone start; the operator chooses when to connect.
         }
     }

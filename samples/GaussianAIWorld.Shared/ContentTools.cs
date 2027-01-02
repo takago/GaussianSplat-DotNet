@@ -11,22 +11,22 @@ using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
-namespace GSdnt.WorldRuntime;
+namespace GSdnt.ContentRuntime;
 
 // No renderer or engine calls here. Capture the user frame on the host thread.
-public sealed class WorldTools
+public sealed class ContentTools
 {
-    readonly WorldOperations world;
+    readonly ContentOperations world;
     readonly bool generation;
     readonly Action<string> report;
     public JArray Schema { get; }
-    public WorldTools(WorldOperations world,bool generation,Action<string>? report=null)
+    public ContentTools(ContentOperations world,bool generation,Action<string>? report=null)
     {
         this.world=world;this.generation=generation;this.report=report??(_=>{});
-        using var stream=typeof(WorldTools).Assembly.GetManifestResourceStream("GSdnt.WorldRuntime.functions.json") ?? throw new InvalidOperationException("Missing tool schema.");
+        using var stream=typeof(ContentTools).Assembly.GetManifestResourceStream("GSdnt.ContentRuntime.functions.json") ?? throw new InvalidOperationException("Missing tool schema.");
         using var reader=new StreamReader(stream);
         Schema=JArray.Parse(reader.ReadToEnd());
-        var generate=Schema.First(x=>(string?)x["function"]?["name"]=="generate_and_summon");
+        var generate=Schema.First(x=>(string?)x["function"]?["name"]=="generate_and_place");
         if(!generation)Schema.Remove(generate);
         else {
             var models=world.AllowedGeneratorModels;
@@ -35,7 +35,7 @@ public sealed class WorldTools
         }
     }
     static JObject Vec(Vector3 v)=>new JObject{["x"]=v.X,["y"]=v.Y,["z"]=v.Z};
-    static JObject Item(WorldObject o)=>new JObject{["instance_id"]=o.InstanceId.ToString(),["content_id"]=o.ContentId?.ToString(),["name"]=o.Name,["position"]=Vec(o.Position),["rotation_degrees"]=Vec(o.RotationDegrees),["scale"]=o.Scale,["state"]=o.State.ToString()};
+    static JObject Item(ContentInstance o)=>new JObject{["instance_id"]=o.InstanceId.ToString(),["content_id"]=o.ContentId?.ToString(),["name"]=o.Name,["position"]=Vec(o.Position),["rotation_degrees"]=Vec(o.RotationDegrees),["scale"]=o.Scale,["state"]=o.State.ToString()};
     static void Validate(JToken value,JToken schema)
     {
         var type=(string?)schema["type"];
@@ -68,26 +68,26 @@ public sealed class WorldTools
             Vector3 Position()=>S("frame")=="user"?frame.Resolve(V("position")):V("position");
             JToken result;
             switch(name){
-                case "list_objects":result=new JArray(world.ListObjects().Select(Item));break;
-                case "search_objects":result=new JArray((await world.SearchAsync(S("query"),(int)a["offset"]!,ct).ConfigureAwait(false)).Take(30).Select(o=>new JObject{["content_id"]=o.Id.ToString(),["name"]=o.Name}));break;
-                case "summon_object":result=Item(await world.SummonAsync(Id("content_id"),S("name"),Position(),(float)a["scale"]!,ct).ConfigureAwait(false));break;
-                case "generate_and_summon":
+                case "list_instances":result=new JArray(world.ListInstances().Select(Item));break;
+                case "search_content":result=new JArray((await world.SearchContentAsync(S("query"),(int)a["offset"]!,ct).ConfigureAwait(false)).Take(30).Select(o=>new JObject{["content_id"]=o.Id.ToString(),["name"]=o.Name}));break;
+                case "place_content":result=Item(await world.PlaceAsync(Id("content_id"),S("name"),Position(),(float)a["scale"]!,ct).ConfigureAwait(false));break;
+                case "generate_and_place":
                     if(!generation)throw new InvalidOperationException("Generation disabled.");
                     Action<Guid> started=id=>{job=id;jobStarted(id);};
                     result=Item(await (a["generator"]==null
-                        ? world.GenerateAndSummonAsync(S("name"),S("prompt"),Position(),started,(float)a["scale"]!,ct)
-                        : world.GenerateWithModelAsync(S("name"),S("prompt"),S("generator"),Position(),started,(float)a["scale"]!,ct)).ConfigureAwait(false));break;
-                case "move_object":result=Item(world.Move(Id("instance_id"),Position()));break;
-                case "rotate_object":result=Item(world.Rotate(Id("instance_id"),V("rotation_degrees")));break;
-                case "scale_object":result=Item(world.Scale(Id("instance_id"),(float)a["scale"]!));break;
-                case "remove_object":result=new JValue(await world.RemoveAsync(Id("instance_id")).ConfigureAwait(false));break;
+                        ? world.GenerateAndPlaceAsync(S("name"),S("prompt"),Position(),started,(float)a["scale"]!,ct)
+                        : world.GenerateAndPlaceWithModelAsync(S("name"),S("prompt"),S("generator"),Position(),started,(float)a["scale"]!,ct)).ConfigureAwait(false));break;
+                case "move_instance":result=Item(world.MoveInstance(Id("instance_id"),Position()));break;
+                case "rotate_instance":result=Item(world.RotateInstance(Id("instance_id"),V("rotation_degrees")));break;
+                case "scale_instance":result=Item(world.ScaleInstance(Id("instance_id"),(float)a["scale"]!));break;
+                case "remove_instance":result=new JValue(await world.RemoveInstanceAsync(Id("instance_id")).ConfigureAwait(false));break;
                 default:throw new ArgumentException("Unknown tool.");
             }
             return new JObject{["ok"]=true,["result"]=result};
-        }catch(OperationCanceledException){throw;}catch(WorldStageException e){
+        }catch(OperationCanceledException){throw;}catch(ContentStageException e){
             var jobId=e.JobId??job;
-            bool generated=name=="generate_and_summon"&&e.ContentId.HasValue;
-            var message=generated?"Generation succeeded, but local summoning failed. Reuse content_id with summon_object; do not regenerate.":"Operation failed at "+e.Stage+". Check Hub history before retrying.";
+            bool generated=name=="generate_and_place"&&e.ContentId.HasValue;
+            var message=generated?"Generation succeeded, but local placement failed. Reuse content_id with place_content; do not regenerate.":"Operation failed at "+e.Stage+". Check Hub history before retrying.";
             report(e.Message+"; job="+jobId+"; content="+e.ContentId);
             return new JObject{["ok"]=false,["error"]=message,["stage"]=e.Stage,["exception_type"]=e.InnerException?.GetType().Name,["diagnostic"]=e.Diagnostic,["job_id"]=jobId?.ToString(),["content_id"]=e.ContentId?.ToString(),["generation_completed"]=generated};
         }catch(ArgumentException){return new JObject{["ok"]=false,["error"]="Invalid arguments or transform."};}catch(KeyNotFoundException){return new JObject{["ok"]=false,["error"]="Instance not found."};}catch(Exception e){report("Tool failure: "+e.GetType().Name);return new JObject{["ok"]=false,["error"]="Operation failed. Inspect host/Hub status before retrying; generation may already have been submitted."};}

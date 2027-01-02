@@ -1,6 +1,6 @@
-# GSdnt World — StereoKit desktop
+# GSdnt Content — StereoKit desktop
 
-**v0.3.4:** Linux desktop basic and voice dialogue tested by maintainer with VoiceEngine v0.4.0 before release packaging; regression with v0.4.1 is a release gate. World is not an Android APK. The historical dev notes below document the evolution; see the latest voice section for current options. `--no-effects` disables the optional summoning effect.
+**v0.3.5:** Linux desktop basic and voice dialogue tested by maintainer with VoiceEngine v0.4.0 before release packaging; regression with v0.4.1 is a release gate. Content is not an Android APK. The historical dev notes below document the evolution; see the latest voice section for current options. `--no-effects` disables the optional summoning effect.
 
 ```sh
 make build  # first time or after shader changes
@@ -39,7 +39,7 @@ and input method behavior depend on StereoKit/runtime and need verification.
 
 With `--hub`, a configured `GS_API_KEY` enables generation. Omit `--service` to resolve the single available non-mock Object generator matching `--model` (default `idol`). Multiple matches require an explicit UUID. No automatic generation retry. `--summon=CONTENT_UUID` loads a previously published Object without submitting a new job.
 
-Append `--hub --summon=YOUR_EXISTING_UUID` to the normal startup command. Watch the terminal for `Job accepted`, `Generation completed`, `Verified Object downloaded`, and stage diagnostics. A completed job does not imply successful local installation. Failure results preserve known job and content IDs; use `summon_object` to recover. SHA-256 validation remains mandatory.
+Append `--hub --summon=YOUR_EXISTING_UUID` to the normal startup command. Watch the terminal for `Job accepted`, `Generation completed`, `Verified Object downloaded`, and stage diagnostics. A completed job does not imply successful local installation. Failure results preserve known job and content IDs; use `place_content` to recover. SHA-256 validation remains mandatory.
 
 Run `dotnet run -c Release --project tests/AIWorldSmoke` to check simulated partial success and recovery. This does not exercise the actual Hub or GPU.
 
@@ -124,7 +124,7 @@ With OpenAI-Compat-Gateway v1.6.0 or later, blank selects the server profile def
 Legacy gateway extension fields are not used; test the actual connection and interruptions.
 Start voice explicitly enables microphone capture. Stop releases audio/session;
 mute and interrupt are provided. Initial mode is half duplex; no recording is
-saved by this sample. Voice and text use the same WorldTools and registry but
+saved by this sample. Voice and text use the same ContentTools and registry but
 separate model histories; text input is paused while voice is active. Voice tool
 positions use the most recent frame-thread head pose. Voice service must support
 Realtime function calling and audio output. A generation grant allows one
@@ -139,9 +139,9 @@ This is Linux/StereoKit first; Unity and Quest voice integration are not include
 ## dev8: Hub v0.7.10 contract
 
 Content-signature settings and dependencies have been removed from Core, Unity,
-StereoKit and the World host. HTTPS validation, bearer authentication, manifest
+StereoKit and the Content host. HTTPS validation, bearer authentication, manifest
 identity/revision, length, SHA-256, cache revalidation and model decoding remain.
-For existing World settings, save again in the UI to omit obsolete fields.
+For existing Content settings, save again in the UI to omit obsolete fields.
 Use Hub v0.7.10 or later. Unity's stricter standalone profile reader requires
 new profiles or removing old fields first (see [Unity guide](../../docs/UNITY.md)).
 This change does not alter APK signing, voice protocol, renderer or summoning art.

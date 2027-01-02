@@ -3,7 +3,7 @@ using System.IO;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Serialization;
 
-namespace GSdnt.WorldRuntime;
+namespace GSdnt.ContentRuntime;
 
 public sealed class HubSettings
 {
@@ -17,22 +17,22 @@ public sealed class HubSettings
             VerifyTls=Environment.GetEnvironmentVariable("GS_HUB_VERIFY_TLS")!="0",AllowLoopbackHttp=Environment.GetEnvironmentVariable("GS_HUB_ALLOW_LOOPBACK_HTTP")=="1",Generator=saved.Generator,Service=saved.Service};
     }
 }
-public sealed class WorldSettings
+public sealed class ContentSettings
 {
     public DialogueSettings Llm=new DialogueSettings();
     public HubSettings Hub=new HubSettings();
     public VoiceSettings Voice=new VoiceSettings();
     static readonly JsonSerializerSettings JsonSettings=new JsonSerializerSettings{ContractResolver=new CamelCasePropertyNamesContractResolver(),Formatting=Formatting.Indented};
-    public static WorldSettings LoadSaved(string path)
+    public static ContentSettings LoadSaved(string path)
     {
-        if(!File.Exists(path))return new WorldSettings{Llm=DialogueSettings.LoadSaved(Path.Combine(Path.GetDirectoryName(path)!,"llm.json"))};
+        if(!File.Exists(path))return new ContentSettings{Llm=DialogueSettings.LoadSaved(Path.Combine(Path.GetDirectoryName(path)!,"llm.json"))};
         if(new FileInfo(path).Length>32768)throw new InvalidDataException("Settings too large.");
-        var value=JsonConvert.DeserializeObject<WorldSettings>(File.ReadAllText(path),JsonSettings)??throw new InvalidDataException("Invalid settings.");
+        var value=JsonConvert.DeserializeObject<ContentSettings>(File.ReadAllText(path),JsonSettings)??throw new InvalidDataException("Invalid settings.");
         if(value.Llm==null||value.Hub==null||value.Voice==null)throw new InvalidDataException("Invalid settings sections.");
         value.Voice.TranscriptionModel=value.Voice.NormalizedTranscriptionModel();
         return value;
     }
-    public static WorldSettings Load(string path)
+    public static ContentSettings Load(string path)
     {
         var value=LoadSaved(path);
         value.Llm=DialogueSettings.FromEnvironment(value.Llm);

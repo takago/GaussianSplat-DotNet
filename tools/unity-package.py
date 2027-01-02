@@ -119,10 +119,10 @@ def stage(package):
         raise SystemExit('Unity manifest version differs from .NET version')
     if manifest['dependencies'].get('jp.takago.voiceengine') != '0.4.1':
         raise SystemExit('Expected VoiceEngine 0.4.1 dependency')
-    manifest['description'] += ' Includes World, tool and voice APIs.'
+    manifest['description'] += ' Includes content management, tool and voice APIs.'
     manifest['documentationUrl'] = 'https://github.com/takago/GaussianSplat-DotNet'
     manifest['samples'].extend([
-        {'displayName':'World Guide','description':'World API and setup instructions.','path':'Samples~/World'},
+        {'displayName':'Content Guide','description':'Content API and setup instructions.','path':'Samples~/Content'},
         {'displayName':'SRD Local','description':'Safe to import without Sony SDK. To use: install SDK 2.6.0 and enable GAUSSIANSPLAT_SRD.','path':'Samples~/SRD'},
         {'displayName':'SRD Voice','description':'Safe to import without Sony SDK. To use: import SRD Local and enable GAUSSIANSPLAT_SRD. Experimental.','path':'Samples~/SRDVoice'},
     ])
@@ -163,20 +163,20 @@ def stage(package):
         copy(ROOT / f'samples/GLB/{model}.glb', examples / 'Models' / f'{model}.glb')
     for assembly in AIWORLD_DLLS:
         copy(ROOT / f'samples/{assembly}/bin/Release/netstandard2.1/{assembly}.dll',package / 'Runtime/Plugins' / (assembly+'.dll'))
-    copy_glob(ROOT/'samples/Unity.AIWorld/Runtime','*.cs',package/'Runtime/World')
+    copy_glob(ROOT/'samples/Unity.AIWorld/Runtime','*.cs',package/'Runtime/Content')
     copy_glob(ROOT/'samples/Unity.AIWorld/Voice','*.cs',package/'Runtime/Voice')
-    copy_glob(ROOT/'samples/Unity.AIWorld/Editor','*.cs',package/'Editor/World')
-    copy(ROOT/'samples/Unity.AIWorld/Editor/GaussianSplat.Unity.World.Editor.asmdef',package/'Editor/World/GaussianSplat.Unity.World.Editor.asmdef')
+    copy_glob(ROOT/'samples/Unity.AIWorld/Editor','*.cs',package/'Editor/Content')
+    copy(ROOT/'samples/Unity.AIWorld/Editor/GaussianSplat.Unity.World.Editor.asmdef',package/'Editor/Content/GaussianSplat.Unity.World.Editor.asmdef')
     copy(UNITY/'UPM/GaussianSplat.Unity.Voice.asmdef',package/'Runtime/Voice/GaussianSplat.Unity.Voice.asmdef')
-    copy(ROOT/'samples/Unity.AIWorld/DEV16.ja.md',package/'Samples~/World/README.ja.md')
-    copy(ROOT/'samples/Unity.AIWorld/API.ja.md',package/'Samples~/World/API.ja.md')
+    copy(ROOT/'samples/Unity.AIWorld/DEV16.ja.md',package/'Samples~/Content/README.ja.md')
+    copy(ROOT/'samples/Unity.AIWorld/API.ja.md',package/'Samples~/Content/API.ja.md')
     copy(ROOT/'samples/GLB/summoning-circle-flat.glb',examples/'Models/summoning-circle-flat.glb')
     for name in ('Placement.cs','LocalProbe.cs'):
         copy(ROOT/'samples/Unity.SRD/Runtime'/name,package/'Samples~/SRD/Runtime'/name)
     copy(ROOT/'samples/Unity.SRD/README.md',package/'Samples~/SRD/README.md')
     copy(ROOT/'samples/Unity.SRD/Runtime/VoiceDemo.cs',package/'Samples~/SRDVoice/Runtime/VoiceDemo.cs')
     copy(ROOT/'samples/Unity.SRD/README.md',package/'Samples~/SRDVoice/README.md')
-    copy(ROOT/'samples/Unity.AIWorld/DEV16.ja.md',package/'Documentation~/World.ja.md')
+    copy(ROOT/'samples/Unity.AIWorld/DEV16.ja.md',package/'Documentation~/Content.ja.md')
     metadata(package)
     return manifest
 
@@ -199,7 +199,7 @@ def archive(package, output):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--no-build', action='store_true', help='Use an already-built compatibility assembly (developer test only).')
-    parser.add_argument('--aiworld-preview', action='store_true', help='Compatibility flag; World APIs are included by default.')
+    parser.add_argument('--aiworld-preview', action='store_true', help='Compatibility flag; Content APIs are included by default.')
     args = parser.parse_args()
     if not args.no_build:
         dotnet = os.environ.get('DOTNET', 'dotnet')

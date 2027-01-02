@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><TargetFramework>netstandard2.1</TargetFramework><LangVersion>latest</LangVersion><Version>0.3.4</Version></PropertyGroup>
+  <PropertyGroup><TargetFramework>netstandard2.1</TargetFramework><LangVersion>latest</LangVersion><Version>0.3.5</Version></PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Newtonsoft.Json" Version="13.0.2" />
-    <EmbeddedResource Include="functions.json" LogicalName="GSdnt.WorldRuntime.functions.json" />
+    <EmbeddedResource Include="functions.json" LogicalName="GSdnt.ContentRuntime.functions.json" />
   </ItemGroup>
 </Project>

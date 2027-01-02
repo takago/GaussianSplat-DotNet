@@ -12,7 +12,7 @@ Only explicitly enabled loopback HTTP is allowed
 by the environment helper (e.g. SSH tunnel). Use a private cache; never embed the
 administrator key in Assets, a scene, prefab, or distributed application.
 
-In Unity: GSdnt > Samples > Hub Objects, then Play, Search Objects, click a
+In Unity: GSdnt > Samples > Content Retrieval, then Play, Search Objects, click a
 result. The displayed model is replaced only after the new model is verified/decoded.
 
 C# (Unity main thread, runtime):
