@@ -65,7 +65,7 @@ cp src/GaussianSplat.Unity/Shaders/*.shader "$stage/code/Shaders/"
 cp src/GaussianSplat.Unity/Editor/*.cs samples/Unity.Animation/Editor/*.cs "$stage/code/Editor/"
 cp LICENSE "$stage/code/LICENSE.txt"
 cp docs/THIRD-PARTY-NOTICES.md "$stage/code/THIRD-PARTY-NOTICES.txt"
-for model in robot-animated torus-animated torus-static magic-circle magic-circle-namuamidabutsu; do
+for model in robot-animated torus-animated torus-static magic-circle magic-circle-namuamidabutsu summoning-circle-flat; do
     cp "samples/GLB/$model.glb" "$stage/models/"
 done
 mkdir -p "$project/Assets/StreamingAssets"

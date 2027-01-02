@@ -87,7 +87,13 @@ with tempfile.TemporaryDirectory(prefix='gaussian-upm-test-') as tmp:
         assert 'SRD.Core' not in scene_menu and 'SRD.Core' not in tf.extractfile('package/Editor/World/GaussianWorldSettingsWindow.cs').read().decode()
 
         assert 'package/Samples~/SRD/Runtime/SRDLocalProbe.cs' in names
-        assert 'package/Samples~/Examples/Models/summoning-circle-flat.glb' in names
+        flat_path = 'package/Samples~/Examples/Models/summoning-circle-flat.glb'
+        assert tf.extractfile(flat_path).read() == (repo/'samples/GLB/summoning-circle-flat.glb').read_bytes()
+        for source in ('Runtime/World/GaussianWorldController.cs', 'Samples~/Examples/Runtime/GaussianSummoningExample.cs'):
+            assert b'GaussianSplatDotNet/summoning-circle-flat.glb' in tf.extractfile('package/'+source).read()
+        sample_menu = tf.extractfile('package/Samples~/Examples/Editor/GaussianAnimationSample.cs').read().decode()
+        assert '"magic-circle.glb", "magic-circle-namuamidabutsu.glb", "summoning-circle-flat.glb"' in sample_menu
+        assert 'Circle() => Create("magic-circle.glb")' in sample_menu
         for name in ('GaussianVoiceDialogue.cs','GaussianVoiceTools.cs','GaussianSplat.Unity.Voice.asmdef'):
             assert 'package/Runtime/Voice/'+name in names
             assert 'package/Runtime/Voice/'+name+'.meta' in names

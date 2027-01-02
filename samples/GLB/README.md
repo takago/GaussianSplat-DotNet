@@ -24,5 +24,6 @@ All Gaussian centers are on local Y=0, layer offsets and translation animation
 are removed, and yaw rotations and the core scale animation are retained.
 The Gaussians still have finite covariance/thickness. Recreate with
 `python3 samples/GLB/flatten-circle.py` from the repository root. The original
-art samples remain unchanged. This effect is the default in StereoKit AI World
-dev9; Unity integration is separate.
+art samples remain unchanged. This effect is the default in StereoKit AI World, Unity AI World and the Unity
+Gaussian Summoning sample. The standalone Magic circle animation sample
+continues to use the original three-layer artwork.

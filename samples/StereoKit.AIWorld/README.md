@@ -161,7 +161,7 @@ For a custom fixture, supply all three paths:
 
 ```sh
 dotnet run -c Release --project samples/StereoKit.AIWorld -- \
-  samples/GLB/robot-animated.glb samples/GLB/magic-circle.glb \
+  samples/GLB/robot-animated.glb samples/GLB/summoning-circle-flat.glb \
   samples/StereoKit.Viewer/bin/Release/net10.0/Assets --hub
 ```
 

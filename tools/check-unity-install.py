@@ -39,6 +39,9 @@ printf fake-unsafe > "$out/System.Runtime.CompilerServices.Unsafe.dll"
     assert not (project/'Assets/GaussianSplatDotNet').exists()
     manifest.write_bytes(original); run(); run(ok=False)
     asset = project/'Assets/GaussianSplatDotNet'; models = project/'Assets/StreamingAssets/GaussianSplatDotNet'
+    flat = models/'summoning-circle-flat.glb'
+    assert flat.read_bytes() == (root/'samples/GLB/summoning-circle-flat.glb').read_bytes()
+    flat.unlink()
     player = asset/'Runtime/GaussianSplatPlayer.cs'; meta = player.with_suffix('.cs.meta')
     meta.write_text('guid: 0123456789abcdef0123456789abcdef\n')
     player.write_text('// local old code\n'); (asset/'Runtime/UserCode.cs').write_text('// user code\n')
@@ -53,6 +56,7 @@ printf fake-unsafe > "$out/System.Runtime.CompilerServices.Unsafe.dll"
     assert meta.read_text() == 'guid: 0123456789abcdef0123456789abcdef\n'
     assert (asset/'Runtime/UserCode.cs').read_text() == '// user code\n'
     assert custom.read_bytes() == b'custom existing model'
+    assert flat.read_bytes() == (root/'samples/GLB/summoning-circle-flat.glb').read_bytes()
     assert (models/'torus-static.glb').is_file() and (asset/'Editor/GaussianSplatPlayerEditor.cs').is_file()
     assert (asset/'Runtime/GaussianSimpleExample.cs').is_file()
     assert (asset/'Runtime/GaussianObjectExample.cs').is_file()
