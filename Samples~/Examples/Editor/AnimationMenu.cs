@@ -104,7 +104,7 @@ namespace GSdnt.Samples
             Selection.activeGameObject = obj;
             EditorSceneManager.MarkSceneDirty(obj.scene);
         }
-        [MenuItem("GSdnt/Samples/Gaussian Summoning")]
+        [MenuItem("GSdnt/Demos/Summoning")]
         private static void Summoning()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) return;
@@ -114,7 +114,7 @@ namespace GSdnt.Samples
             obj.AddComponent<Summon>().gaussianShader=shader;
             Selection.activeGameObject=obj; EditorSceneManager.MarkSceneDirty(obj.scene);
         }
-        [MenuItem("GSdnt/Samples/Hub Objects")]
+        [MenuItem("GSdnt/Samples/Content Retrieval")]
         private static void HubObjects()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) return;

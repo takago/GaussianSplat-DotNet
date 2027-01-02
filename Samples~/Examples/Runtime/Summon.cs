@@ -10,7 +10,7 @@ using N = System.Numerics;
 namespace GSdnt.Samples
 {
     // Desktop URP sample. Select a verified Hub Object, or replay the bundled robot locally.
-    [AddComponentMenu("GSdnt/Samples/Summon")]
+    [AddComponentMenu("GSdnt/Demos/Summon")]
     public sealed class Summon : MonoBehaviour
     {
         public Shader gaussianShader;

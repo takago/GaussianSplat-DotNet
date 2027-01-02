@@ -1,7 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using GSdnt.WorldRuntime;
+using GSdnt.ContentRuntime;
 using UnityEngine;
 using VoiceEngine.Core.Realtime;
 using VoiceEngine.Unity;
@@ -10,10 +10,10 @@ namespace GSdnt
 {
     /// <summary>Optional desktop voice demo. Omit this component and use VoiceTools for your own voice/VRM session.</summary>
     [DisallowMultipleComponent]
-    [AddComponentMenu("GSdnt/Voice")]
-    public sealed class Voice : MonoBehaviour
+    [AddComponentMenu("GSdnt/VoiceDialogue")]
+    public sealed class VoiceDialogue : MonoBehaviour
     {
-        public World controller;
+        public ContentManager controller;
         public AudioSource output;
         public Font dialogueFont;
         public bool showControls=true;
@@ -36,10 +36,10 @@ namespace GSdnt
         public string UserText=>engine?.UserText??"";
         public string AssistantText=>engine?.AssistantText??"";
         public string Status=>status;
-        void Awake(){if(controller==null)controller=GetComponent<World>();}
+        void Awake(){if(controller==null)controller=GetComponent<ContentManager>();}
         public Task StartVoiceAsync(VoiceSettings settings)
         {
-            if(!isActiveAndEnabled||controller==null||!controller.IsReady)throw new InvalidOperationException("World not ready.");
+            if(!isActiveAndEnabled||controller==null||!controller.IsReady)throw new InvalidOperationException("Content manager not ready.");
             if(engine!=null||(starting!=null&&!starting.IsCompleted)||controller.IsDialogueBusy)throw new InvalidOperationException("Stop other dialogue first.");
             if(StartGate!=null&&!StartGate())throw new InvalidOperationException("Display placement not ready.");
             settings.Validate();
@@ -55,7 +55,7 @@ namespace GSdnt
                 var cfg=new RealtimeSettings{Url=settings.Url,Model=settings.Model,ApiKey=settings.ApiKey,Voice=settings.Voice,
                     TranscriptionLanguage=settings.Language,TranscriptionModel=settings.NormalizedTranscriptionModel(),
                     SkipTlsVerification=!settings.VerifyTls,HalfDuplex=true,ResponseTimeoutSeconds=600,AecRecordWav=false,AecLogEvents=false};
-                cfg.Instructions=WorldDialogue.SystemPrompt+" Voice mode: one generation grant per explicit operator action; never retry automatically. "+additionalInstructions;
+                cfg.Instructions=ContentDialogue.SystemPrompt+" Voice mode: one generation grant per explicit operator action; never retry automatically. "+additionalInstructions;
                 var session=new RealtimeEngine(cfg);engine=session;
                 VoiceTools.Register(session,controller,permit);
                 var adapter=new UnityRealtimeAudio(session,output);audio=adapter;

@@ -14,20 +14,20 @@ namespace GSdnt.SRD
     public sealed class Placement : MonoBehaviour
     {
         public SRDManager manager;
-        public World controller;
+        public ContentManager controller;
         [Min(.01f)] public float logicalWidth=2f;
         [Range(0,1)] public float depthFraction=.18f;
         [Min(.01f)] public float maximumObjectExtent=.65f;
         Transform root,anchor;
         public bool IsPlacementReady {get;private set;}
         void Awake(){
-            if(controller==null)controller=GetComponent<World>();
+            if(controller==null)controller=GetComponent<ContentManager>();
             if(manager==null||controller==null){Debug.LogError("SRD placement: assign SRDManager and world controller");enabled=false;return;}
-            root=new GameObject("SRD Gaussian World Root").transform;
+            root=new GameObject("SRD Gaussian Content Root").transform;
             root.gameObject.layer=controller.gameObject.layer;
             anchor=new GameObject("SRD Logical User Anchor").transform;anchor.SetParent(root,false);
             anchor.localPosition=new Vector3(0,-.35f,-1.8f);
-            controller.worldRoot=root;controller.userAnchor=anchor;controller.summoningEffect=false;
+            controller.contentRoot=root;controller.userAnchor=anchor;controller.summoningEffect=false;
             controller.fitModelExtent=maximumObjectExtent;
         }
         void LateUpdate(){

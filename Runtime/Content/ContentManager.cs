@@ -4,7 +4,7 @@ using System.Collections.Concurrent;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using GSdnt.WorldRuntime;
+using GSdnt.ContentRuntime;
 using Newtonsoft.Json.Linq;
 using GSdnt.Core;
 using GSdnt.Core.Remote;
@@ -16,8 +16,8 @@ namespace GSdnt
 {
     // Main-thread public API; no dependency on the sample UI.
     [DisallowMultipleComponent]
-    [AddComponentMenu("GSdnt/World")]
-    public class World : MonoBehaviour, IWorldBackend
+    [AddComponentMenu("GSdnt/ContentManager")]
+    public class ContentManager : MonoBehaviour, IContentBackend
     {
         public Shader gaussianShader;
         [Tooltip("Explicit camera for user-relative commands only; rendering uses the actual URP cameras.")]
@@ -25,7 +25,7 @@ namespace GSdnt
         [Tooltip("Optional floor-level user frame. Overrides the reference camera for relative commands.")]
         public Transform userAnchor;
         [Tooltip("Optional parent defining registry coordinates; local units are metres by convention.")]
-        public Transform worldRoot;
+        public Transform contentRoot;
         [Min(0)] public float cameraEyeHeight=1.6f;
         [Range(1,64)] public int maxObjects=4;
         [Tooltip("Optional sample effect. Bare controllers default to immediate display.")]
@@ -44,9 +44,9 @@ namespace GSdnt
         private readonly List<Task> tasks=new List<Task>();
         private readonly List<Task> circleTasks=new List<Task>();
         private FrameQueue queue;
-        private WorldRegistry registry;
-        private WorldOperations world;
-        private IWorldContent worldContent;
+        private InstanceRegistry registry;
+        private ContentOperations world;
+        private IContentSource worldContent;
         private bool qualityReloading;
         private string qualityStatus="";
         private RemoteClient remote;
@@ -62,8 +62,8 @@ namespace GSdnt
         private const int HubMode=1, LocalMode=2;
         // These APIs are also available before Play, without a scene or a session.
         public static string LocalSettingsPath=>System.IO.Path.Combine(Application.persistentDataPath,"GaussianAIWorld","settings.json");
-        public static WorldSettings LoadLocalSettings(bool includeEnvironment=false)=>includeEnvironment?WorldSettings.Load(LocalSettingsPath):WorldSettings.LoadSaved(LocalSettingsPath);
-        public static void SaveLocalSettings(WorldSettings settings){
+        public static ContentSettings LoadLocalSettings(bool includeEnvironment=false)=>includeEnvironment?ContentSettings.Load(LocalSettingsPath):ContentSettings.LoadSaved(LocalSettingsPath);
+        public static void SaveLocalSettings(ContentSettings settings){
             if(settings==null)throw new ArgumentNullException(nameof(settings));
             if(!string.IsNullOrWhiteSpace(settings.Hub.Url))_=settings.Hub.Profile();
             settings.Save(LocalSettingsPath);
@@ -79,41 +79,41 @@ namespace GSdnt
         private string modeStatus="Starting",circleStatus="";
         // Never expose arbitrary transport/provider exception text (may contain URLs or secrets).
         internal static string SafeError(Exception error){
-            if(error is WorldStageException stage)return stage.Stage+": "+stage.Diagnostic;
+            if(error is ContentStageException stage)return stage.Stage+": "+stage.Diagnostic;
             if(error is InvalidOperationException&&error.Message.StartsWith("LLM HTTP ",StringComparison.Ordinal)&&int.TryParse(error.Message.Substring(9),out int code)&&code>=100&&code<=599)return "LLM HTTP "+code;
-            if(error is InvalidOperationException&&error.Message=="World capacity reached.")return "World capacity reached.";
+            if(error is InvalidOperationException&&error.Message=="Instance capacity reached.")return "Instance capacity reached.";
             return error.GetType().Name;
         }
         private DialogueSettings llmSettings=new DialogueSettings();
         private DialogueTranscript transcript=new DialogueTranscript();
-        private WorldSettings preferences=new WorldSettings();
+        private ContentSettings preferences=new ContentSettings();
         private HubSettings hubSettings=new HubSettings();
-        private WorldTools tools;
+        private ContentTools tools;
         private string connectionStatus="",hubProgress="",hubConnectionStatus="";
-        private WorldDialogue dialogue;
+        private ContentDialogue dialogue;
         private CancellationTokenSource chatCancel;
         private string chatStatus="";
-        private WorldSettings explicitSettings;
+        private ContentSettings explicitSettings;
         private bool explicitLocal,started;
         private int mainThread;
         private Transform sceneRoot;
         private readonly ConcurrentQueue<Guid> jobEvents=new ConcurrentQueue<Guid>();
-        private readonly Dictionary<Guid,WorldObject> observed=new Dictionary<Guid,WorldObject>();
-        public event Action<WorldObject> ObjectChanged;
-        public event Action<Guid> ObjectRemoved;
+        private readonly Dictionary<Guid,ContentInstance> observed=new Dictionary<Guid,ContentInstance>();
+        public event Action<ContentInstance> InstanceChanged;
+        public event Action<Guid> InstanceRemoved;
         public event Action<Guid> GenerationStarted;
         public event Action<string,string> DialogueMessage;
         public event Action<bool> SessionReady;
 
         protected virtual void Start(){
-            started=true;mainThread=Thread.CurrentThread.ManagedThreadId;sceneRoot=worldRoot;
+            started=true;mainThread=Thread.CurrentThread.ManagedThreadId;sceneRoot=contentRoot;
             try{
-                queue=new FrameQueue();registry=new WorldRegistry(Mathf.Clamp(maxObjects,1,64));cancel=new CancellationTokenSource();
+                queue=new FrameQueue();registry=new InstanceRegistry(Mathf.Clamp(maxObjects,1,64));cancel=new CancellationTokenSource();
                 if(explicitSettings!=null)preferences=explicitSettings;
                 else try{preferences=LoadLocalSettings(includeEnvironment:true);}catch(Exception e){connectionStatus="Settings load: "+e.GetType().Name;}
                 hubSettings=preferences.Hub;llmSettings=preferences.Llm;
                 startupMode=explicitSettings!=null?(explicitLocal?LocalMode:HubMode):(LocalModeSelected?LocalMode:HubMode);
-                IWorldContent content=new LocalWorldContent(Robot);
+                IContentSource content=new LocalContentSource(Robot);
                 hubMode=startupMode==HubMode;
                 modeStatus=hubMode?"Hub mode (connection not yet tested)":"Local robot mode (explicit offline selection)";
                 if(hubMode){try{
@@ -122,11 +122,11 @@ namespace GSdnt
                     if(string.IsNullOrWhiteSpace(hubSettings.Url)){hubSettings.Url=profile.Url;hubSettings.ApiKey=profile.ApiKey;hubSettings.VerifyTls=profile.VerifyTls;hubSettings.AllowLoopbackHttp=profile.AllowInsecureHttp;}
                     Guid.TryParse(hubSettings.Service,out service);canGenerate=!string.IsNullOrEmpty(profile.ApiKey);
                     remote=new RemoteClient(profile,System.IO.Path.Combine(Application.persistentDataPath,"server-cache"));
-                    content=new HubWorldContent(remote,service,hubSettings.Generator,x=>{Volatile.Write(ref hubProgress,x);System.Console.WriteLine(x);});
+                    content=new HubContentSource(remote,service,hubSettings.Generator,x=>{Volatile.Write(ref hubProgress,x);System.Console.WriteLine(x);});
                 }catch(Exception e){remote?.Dispose();remote=null;hubMode=false;canGenerate=false;hubConnectionStatus="Hub settings: "+e.GetType().Name;modeStatus=explicitSettings!=null?"Explicit Hub configuration failed; session stopped.":"Hub configuration failed; local robot fallback for this session. Hub remains selected for next Play.";if(explicitSettings!=null)throw;}}
                 var cam=referenceCamera!=null?referenceCamera:Camera.main;if(cam!=null)ground=ToRegistryCoordinates(cam.transform.position).y-cameraEyeHeight;
-                worldContent=content;world=new WorldOperations(registry,content,this);active=true;
-                tools=new WorldTools(world,canGenerate,System.Console.WriteLine);
+                worldContent=content;world=new ContentOperations(registry,content,this);active=true;
+                tools=new ContentTools(world,canGenerate,System.Console.WriteLine);
                 try{if(enableTextDialogue&&!string.IsNullOrWhiteSpace(llmSettings.Url))dialogue=llmSettings.Connect(tools);}catch(Exception e){chatStatus=e.GetType().Name;}
             }catch(Exception e){status="Startup: "+SafeError(e);StopSession();}
             Notify(SessionReady,active);
@@ -139,7 +139,7 @@ namespace GSdnt
         }
         private Entry GetEntry(Guid id){if(!entries.TryGetValue(id,out var e)){e=new Entry();entries.Add(id,e);}return e;}
         private bool Live(Guid id)=>active&&registry.List().Any(x=>x.InstanceId==id);
-        Task IWorldBackend.InstallAsync(Guid id,PreparedObject content,CancellationToken ct)=>queue.Post(async()=>{
+        Task IContentBackend.InstallAsync(Guid id,PreparedContent content,CancellationToken ct)=>queue.Post(async()=>{
             ct.ThrowIfCancellationRequested();if(!Live(id))throw new OperationCanceledException();
             var e=GetEntry(id);var p=NewPlayer("Object "+id,ObjectBudget);e.Target=p;
             try{
@@ -153,7 +153,7 @@ namespace GSdnt
                 e.Started=Time.unscaledTime;e.Installed=true;
             }catch{ReleasePlayer(p);e.Target=null;throw;}
         });
-        Task IWorldBackend.RemoveAsync(Guid id)=>queue.Post(()=>{Remove(id);return Task.CompletedTask;});
+        Task IContentBackend.RemoveAsync(Guid id)=>queue.Post(()=>{Remove(id);return Task.CompletedTask;});
         private void ReleasePlayer(Player p){if(p!=null){p.Unload();Destroy(p.gameObject);}}
         private void Remove(Guid id){if(!entries.TryGetValue(id,out var e))return;entries.Remove(id);ReleasePlayer(e.Target);ReleasePlayer(e.Circle);e.Target=null;e.Circle=null;}
         private async Task PrepareCircle(Guid id,Entry e){
@@ -164,13 +164,13 @@ namespace GSdnt
         }
         // Reload only a ready static Object, retaining its instance ID and transform.
         // Animated GLB keeps the existing full-model requirement and is not reloaded here.
-        private bool CanReloadQuality(WorldObject item){
-            if(qualityReloading||item==null||item.State!=ObjectState.Ready||!item.ContentId.HasValue||!entries.TryGetValue(item.InstanceId,out var e)||!e.Installed||(summoningEffect&&Time.unscaledTime-e.Started<3.7f))return false;
+        private bool CanReloadQuality(ContentInstance item){
+            if(qualityReloading||item==null||item.State!=InstanceState.Ready||!item.ContentId.HasValue||!entries.TryGetValue(item.InstanceId,out var e)||!e.Installed||(summoningEffect&&Time.unscaledTime-e.Started<3.7f))return false;
             var p=e.Target;
             if(p==null||!p.IsLoaded||p.IsLoading||p.ClipCount!=0||string.IsNullOrEmpty(p.LoadedPath)||p.LoadedPath.EndsWith(".glb",StringComparison.OrdinalIgnoreCase))return false;
             return Mathf.Min(p.SourceCount,p.maxGaussians)!=Mathf.Min(p.SourceCount,ObjectBudget);
         }
-        private async Task ReloadQuality(WorldObject item,CancellationToken token){
+        private async Task ReloadQuality(ContentInstance item,CancellationToken token){
             if(!CanReloadQuality(item))return;
             var id=item.InstanceId;var e=entries[id];var p=e.Target;int previous=p.maxGaussians,budget=ObjectBudget;
             qualityReloading=true;qualityStatus="Verifying cached Object...";
@@ -211,8 +211,8 @@ namespace GSdnt
                     if(e.Circle!=null&&e.Circle.IsLoaded){e.Circle.transform.localPosition=pos-Vector3.up*radius;e.Circle.SetAppearance(new GaussianAppearance(f.CircleOpacity));}}
                 else{p.transform.localPosition=pos;p.SetAppearance(GaussianAppearance.Normal);if(!p.IsPlaying && p.ClipCount>0)p.Play();if(e.Circle!=null){ReleasePlayer(e.Circle);e.Circle=null;}}
             }
-            foreach(var id in observed.Keys.ToArray())if(active&&!items.Any(x=>x.InstanceId==id)){observed.Remove(id);Notify(ObjectRemoved,id);}
-            foreach(var item in items)if(active&&(!observed.TryGetValue(item.InstanceId,out var previous)||!ReferenceEquals(previous,item))){observed[item.InstanceId]=item;Notify(ObjectChanged,item);}
+            foreach(var id in observed.Keys.ToArray())if(active&&!items.Any(x=>x.InstanceId==id)){observed.Remove(id);Notify(InstanceRemoved,id);}
+            foreach(var item in items)if(active&&(!observed.TryGetValue(item.InstanceId,out var previous)||!ReferenceEquals(previous,item))){observed[item.InstanceId]=item;Notify(InstanceChanged,item);}
         }
         private Vector3 ToRegistryCoordinates(Vector3 point)=>sceneRoot==null?point:sceneRoot.InverseTransformPoint(point);
         private N.Vector4 ClipPlane(Vector3 point){
@@ -261,7 +261,7 @@ namespace GSdnt
 
         /// <summary>Optional runtime configuration from Awake, before Start. No automatic disk writes.
         /// Takes ownership of settings; do not mutate them concurrently. Otherwise uses the sample's saved/environment profile.</summary>
-        public void ConfigureBeforeStart(WorldSettings settings,bool local=false){
+        public void ConfigureBeforeStart(ContentSettings settings,bool local=false){
             if(started||stopped)throw new InvalidOperationException("Configure before Start.");
             if(settings==null||settings.Hub==null||settings.Llm==null||settings.Voice==null)throw new ArgumentException("Complete settings required.");
             explicitSettings=settings;explicitLocal=local;
@@ -277,12 +277,12 @@ namespace GSdnt
         }
         private static void Notify<T>(Action<T> handler,T value){
             if(handler==null)return;
-            foreach(Action<T> callback in handler.GetInvocationList())try{callback(value);}catch(Exception e){Debug.LogWarning("World subscriber: "+e.GetType().Name);}
+            foreach(Action<T> callback in handler.GetInvocationList())try{callback(value);}catch(Exception e){Debug.LogWarning("Content manager subscriber: "+e.GetType().Name);}
         }
         private void AddMessage(string role,string message){
             transcript.Add(role,message);
             var handler=DialogueMessage;if(handler==null)return;
-            foreach(Action<string,string> callback in handler.GetInvocationList())try{callback(role,message);}catch(Exception e){Debug.LogWarning("World subscriber: "+e.GetType().Name);}
+            foreach(Action<string,string> callback in handler.GetInvocationList())try{callback(role,message);}catch(Exception e){Debug.LogWarning("Content manager subscriber: "+e.GetType().Name);}
         }
         private void JobStarted(Guid id){jobEvents.Enqueue(id);System.Console.WriteLine("Job ID: "+id);}
         // Optional tool binding for external dialogue owners. No LLM connection is created here.
@@ -308,27 +308,27 @@ namespace GSdnt
             return new VoiceSettings{Url=v.Url,Model=v.Model,ApiKey=v.ApiKey,Voice=v.Voice,Language=v.Language,TranscriptionModel=v.TranscriptionModel,VerifyTls=v.VerifyTls};
         }
         public void SaveVoiceSettings(VoiceSettings settings){RequireActive();if(UsesExplicitConfiguration)throw new InvalidOperationException("Host owns settings.");settings.Validate();preferences.Voice=settings;SaveSampleSettings();}
-        public WorldObject[] ListObjects(){RequireActive();return registry.List();}
-        public Task<ContentObject[]> SearchAsync(string query="",int offset=0,CancellationToken ct=default){
-            RequireActive();return Track(WithCancellation(token=>world.SearchAsync(query,offset,token),ct));
+        public ContentInstance[] ListInstances(){RequireActive();return registry.List();}
+        public Task<ContentInfo[]> SearchContentAsync(string query="",int offset=0,CancellationToken ct=default){
+            RequireActive();return Track(WithCancellation(token=>world.SearchContentAsync(query,offset,token),ct));
         }
-        /// <summary>Content UUID from SearchAsync; the returned object's InstanceId identifies this summon.</summary>
-        public Task<WorldObject> SummonAsync(Guid contentId,string name,Vector3 position,float scale=1,bool relativeToUser=true,CancellationToken ct=default){
+        /// <summary>Content UUID from SearchContentAsync; the returned object's InstanceId identifies this summon.</summary>
+        public Task<ContentInstance> PlaceAsync(Guid contentId,string name,Vector3 position,float scale=1,bool relativeToUser=true,CancellationToken ct=default){
             RequireActive();var target=Position(position,relativeToUser);
-            return Track(WithCancellation(token=>world.SummonAsync(contentId,name,target,scale,token),ct));
+            return Track(WithCancellation(token=>world.PlaceAsync(contentId,name,target,scale,token),ct));
         }
         /// <summary>Use the Hub's configured default generator, or explicitly select an allowed generator.</summary>
-        public Task<WorldObject> GenerateAndSummonAsync(string name,string prompt,Vector3 position,float scale=1,string generator=null,bool relativeToUser=true,CancellationToken ct=default){
+        public Task<ContentInstance> GenerateAndPlaceAsync(string name,string prompt,Vector3 position,float scale=1,string generator=null,bool relativeToUser=true,CancellationToken ct=default){
             RequireActive();if(!CanGenerate)throw new InvalidOperationException("Hub generation is unavailable.");
             var target=Position(position,relativeToUser);
             return Track(WithCancellation(token=>string.IsNullOrEmpty(generator)
-                ?world.GenerateAndSummonAsync(name,prompt,target,JobStarted,scale,token)
-                :world.GenerateWithModelAsync(name,prompt,generator,target,JobStarted,scale,token),ct));
+                ?world.GenerateAndPlaceAsync(name,prompt,target,JobStarted,scale,token)
+                :world.GenerateAndPlaceWithModelAsync(name,prompt,generator,target,JobStarted,scale,token),ct));
         }
-        public WorldObject MoveObject(Guid instanceId,Vector3 position,bool relativeToUser=false){RequireActive();return world.Move(instanceId,Position(position,relativeToUser));}
-        public WorldObject RotateObject(Guid instanceId,Vector3 degrees){RequireActive();return world.Rotate(instanceId,Numerics(degrees));}
-        public WorldObject ScaleObject(Guid instanceId,float scale){RequireActive();return world.Scale(instanceId,scale);}
-        public Task<bool> RemoveObjectAsync(Guid instanceId){RequireActive();return Track(world.RemoveAsync(instanceId));}
+        public ContentInstance MoveInstance(Guid instanceId,Vector3 position,bool relativeToUser=false){RequireActive();return world.MoveInstance(instanceId,Position(position,relativeToUser));}
+        public ContentInstance RotateInstance(Guid instanceId,Vector3 degrees){RequireActive();return world.RotateInstance(instanceId,Numerics(degrees));}
+        public ContentInstance ScaleInstance(Guid instanceId,float scale){RequireActive();return world.ScaleInstance(instanceId,scale);}
+        public Task<bool> RemoveInstanceAsync(Guid instanceId){RequireActive();return Track(world.RemoveInstanceAsync(instanceId));}
         public void SetGaussianBudget(int budget){RequireActive();if(budget<1||budget>1048576)throw new ArgumentOutOfRangeException(nameof(budget));objectGaussianBudget=budget;}
         public bool TryGetGaussianCounts(Guid id,out int rendered,out int source){
             RequireActive();rendered=source=0;
@@ -337,7 +337,7 @@ namespace GSdnt
         }
         /// <summary>Renderer anchor for attaching application-owned children. Set poses through the controller.
         /// The anchor is destroyed on removal or session stop; do not destroy or move it yourself.</summary>
-        public bool TryGetObjectTransform(Guid id,out Transform anchor){
+        public bool TryGetInstanceTransform(Guid id,out Transform anchor){
             RequireActive();anchor=null;
             if(!entries.TryGetValue(id,out var e)||e.Target==null||!e.Installed)return false;
             anchor=e.Target.transform;return true;
