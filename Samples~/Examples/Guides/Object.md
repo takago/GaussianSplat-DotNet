@@ -1,18 +1,18 @@
 # Unity.Object — static Gaussian models / 静的3DGS
 
 Use the dev3 installer from `samples/Unity.Animation/install.sh` in an existing Unity 6 URP project.
-Choose `GaussianSplat > Samples > Open local Gaussian Object` and open an SPZ v4,
+Choose `GSdnt > Samples > Open local Gaussian Object` and open an SPZ v4,
 original 3DGS PLY or 32-byte SPLAT. No model conversion/import is required. The Scene view
 shows a static preview, and Play loads asynchronously. Use the normal Transform component.
 Use the Inspector to change the quality and Refresh preview. Change the quality before Play,
 or call `LoadAsync` again to apply a new budget at runtime. Existing GLB animations still work.
 
-For a C# example attach `GaussianObjectExample` to an empty GameObject, assign the shader
+For a C# example attach `ObjectDemo` to an empty GameObject, assign the shader
 and model path, and press Play. The same API as `Unity.Simple` works for static and animated files:
 
 ```csharp
-var model = await GaussianSplatPlayer.CreateAsync(path, gaussianShader,
-    quality: GaussianObjectQuality.Balanced);
+var model = await Player.CreateAsync(path, gaussianShader,
+    quality: ObjectQuality.Balanced);
 model.transform.position = new Vector3(0, 0, 1);
 await model.LoadAsync(otherPath);
 Destroy(model.gameObject);

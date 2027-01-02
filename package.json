@@ -1,7 +1,7 @@
 {
   "name": "jp.takago.gaussiansplat",
-  "version": "0.3.3",
-  "displayName": "GaussianSplat-DotNet",
+  "version": "0.3.4",
+  "displayName": "GSdnt (GaussianSplat-DotNet)",
   "description": "C# Gaussian Object loading, GLB animation and policy-based verified Hub access for Unity 6 URP. Requires an existing URP project. Includes World, tool and voice APIs.",
   "unity": "6000.0",
   "license": "MIT",
@@ -21,9 +21,9 @@
       "path": "Samples~/Examples"
     },
     {
-      "displayName": "AI World Guide",
+      "displayName": "World Guide",
       "description": "World API and setup instructions.",
-      "path": "Samples~/AIWorld"
+      "path": "Samples~/World"
     },
     {
       "displayName": "SRD Local",

@@ -1,6 +1,6 @@
 # Unity 6 URP integration / Unityへの組み込み
 
-GaussianSplat-DotNet v0.3.3: local static Object models (SPZ v4 without
+GaussianSplat-DotNet v0.3.4: local static Object models (SPZ v4 without
 extensions, PLY, SPLAT), Gaussian GLB node animation, initial-pose authoring
 preview, asynchronous model replacement, Hub Object retrieval with hash checks,
 TextTo3D and ImageTo3D. The shared .NET Standard 2.1 compatibility assembly
@@ -21,51 +21,49 @@ StereoKit's existing Linux/Quest Scene support is independent and retained.
 
    ```text
    https://github.com/takago/VoiceEngine-DotNet.git#upm-v0.4.1
-   https://github.com/takago/GaussianSplat-DotNet.git#upm-v0.3.3
+   https://github.com/takago/GaussianSplat-DotNet.git#upm-v0.3.4
    ```
 
    The dedicated UPM tag is published with the matching source release. Use the
    versioned tag, not `main` or the moving `upm` branch. To update, change the
    versioned Git URL. The package contains the compatibility DLL, restored managed dependencies, two World API DLLs, scripts, shader, metadata, notices and Examples.
    Unity's Newtonsoft dependency is resolved by UPM, not copied as a DLL.
-3. Select GaussianSplat-DotNet > Samples > Examples > Import. Use the
-   GaussianSplat > Samples > Robot animation menu and press Play. The menu
+3. Select GSdnt (GaussianSplat-DotNet) > Samples > Examples > Import. Use the
+   GSdnt > Samples > Robot animation menu and press Play. The menu
    copies the missing bundled models to `Assets/StreamingAssets/GaussianSplatDotNet`
    without overwriting existing files. `Install bundled models` does the same
    explicitly; Runtime load (C#) uses these models as well.
 
 Do not combine the UPM package and the legacy source installation, or import
 multiple versions of the Examples sample in one project. Duplicate DLLs/classes
-may break compilation. The UPM package is a new installation route, not a
-GUID-preserving migration of old scenes. Keep the source-install route below
-for a project that already uses it. Use a new disposable project to test UPM.
-For AI World, configure Hub, text LLM and Realtime voice in **GaussianSplat > AI World Connection Settings** before Play. Choose **GaussianSplat > Samples > Gaussian AI World (Text)** or **(Voice)** to create a new demo scene without importing Examples. The menu copies only missing bundled models. In an existing scene use **GameObject > GaussianSplat > World Controller** and the Inspector; no existing cameras or display SDK objects are replaced. The voice demo starts its microphone only after Start voice.
+may break compilation. v0.3.4 changes public component names and namespaces without migration. Use a fresh project for the new API; do not combine old and new sample scripts.
+For World, configure Hub, text LLM and Realtime voice in **GSdnt > Connection Settings** before Play. Choose **GSdnt > Samples > World Demo (Text)** or **(Voice)** to create a new demo scene without importing Examples. The menu copies only missing bundled models. In an existing scene use **GameObject > GSdnt > World** and the Inspector; no existing cameras or display SDK objects are replaced. The voice demo starts its microphone only after Start voice.
 
-The single UPM includes the World controller, voice runtime and SRD samples. Importing SRD samples without Sony SDK is safe by default. To activate them, install Sony SDK, import SRD Local (and SRD Voice if needed), and add `GAUSSIANSPLAT_SRD` to Player Scripting Define Symbols. Remove stale imported SRD sample copies before reimporting an updated package. VoiceEngine is a required package dependency but no audio connection starts unless requested. VoiceEngine owns Unsafe 6.1.2; the GaussianSplat UPM must not include another Unsafe DLL. Unity package manifests cannot resolve Git-to-Git package dependencies automatically, so install the two Git URLs explicitly. Remove imported legacy Voice Dialogue sample scripts before upgrading. See the [World guide](../samples/Unity.AIWorld/DEV16.ja.md). Do not source-install AI World on top of the full UPM.
+The single UPM includes the World controller, voice runtime and SRD samples. Importing SRD samples without Sony SDK is safe by default. To activate them, install Sony SDK, import SRD Local (and SRD Voice if needed), and add `GAUSSIANSPLAT_SRD` to Player Scripting Define Symbols. Remove stale imported SRD sample copies before reimporting an updated package. VoiceEngine is a required package dependency but no audio connection starts unless requested. VoiceEngine owns Unsafe 6.1.2; the GaussianSplat UPM must not include another Unsafe DLL. Unity package manifests cannot resolve Git-to-Git package dependencies automatically, so install the two Git URLs explicitly. Remove imported legacy Voice Dialogue sample scripts before upgrading. See the [World guide](../samples/Unity.AIWorld/DEV16.ja.md). Do not source-install World on top of the full UPM.
 
 The package is distributed through Git, not a Unity registry. For offline use,
-get the `jp.takago.gaussiansplat-0.3.3.tgz` release asset, or build it:
+get the `jp.takago.gaussiansplat-0.3.4.tgz` release asset, or build it:
 
 ```sh
-git clone --branch v0.3.3 https://github.com/takago/GaussianSplat-DotNet.git
+git clone --branch v0.3.4 https://github.com/takago/GaussianSplat-DotNet.git
 cd GaussianSplat-DotNet
 make unity-package
 ```
 
-The archive is `dist/jp.takago.gaussiansplat-0.3.3.tgz`. Local tarball installation
+The archive is `dist/jp.takago.gaussiansplat-0.3.4.tgz`. Local tarball installation
 may be restricted by Editor package security policy; use the Git URL normally.
 For maintainer acceptance before publication, `bash publish.sh prepare` prints a
 local Git URL pointing to the same prepared package files. Test that URL in a
 fresh URP project with VoiceEngine v0.4.1 installed before attesting Unity acceptance.
 
-## Existing project: source installer / 既存プロジェクト
+## Matching source-only installation / ソース導入
 
 Install `com.unity.nuget.newtonsoft-json` 3.2.2 in an existing URP project.
 Close the Editor. From the repository root, use either:
 
 ```sh
 bash samples/Unity.Animation/install.sh /path/to/UnityProject
-# Or update an existing source installation:
+# Or update a source installation already using the new GSdnt filenames:
 bash samples/Unity.Animation/install.sh --update /path/to/UnityProject
 ```
 
@@ -75,7 +73,7 @@ DLLs with .NET 10. It does not modify project settings or package dependencies.
 
 ## Basic C# / 最小コード
 
-Add a `GaussianSplatPlayer` via GameObject > Gaussian Splat > Gaussian Object,
+Add a `Player` via GameObject > GSdnt > Player,
 choose a local model and assign the GaussianSplat/Unity/AnisotropicURP shader.
 Use ordinary GameObject Transform. The Editor shows the initial pose, and Play
 mode plays GLB clips. Absolute local paths or paths relative to StreamingAssets
@@ -83,7 +81,7 @@ are supported on desktop. For a player build, assign the shader as a serialized
 reference rather than depending on Shader.Find (shader stripping).
 
 ```csharp
-using GaussianSplat.Unity;
+using GSdnt;
 using UnityEngine;
 
 public sealed class MyObject : MonoBehaviour
@@ -93,7 +91,7 @@ public sealed class MyObject : MonoBehaviour
     {
         try
         {
-            var model = await GaussianSplatPlayer.CreateAsync(
+            var model = await Player.CreateAsync(
                 "GaussianSplatDotNet/robot-animated.glb", gaussianShader,
                 transform, destroyCancellationToken);
             model.transform.localPosition = Vector3.zero;
@@ -105,7 +103,7 @@ public sealed class MyObject : MonoBehaviour
 }
 ```
 
-For a static object pass `quality: GaussianObjectQuality.Balanced`. Replace
+For a static object pass `quality: ObjectQuality.Balanced`. Replace
 with `await model.LoadAsync(path, destroyCancellationToken)` or destroy with
 `Destroy(model.gameObject)`. Keep calls on Unity's main thread. CPU decode runs
 on a worker; upload and mesh creation run on the main thread. Large loads may
@@ -116,7 +114,7 @@ subset, not ordinary mesh GLB or skinning.
 ## Hub / 生成・取得
 
 Use Hub v0.7.10+.
-For normal desktop Unity use, open **GaussianSplat > Hub Settings** (no sample
+For normal desktop Unity use, open **GSdnt > Hub Settings** (no sample
 import or terminal environment variables required to open this window).
 Add a server, enter its HTTPS URL and API key, select **Test connection** and
 **Save / active server**. Multiple profiles and StereoKit `servers.json` import
@@ -125,7 +123,7 @@ Save commits the selected profile and list. The input file is not changed.
 
 Hub Objects, Text to 3D and Image to 3D include load-time quality presets,
 Custom Gaussian limits and Reload displayed Object. See the
-[load quality guide](https://github.com/takago/GaussianSplat-DotNet/blob/v0.3.3/docs/UNITY-HUB-BUDGET.md).
+[load quality guide](https://github.com/takago/GaussianSplat-DotNet/blob/v0.3.4/docs/UNITY-HUB-BUDGET.md).
 
 New GUI profiles default to TLS verification ON. Under Advanced security settings, only change transport options for deliberate development use. Any insecure transport requires confirmation.
 
@@ -148,9 +146,9 @@ multiple Editors without reloading the latest saved file first.
 
 For CLI/automation, environment variables remain supported as a fallback when
 there are no saved profiles. A malformed settings file is not silently ignored.
-`GaussianHubClient.FromEnvironment()` explicitly uses the environment;
-`GaussianHubClient.FromSettings()` uses the saved profile then fallback, and
-`GaussianHubClient.FromProfile(profile)` uses a caller-supplied profile.
+`HubClient.FromEnvironment()` explicitly uses the environment;
+`HubClient.FromSettings()` uses the saved profile then fallback, and
+`HubClient.FromProfile(profile)` uses a caller-supplied profile.
 
 Configure the environment of the Unity Editor process only for that fallback:
 
@@ -185,7 +183,7 @@ Verify the actual device trust store. Unity
 XR/IL2CPP is not verified.
 
 For environment fallback, launch Unity from that environment. Choose Hub Objects, Text to 3D (Hub) or
-Image to 3D (Hub) under GaussianSplat > Samples, then Play. Discovery refreshes
+Image to 3D (Hub) under GSdnt > Samples, then Play. Discovery refreshes
 stale Hub v0.7.1 registrations; the selected service is resolved again before
 one explicit POST. The default name suffix is local `yyyyMMdd_HHmmss_fff`;
 it is not a mathematical uniqueness guarantee. No automatic job retry.
@@ -195,7 +193,7 @@ standalone desktop samples accept a path. Local cancellation stops waiting,
 not the server job; resume by UUID without resubmitting.
 
 ```csharp
-using var hub = GaussianHubClient.FromSettings();
+using var hub = HubClient.FromSettings();
 var model = await hub.CreateAsync(objectId, gaussianShader, ct: ct);
 ```
 
@@ -204,15 +202,14 @@ token. To display a result returned by this client's `Objects.WaitAsync` or
 `Objects.DownloadAsync`, call `hub.DisplayDownloadedAsync(file, shader, ct: ct)`.
 Do not pass a fabricated or independently downloaded file to the convenience API.
 Generation APIs use the same `HubGeneration` and `HubObjects` Core
-classes as StereoKit. See the repository's [sample source](https://github.com/takago/GaussianSplat-DotNet/tree/v0.3.3/samples).
+classes as StereoKit. See the repository's [sample source](https://github.com/takago/GaussianSplat-DotNet/tree/v0.3.4/samples).
 The Editor, UPM package import, Hub live requests and Quest regression are
 manual tests, separate from `make unity-test` (CPU and mock package checks).
 
 ## 日本語の補足
 
-既存のdev版を利用している場合は `install.sh --update` を使い，UPMを重ねて
-導入しないでください．新しいURPプロジェクトではPackage ManagerのGit URL
-インストール機能から VoiceEngine（`https://github.com/takago/VoiceEngine-DotNet.git#upm-v0.4.1`）を先に追加し，`https://github.com/takago/GaussianSplat-DotNet.git#upm-v0.3.3`
+旧版からのシーン互換性は提供しません．新規URPプロジェクトではPackage ManagerのGit URL
+インストール機能から VoiceEngine（`https://github.com/takago/VoiceEngine-DotNet.git#upm-v0.4.1`）を先に追加し，`https://github.com/takago/GaussianSplat-DotNet.git#upm-v0.3.4`
 を指定し，ExamplesをImportします．
 UnityではObject・GLBアニメーション・Hub経由の生成を対象とし，Scene向け
 動的選別やQuest・多視点型ディスプレイの実機検証は今後の課題です．

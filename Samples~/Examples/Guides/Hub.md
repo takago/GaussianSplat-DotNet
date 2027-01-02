@@ -5,20 +5,20 @@ cache verified bytes, and load SPZ/GLB without stopping Unity. Scene rendering i
 
 Install the versioned Git UPM package or update the source installation with
 `samples/Unity.Animation/install.sh --update /path/to/UnityProject`.
-Use GaussianSplat > Hub Settings to add, test and save a Hub. The environment
+Use GSdnt > Hub Settings to add, test and save a Hub. The environment
 (`GS_HUB_URL`, `GS_API_KEY`, and optional `GS_HUB_CACHE`) is still available when no profiles are saved.
 Use Hub v0.7.10 or later. TLS validation defaults to ON.
 Only explicitly enabled loopback HTTP is allowed
 by the environment helper (e.g. SSH tunnel). Use a private cache; never embed the
 administrator key in Assets, a scene, prefab, or distributed application.
 
-In Unity: GaussianSplat > Samples > Hub Objects, then Play, Search Objects, click a
+In Unity: GSdnt > Samples > Hub Objects, then Play, Search Objects, click a
 result. The displayed model is replaced only after the new model is verified/decoded.
 
 C# (Unity main thread, runtime):
 
 ```csharp
-using var hub = GaussianHubClient.FromSettings();
+using var hub = HubClient.FromSettings();
 var model = await hub.CreateAsync(objectId, gaussianShader);
 model.transform.position = new UnityEngine.Vector3(0, 0, 1);
 ```

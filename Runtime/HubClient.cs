@@ -1,0 +1,112 @@
+using System;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+using GSdnt.Core.Remote;
+using UnityEngine;
+
+namespace GSdnt
+{
+    /// <summary>Object-only Hub client. Construct and call on the Unity main thread.
+    /// Never store an administrator key in a scene, prefab or public build.</summary>
+    public sealed class HubClient : IDisposable
+    {
+        private readonly RemoteClient remote;
+        public HubObjects Objects { get; }
+        public HubGeneration Jobs => Objects.Jobs;
+        public HubClient(ServerProfile profile, string cacheDirectory)
+        {
+            if (profile == null) throw new ArgumentNullException(nameof(profile));
+            remote = new RemoteClient(profile, cacheDirectory);
+            if (profile.TransportWarning() is string warning)
+                Debug.LogWarning("GaussianSplat Hub: " + warning);
+            Objects = new HubObjects(remote);
+        }
+        public void Dispose() => remote.Dispose();
+        public Task<string> TestConnectionAsync(CancellationToken ct = default) => remote.TestConnectionAsync(ct);
+        public Task<RemotePage> ListAsync(string query = "", int offset = 0, CancellationToken ct = default) => Objects.ListAsync(query, offset, ct);
+        // Convenience API: hash verification, decoding, then normal Unity GameObject creation.
+        public async Task<Player> CreateAsync(Guid id, Shader shader, Transform parent = null,
+            CancellationToken ct = default, ObjectQuality quality = ObjectQuality.Balanced)
+        {
+            var file = await Objects.DownloadAsync(id, ct);
+            return await DisplayDownloadedAsync(file, shader, parent, ct, quality);
+        }
+        // Explicit budget overloads preserve the existing public method signatures.
+        public async Task<Player> CreateAsync(Guid id, Shader shader, ObjectQuality quality,
+            int maxGaussians, Transform parent = null, CancellationToken ct = default)
+        {
+            _ = GaussianObjectQualities.Budget(quality, maxGaussians, Application.platform == RuntimePlatform.Android);
+            var file = await Objects.DownloadAsync(id, ct);
+            return await DisplayDownloadedAsync(file, shader, quality, maxGaussians, parent, ct);
+        }
+        public async Task LoadAsync(Player target, Guid id, ObjectQuality quality,
+            int maxGaussians, CancellationToken ct = default)
+        {
+            _ = GaussianObjectQualities.Budget(quality, maxGaussians, Application.platform == RuntimePlatform.Android);
+            var file = await Objects.DownloadAsync(id, ct);
+            await LoadDownloadedAsync(target, file, quality, maxGaussians, ct);
+        }
+        // Only use results obtained from this client's verified Objects API.
+        public async Task LoadDownloadedAsync(Player target, RemoteDownload file,
+            ObjectQuality quality, int maxGaussians, CancellationToken ct = default)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (target == null) throw new InvalidOperationException("Target was removed.");
+            if (file.Manifest.Kind != "object")
+                throw new InvalidDataException("Expected a Hub Object.");
+            if (!target.staticSourceRdf && file.Manifest.Format == "spz") throw new InvalidOperationException("Hub SPZ uses RDF; enable Static Source Rdf.");
+            _ = GaussianObjectQualities.Budget(quality, maxGaussians, Application.platform == RuntimePlatform.Android);
+            var oldQuality = target.quality; int oldBudget = target.maxGaussians;
+            target.quality = quality; target.maxGaussians = maxGaussians;
+            try {
+                await target.LoadAsync(file.Path, ct, file.Manifest.GaussianCount);
+                target.loadOnEnable = false;
+            }
+            catch {
+                if (target != null) { target.quality = oldQuality; target.maxGaussians = oldBudget; }
+                throw;
+            }
+        }
+        public async Task LoadAsync(Player target, Guid id, CancellationToken ct = default)
+        {
+            var file = await Objects.DownloadAsync(id, ct);
+            ct.ThrowIfCancellationRequested();
+            if (target == null) throw new InvalidOperationException("Target was removed.");
+            if (!target.staticSourceRdf && file.Manifest.Format == "spz") throw new InvalidOperationException("Hub SPZ uses RDF; enable Static Source Rdf.");
+            await target.LoadAsync(file.Path, ct, file.Manifest.GaussianCount);
+            target.loadOnEnable = false; // require another verified Hub load after disable/re-enable
+        }
+        // Only pass a download obtained through the checked Hub Objects API.
+        public static Task<Player> DisplayAsync(RemoteDownload file, Shader shader, Transform parent = null,
+            CancellationToken ct = default, ObjectQuality quality = ObjectQuality.Balanced)
+            => DisplayCheckedAsync(file, shader, parent, ct, quality);
+
+        public Task<Player> DisplayDownloadedAsync(RemoteDownload file, Shader shader, Transform parent = null,
+            CancellationToken ct = default, ObjectQuality quality = ObjectQuality.Balanced)
+            => DisplayCheckedAsync(file, shader, parent, ct, quality);
+
+        public Task<Player> DisplayDownloadedAsync(RemoteDownload file, Shader shader, ObjectQuality quality,
+            int maxGaussians, Transform parent = null, CancellationToken ct = default)
+            => DisplayCheckedAsync(file, shader, parent, ct, quality, maxGaussians);
+
+        private static async Task<Player> DisplayCheckedAsync(RemoteDownload file, Shader shader,
+            Transform parent, CancellationToken ct, ObjectQuality quality, int maxGaussians = 50000)
+        {
+            if (file.Manifest.Kind != "object") throw new InvalidDataException("Expected a Hub Object.");
+            var model = await Player.CreateAsync(file.Path, shader, parent, ct, quality, maxGaussians: maxGaussians, expectedSourceCount: file.Manifest.GaussianCount);
+            model.loadOnEnable = false;
+            return model;
+        }
+        // The user-local store is shared by desktop Unity projects; explicit environment API remains available.
+        public static ServerProfile ResolveProfile() => HubProfileStore.Resolve(HubProfileStore.DefaultPath());
+        public static HubClient FromSettings() => FromProfile(ResolveProfile());
+        public static HubClient FromEnvironment() => FromProfile(ServerProfile.FromHubEnvironment("Unity Hub"));
+        public static HubClient FromProfile(ServerProfile profile)
+        {
+            string cache = Environment.GetEnvironmentVariable("GS_HUB_CACHE") ?? Path.Combine(Application.persistentDataPath, "server-cache");
+            Directory.CreateDirectory(cache);
+            return new HubClient(profile, cache);
+        }
+    }
+}

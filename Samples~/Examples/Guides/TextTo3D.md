@@ -5,8 +5,8 @@ or image-provider credentials. Requires a registered available generator and a
 Hub administrator key in the saved profile or process environment. See [Unity.Hub](../Unity.Hub/README.md).
 
 1. Install the UPM Examples sample or update an existing source-installed project (see [Unity guide](../../docs/UNITY.md)).
-2. Use GaussianSplat > Hub Settings to test and save a server, then choose
-   GaussianSplat > Samples > Text to 3D (Hub), then Play.
+2. Use GSdnt > Hub Settings to test and save a server, then choose
+   GSdnt > Samples > Text to 3D (Hub), then Play.
 3. The sample automatically discovers generators at startup. List / refresh generators
    also checks stale registrations. Select an Object service and model (connection and mock labeled),
    enter a name and prompt, and explicitly press Generate on Hub (new job).
@@ -24,7 +24,7 @@ coverage depends on Unity/project settings. In your own C# application, the actu
 operations are these (choice obtained from Jobs.DiscoverAsync / ResolveAsync; ct is a cancellation token):
 
 ```csharp
-using var hub = GaussianHubClient.FromSettings();
+using var hub = HubClient.FromSettings();
 var name = HubGeneration.MakeName("Magic circle");
 var jobId = await hub.Jobs.Submit(choice, name, prompt, ct);
 // Persist jobId before waiting; it permits resume without another submission.

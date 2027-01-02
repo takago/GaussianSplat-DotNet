@@ -2,7 +2,7 @@
 
 Local JPEG/PNG or USB camera -> Hub Idol -> verified SPZ -> Unity Object.
 Use the Hub connection setup in [Unity.Hub](../Unity.Hub/README.md).
-In Unity choose **GaussianSplat > Samples > Image to 3D (Hub)**, then Play.
+In Unity choose **GSdnt > Samples > Image to 3D (Hub)**, then Play.
 The sample discovers registered services on startup; List / refresh generators
 checks stale registrations without a separate WebUI connection test.
 
@@ -31,8 +31,8 @@ not implemented by this desktop sample. Desktop Camera/ImageTo3D worked in devel
 Unity C# (main thread; a started WebCamTexture and available Idol `choice`):
 
 ```csharp
-using var hub = GaussianHubClient.FromSettings();
-byte[] image = GaussianCameraCapture.CaptureJpeg(camera);
+using var hub = HubClient.FromSettings();
+byte[] image = CameraCapture.CaptureJpeg(camera);
 var name = HubGeneration.MakeName("Photo Object");
 var jobId = await hub.Jobs.SubmitImage(choice, name, image, "image/jpeg", ct);
 var file = await hub.Objects.WaitAsync(jobId, Console.WriteLine, ct, expectedFormat: "spz");
